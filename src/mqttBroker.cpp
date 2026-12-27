@@ -104,7 +104,7 @@ static const Setting settings[] = {
     { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
     { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, digitCounts },
     { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, dateFormats },
-    { SELECT, "face_tint", "face_color", "Clock Face Color", "mdi:palette", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, faceTints },
+    { SELECT, "face_tint", "face_color", "Clock Face Color", "mdi:palette", MQTTBroker::CLOCK_LIGHT, 0, 0, 0, faceTints },
     { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_value", "face_color", "Clock Face Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
