@@ -242,11 +242,13 @@ Details of the clock, mostly for troubleshooting:
 
 * **Software Rev** is the firmware version.
 * **IP Address**, **MAC Address** and **Connected To**, the Wi-Fi network the clock is on.
+* **Wi-Fi Signal** is how strongly the clock receives the router. Closer to 0 is better, and below about -75 dBm is weak.
 * **Access Point** is the name of the clock's access point.
 * **MQTT ID** is what the clock's MQTT topics and Home Assistant entities are named after.
 * The **Heap** rows show how much memory is free, and the **Sketch** and **File System** rows how much flash.
 * **Uptime** is how long since the clock last started.
 * **Last Sync Time** is when the clock last got the time from the time server, and **Sync Failed Msg** and **Sync Failed Count** say why and how often that failed.
+* **Connection Log** is the last 20 times the clock started or lost Wi-Fi, newest first: when, why, how strong the signal was shortly before, and how long until it was back. The clock keeps it when it's unplugged. **Crashed** and **stopped responding** mean the firmware failed and restarted by itself.
 
 ## Clock buttons
 

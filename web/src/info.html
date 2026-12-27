@@ -3,6 +3,35 @@
             <script src="/theme.js"></script>
 			<script>
 			(function () {
+				var startReasons = { 1: "power on", 2: "reset", 3: "restarted by the clock", 4: "crashed", 5: "stopped responding", 6: "stopped responding", 7: "stopped responding", 9: "power supply too weak" };
+				var lostReasons = { 8: "disconnected by the clock", 200: "no signal from the router", 201: "network not found", 255: "the clock couldn't send" };
+
+				// Each part is an element of its own, so language.js can translate it
+				function showLog($cell, log) {
+					$cell.empty();
+					log.split(";").reverse().forEach(function (line) {
+						if (!line) {
+							return;
+						}
+						var entry = line.split(",").map(Number);
+						var reason = entry[2];
+						var parts = [entry[0] ? new Date(entry[0] * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + " " : ""];
+						if (entry[1] == 0) {
+							parts.push("Started", ", " + (startReasons[reason] || "reason " + reason));
+						} else {
+							parts.push("Wi-Fi lost", ", " + (lostReasons[reason] || (reason < 10 ? "disconnected by the router" : "reason " + reason)));
+							if (entry[3]) {
+								parts.push(", signal " + entry[3] + " dBm");
+							}
+							parts.push(entry[4] == 0 ? ", not back" : entry[4] < 120 ? ", back after " + entry[4] + " s" : ", back after " + Math.round(entry[4] / 60) + " min");
+						}
+						var $line = $("<div>").appendTo($cell);
+						parts.forEach(function (part) {
+							$("<span>").text(part).appendTo($line);
+						});
+					});
+				}
+
 				if (typeof window.updateElements === "function" && !window.updateElements._infoPatched) {
 					var origUpdateElements = window.updateElements;
 
@@ -15,7 +44,11 @@
 							Object.keys(values).forEach(function (key) {
 								var $cell = $("#clock-info #" + key);
 								if ($cell.length > 0) {
-									$cell.text(values[key]);
+									if (key == "connection_log") {
+										showLog($cell, values[key]);
+									} else {
+										$cell.text(values[key]);
+									}
 									delete values[key];
 								}
 							});
@@ -57,6 +90,7 @@
 						<tr><th>IP&nbsp;Address</th><td id="wifi_ip_address">...</td></tr>
 						<tr><th>MAC&nbsp;Address</th><td id="wifi_mac_address">...</td></tr>
 						<tr><th>Connected&nbsp;To</th><td id="wifi_ssid">...</td></tr>
+						<tr class="optional-row"><th>Wi-Fi&nbsp;Signal</th><td id="wifi_signal">...</td></tr>
 						<tr><th>Access&nbsp;Point</th><td id="wifi_ap_ssid">...</td></tr>
 						<tr><th>MQTT&nbsp;ID</th><td id="mqtt_id">...</td></tr>
 						<tr><th>Hostname</th><td id="hostname">...</td></tr>
@@ -75,6 +109,7 @@
 						<tr><th>Last&nbsp;Sync&nbsp;Time</th><td id="sync_time">...</td></tr>
 						<tr><th>Sync&nbsp;Failed&nbsp;Msg</th><td id="sync_failed_msg">...</td></tr>
 						<tr><th>Sync&nbsp;Failed&nbsp;Count</th><td id="sync_failed_cnt">...</td></tr>
+						<tr class="optional-row"><th>Connection&nbsp;Log</th><td id="connection_log">...</td></tr>
 					</tbody>
 				</table>
 			</div>

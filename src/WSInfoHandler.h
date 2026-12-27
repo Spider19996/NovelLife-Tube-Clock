@@ -74,6 +74,10 @@ public:
 		this->uptime = uptime;
 	}
 
+	void setConnectionLog(const String& connectionLog) {
+		this->connectionLog = connectionLog;
+	}
+
 	void setDescription(const String& description) {
 		this->description = description;
 	}
@@ -96,6 +100,7 @@ private:
 	String revision;
 	String description;
 	String uptime;
+	String connectionLog;
 };
 
 

@@ -1,4 +1,5 @@
 #include "WiFiWatchdog.h"
+#include "ConnectionLog.h"
 
 #include <WiFi.h>
 #include <esp_netif.h>
@@ -51,6 +52,7 @@ void WiFiWatchdog::loop() {
 	if (failures >= stuckFailures && millis() - failingSince > stuckMs) {
 		failures = 0;
 		Serial.println("Wi-Fi couldn't send for 15 seconds, reconnecting");
+		ConnectionLog::cantSend();
 		WiFi.reconnect();
 	}
 }

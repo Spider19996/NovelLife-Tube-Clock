@@ -364,7 +364,9 @@ var state = {
 		'esp_chip_id' : "chip id",
 		'wifi_ip_address' : "192.168.1.1",
 		'wifi_mac_address' : "0E:12:34:56:78",
-		'wifi_ssid' : "STC-Wonderful"
+		'wifi_ssid' : "STC-Wonderful",
+		'wifi_signal' : "-67 dBm",
+		'connection_log' : "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255,-55,3;1798330000,0,4,0,0;1798340000,1,201,-80,900;0,1,15,0,0;"
 	},
 	"6": {
 		'hostname' : 'localhost',

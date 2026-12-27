@@ -45,6 +45,7 @@
 #include "Uptime.h"
 #include "TLSArena.h"
 #include "WiFiWatchdog.h"
+#include "ConnectionLog.h"
 #include "SettingsBackup.h"
 #include "ButtonActions.h"
 #include "Language.h"
@@ -1497,6 +1498,7 @@ void infoCallback() {
 	wsInfoHandler.setDescription(manifest[0]);
 	wsInfoHandler.setRevision(manifest[1]);
 	wsInfoHandler.setUptime(uptime.uptime());
+	wsInfoHandler.setConnectionLog(ConnectionLog::toString());
 
 #ifndef NO_RTC
 	const char* rtcState = rtcTimeSync->lostPower() ? "Check battery" : rtcTimeSync->getStats().lastFailedMessage.c_str();
@@ -2526,7 +2528,10 @@ void improvTaskFn(void *pArg) {
 
 void commitEEPROMTaskFn(void *pArg) {
 	while(true) {
-		delay(60000);
+		for (uint8_t i = 0; i < 60; i++) {
+			delay(1000);
+			ConnectionLog::save();	// Soon, as someone may unplug a clock that has lost its connection
+		}
 //		DEBUG("Committing config");
 		config.commit();
 	}
@@ -2774,6 +2779,7 @@ void wifiManagerTaskFn(void *pArg) {
 
 		closeIdleAccessPoint();
 		WiFiWatchdog::loop();
+		ConnectionLog::loop();
 
 		delay(50);
 	}
@@ -2915,6 +2921,7 @@ void setup() {
 	// router can barely hear them and connecting fails. Setting the power again fixes it. Seen on an
 	// ESP32-PICO-D4, see https://github.com/judge2005/EleksTubeIPS/issues/93. Not WiFi.setTxPower(),
 	// which does nothing until Wi-Fi's start event has been handled.
+	ConnectionLog::begin();
 	WiFi.mode(WIFI_STA);
 	esp_wifi_set_max_tx_power(WIFI_POWER_19_5dBm);
 	// When this runs out, opening the access point cancels the connection and starts it again, so allow

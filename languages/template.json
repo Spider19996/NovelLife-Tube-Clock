@@ -311,6 +311,26 @@
 		"Last Sync Time": "Last Sync Time",
 		"Sync Failed Count": "Sync Failed Count",
 		"Sync Failed Msg": "Sync Failed Msg",
-		"RTC State": "RTC State"
+		"RTC State": "RTC State",
+		"Wi-Fi Signal": "Wi-Fi Signal",
+		"Connection Log": "Connection Log",
+		"Started": "Started",
+		", power on": ", power on",
+		", reset": ", reset",
+		", restarted by the clock": ", restarted by the clock",
+		", crashed": ", crashed",
+		", stopped responding": ", stopped responding",
+		", power supply too weak": ", power supply too weak",
+		"Wi-Fi lost": "Wi-Fi lost",
+		", disconnected by the clock": ", disconnected by the clock",
+		", disconnected by the router": ", disconnected by the router",
+		", no signal from the router": ", no signal from the router",
+		", network not found": ", network not found",
+		", the clock couldn't send": ", the clock couldn't send",
+		", reason *": ", reason *",
+		", signal * dBm": ", signal * dBm",
+		", back after * s": ", back after * s",
+		", back after * min": ", back after * min",
+		", not back": ", not back"
 	}
 }

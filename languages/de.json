@@ -311,6 +311,26 @@
 		"Last Sync Time": "Letzter Zeitabgleich",
 		"Sync Failed Count": "Fehlgeschlagene Abgleiche",
 		"Sync Failed Msg": "Letzter Abgleichfehler",
-		"RTC State": "Zustand der RTC"
+		"RTC State": "Zustand der RTC",
+		"Wi-Fi Signal": "WLAN-Signal",
+		"Connection Log": "Verbindungsprotokoll",
+		"Started": "Gestartet",
+		", power on": ", Strom eingeschaltet",
+		", reset": ", zurückgesetzt",
+		", restarted by the clock": ", Neustart durch die Uhr",
+		", crashed": ", abgestürzt",
+		", stopped responding": ", hing fest",
+		", power supply too weak": ", Stromversorgung zu schwach",
+		"Wi-Fi lost": "WLAN verloren",
+		", disconnected by the clock": ", von der Uhr getrennt",
+		", disconnected by the router": ", vom Router getrennt",
+		", no signal from the router": ", kein Signal vom Router",
+		", network not found": ", Netzwerk nicht gefunden",
+		", the clock couldn't send": ", die Uhr konnte nicht senden",
+		", reason *": ", Grund *",
+		", signal * dBm": ", Signal * dBm",
+		", back after * s": ", nach * s wieder da",
+		", back after * min": ", nach * min wieder da",
+		", not back": ", nicht wiedergekommen"
 	}
 }

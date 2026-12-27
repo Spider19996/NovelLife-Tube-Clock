@@ -68,6 +68,9 @@ void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
 	value["wifi_ip_address"] = WiFi.localIP().toString();
 	value["wifi_mac_address"] = WiFi.macAddress();
 	value["wifi_ssid"] = WiFi.SSID();
+	if (WiFi.isConnected()) {
+		value["wifi_signal"] = String(WiFi.RSSI()) + " dBm";
+	}
 	value["wifi_ap_ssid"] = ssid;
 	value["mqtt_id"] = mqttId;
 	value["hostname"] = hostname;
@@ -86,6 +89,7 @@ void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
 	value["sync_time"] = lastUpdateTime;
 	value["sync_failed_msg"] = lastFailedMessage;
 	value["sync_failed_cnt"] = failedCount;
+	value["connection_log"] = connectionLog;
 
 	String serializedJSON;
 
