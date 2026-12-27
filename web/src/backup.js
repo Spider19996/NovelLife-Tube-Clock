@@ -1,6 +1,6 @@
-// The Configuration page's restore: the clock checks a settings file and says what it would change, the page
+// The Backup page's restore: the clock checks a settings file and says what it would change, the page
 // shows that and asks for anything the file left empty, then sends the file again to be restored. See
-// SettingsBackup.cpp. The build inlines this into configuration.html, which is in the firmware, so it doesn't
+// SettingsBackup.cpp. The build inlines this into backup.html, which is in the firmware, so it doesn't
 // depend on app.html, which a clock whose filesystem image is older than its firmware has an older copy of.
 
 var settingsFile = null;	// The file being restored

@@ -4,7 +4,7 @@ How to set up and use a clock running [this firmware](https://github.com/judge20
 
 * [Connecting to Wi-Fi](#connecting-to-wi-fi)
 * [Status messages](#status-messages)
-* [The web UI](#the-web-ui): [Clock](#clock), [LEDs](#leds), [Files](#files), [Weather](#weather), [Screen Saver](#screen-saver), [MQTT](#mqtt-and-home-assistant), [Network](#network), [Configuration](#configuration), [Info](#info)
+* [The web UI](#the-web-ui): [Clock](#clock), [LEDs](#leds), [Files](#files), [Weather](#weather), [Screen Saver](#screen-saver), [MQTT](#mqtt-and-home-assistant), [Network](#network), [Backup](#backup), [Info](#info)
 * [Clock buttons](#clock-buttons)
 * [Showing your own text](#showing-your-own-text)
 * [Uploading files over MQTT](#uploading-files-over-mqtt)
@@ -22,7 +22,7 @@ The page has other buttons too:
 
 * **Configure Static WiFi** is the same as Configure WiFi, but also gives the clock a fixed IP address. An empty Subnet means 255.255.255.0, and an empty DNS1 means the gateway.
 * **Set Clock Time** sets the clock to your phone's or computer's time, for a clock with no internet connection.
-* **Configure Clock** opens the [web UI](#the-web-ui) over the access point. From there, [Configuration](#configuration) can restore a settings file, Wi-Fi network too.
+* **Configure Clock** opens the [web UI](#the-web-ui) over the access point. From there, [Backup](#backup) can restore a settings file, Wi-Fi network too.
 * **Info** says whether the clock has joined a network, or why it can't, and shows details of the clock. **Reset** restarts it.
 
 Each clock makes up its own access point password the first time it starts. The [Network](#network) page shows it and can change it. To move the clock to a different network later, turn on **WiFi AP** on the Network page and follow the steps above.
@@ -180,9 +180,9 @@ The clock publishes its state on `clock/<id>/volatile/state` (brightness, displa
 * **WiFi AP Password** is the access point's password. Type your own, at least 8 characters, or clear it for a new random one. A new password is used the next time the access point starts.
 * **WiFi AP** turns the access point on or off, for example to move the clock to a different network, see [Connecting to Wi-Fi](#connecting-to-wi-fi). If the clock is on your network, the access point closes by itself once nobody has been on it for 10 minutes.
 
-## Configuration
+## Backup
 
-<img src="ui/configuration.webp" alt="The Configuration page, checking a settings file" width="400">
+<img src="ui/backup.webp" alt="The Backup page, checking a settings file" width="400">
 
 Backs up the clock's settings to a file and restores them, for example after resetting the clock, or to set up a second clock like the first.
 
@@ -198,7 +198,7 @@ Backs up the clock's settings to a file and restores them, for example after res
 
 **Editing a settings file.** It's a text file, so you can fill in passwords and keys before restoring it, such as `"mqtt_password": "my password"`. A `"` or `\` in one is written `\"` or `\\`. An empty one keeps what the clock has, so a restore can't clear a password; clear it on its page instead. One that's filled in is always restored, even if it's the one the clock has, as the clock doesn't say whether they match. Settings are found by name, wherever they are in the file, and the clock checks each value as the web UI would. A file saved by older or newer firmware restores the settings this clock has.
 
-**Restoring over the access point.** A new or reset clock opens its access point, see [Connecting to Wi-Fi](#connecting-to-wi-fi). Join it, choose **Configure Clock**, then **Configuration**, and restore your file. Over the access point, the page also asks for the Wi-Fi network's password, unless the file's `"wifi"` section has it. With it, **Apply** saves the network too, and the clock joins it as it restarts. If it can't, its access point comes back on, with its password on the displays. Over your home network, a restore leaves the Wi-Fi network as it is. The window that opens by itself when you join the access point, on an iPhone or a Mac, may not let you choose a file. If so, open http://192.168.4.1/app.html in Safari or Chrome.
+**Restoring over the access point.** A new or reset clock opens its access point, see [Connecting to Wi-Fi](#connecting-to-wi-fi). Join it, choose **Configure Clock**, then **Backup**, and restore your file. Over the access point, the page also asks for the Wi-Fi network's password, unless the file's `"wifi"` section has it. With it, **Apply** saves the network too, and the clock joins it as it restarts. If it can't, its access point comes back on, with its password on the displays. Over your home network, a restore leaves the Wi-Fi network as it is. The window that opens by itself when you join the access point, on an iPhone or a Mac, may not let you choose a file. If so, open http://192.168.4.1/app.html in Safari or Chrome.
 
 ## Info
 

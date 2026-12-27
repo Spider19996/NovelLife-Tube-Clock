@@ -89,6 +89,22 @@
 	--theme-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/></svg>");
 }
 
+/* OLED: dark, with every pixel off that can be, and nothing glowing. theme.js adds it to dark. */
+:root.oled {
+	--bg: #000;
+	--bg-glow: none;
+	--surface: #000;
+	--field: #0c0c0e;
+	--track: #232327;
+	--hover: #17171a;
+	--line: #29292e;
+	--text: #ececf0;
+	--muted: #9a9aa4;
+	--glow: none;
+	--shadow: none;
+	--header: #000;
+}
+
 :root.auto {
 	--theme-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><circle cx='12' cy='12' r='9'/><path d='M12 3a9 9 0 0 0 0 18Z' fill='black' stroke='none'/></svg>");
 }
@@ -774,6 +790,38 @@ html body #menuList a::before {
 	opacity: .8;
 }
 
+/* With room for it beside the page, the menu stays open on the left rather than sliding over the page */
+@media (min-width: 62em) {
+	html body #mainMenu {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: 15em;
+		min-height: 0;
+		overflow-y: auto;
+		visibility: visible;
+		clip: auto;
+		-webkit-transform: none;
+		transform: none;
+		transition: none;
+		box-shadow: none;
+	}
+
+	html body {
+		padding-left: 15em;
+	}
+
+	html body .ui-page > .ui-header-fixed {
+		left: 15em;
+		width: auto;
+	}
+
+	html body .ui-panel-dismiss, html body .ui-page .ui-header .ui-btn.ui-icon-bars {
+		display: none;
+	}
+}
+
 #menuList a[pageid="Clock"] {
 	--icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>");
 }
@@ -802,7 +850,7 @@ html body #menuList a::before {
 	--icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M2 8.5a15 15 0 0 1 20 0M5 12a10.5 10.5 0 0 1 14 0M8.5 15.5a5.5 5.5 0 0 1 7 0M12 19h.01'/></svg>");
 }
 
-#menuList a[pageid="Configuration"] {
+#menuList a[pageid="Backup"] {
 	--icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v11M8 10l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/></svg>");
 }
 
@@ -881,31 +929,31 @@ html body #clock-info tbody tr:last-child > * {
 
 tbody tr:nth-child(odd) { background-color: rgba(128, 128, 128, 0.1); }
 
-/* The Configuration page, see configuration.js */
+/* The Backup page, see backup.js */
 
-html body #Configuration .ui-content > form + form {
+html body #Backup .ui-content > form + form {
 	margin-top: 16px;
 }
 
-html body #Configuration .ui-content h3 {
+html body #Backup .ui-content h3 {
 	margin: 8px 0 4px;
 	font-size: 1.05em;
 	font-weight: 600;
 }
 
-html body #Configuration .ui-content .settings-primary.ui-btn {
+html body #Backup .ui-content .settings-primary.ui-btn {
 	background: var(--accent-fill) !important;
 	border-color: transparent !important;
 	color: var(--on-accent) !important;
 	box-shadow: var(--glow) !important;
 }
 
-html body #Configuration .settings-summary {
+html body #Backup .settings-summary {
 	margin: 14px 0 6px;
 	font-weight: 500;
 }
 
-html body #Configuration .settings-warnings {
+html body #Backup .settings-warnings {
 	margin: 14px 0 0;
 	padding: 10px 14px 10px 30px;
 	background: var(--accent-soft);
@@ -913,24 +961,24 @@ html body #Configuration .settings-warnings {
 	line-height: 1.45;
 }
 
-html body #Configuration .settings-error {
+html body #Backup .settings-error {
 	margin: 14px 0 0;
 	color: var(--error);
 	font-weight: 500;
 }
 
-html body #Configuration .settings-list, html body #Configuration .settings-group {
+html body #Backup .settings-list, html body #Backup .settings-group {
 	margin: 8px 0;
 	padding: 4px 0 6px;
 	border-top: 1px solid var(--line);
 }
 
-html body #Configuration .settings-subhead {
+html body #Backup .settings-subhead {
 	margin: 8px 0 4px;
 	font-weight: 500;
 }
 
-html body #Configuration .settings-change {
+html body #Backup .settings-change {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px 10px;
@@ -938,36 +986,36 @@ html body #Configuration .settings-change {
 	font-size: .92em;
 }
 
-html body #Configuration .settings-change .settings-value {
+html body #Backup .settings-change .settings-value {
 	color: var(--muted);
 	word-break: break-word;
 }
 
-html body #Configuration .settings-refused .settings-value {
+html body #Backup .settings-refused .settings-value {
 	color: var(--error);
 }
 
-html body #Configuration .settings-asked {
+html body #Backup .settings-asked {
 	margin-top: 14px;
 }
 
-html body #Configuration .settings-group-head {
+html body #Backup .settings-group-head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
 }
 
-html body #Configuration .settings-group-head label {
+html body #Backup .settings-group-head label {
 	margin: 0;
 }
 
-html body #Configuration .settings-group-head .ui-flipswitch {
+html body #Backup .settings-group-head .ui-flipswitch {
 	flex: none;
 	margin: 4px 0;
 }
 
-html body #Configuration input[type="file"]::file-selector-button {
+html body #Backup input[type="file"]::file-selector-button {
 	margin-right: 10px;
 	padding: .35em .9em;
 	background: var(--surface);
@@ -978,15 +1026,15 @@ html body #Configuration input[type="file"]::file-selector-button {
 	cursor: pointer;
 }
 
-html body #Configuration .settings-group .settings-change {
+html body #Backup .settings-group .settings-change {
 	padding-left: 12px;
 }
 
-html body #Configuration .settings-secret {
+html body #Backup .settings-secret {
 	padding: 6px 0 0;
 	border-top: 0;
 }
 
-html body #Configuration .settings-buttons {
+html body #Backup .settings-buttons {
 	margin-top: 12px;
 }

@@ -9,7 +9,7 @@ const char* WSMenuHandler::networkMenu = "{\"6\": { \"url\" : \"network.html\", 
 const char* WSMenuHandler::weatherMenu = "{\"7\": { \"url\" : \"weather.html\", \"title\" : \"Weather\" }}";
 const char* WSMenuHandler::matrixMenu = "{\"8\": { \"url\" : \"matrix.html\", \"title\" : \"Screen Saver\" }}";
 // Not 9, which is for setting a value. It has no settings of its own, so main.cpp has no handler for it.
-const char* WSMenuHandler::configurationMenu = "{\"10\": { \"url\" : \"configuration.html\", \"title\" : \"Configuration\" }}";
+const char* WSMenuHandler::backupMenu = "{\"10\": { \"url\" : \"backup.html\", \"title\" : \"Backup\" }}";
 
 void WSMenuHandler::handle(AsyncWebSocketClient *client, char *data) {
 	String json("{\"type\":\"sv.init.menu\", \"value\":[");

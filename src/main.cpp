@@ -1126,7 +1126,7 @@ IRAMPtrArray<const char*> items {
 	WSMenuHandler::matrixMenu,
 	WSMenuHandler::mqttMenu,
 	WSMenuHandler::networkMenu,
-	WSMenuHandler::configurationMenu,
+	WSMenuHandler::backupMenu,
 	WSMenuHandler::infoMenu,
 	0
 };
@@ -1409,7 +1409,7 @@ void handleWSMsg(AsyncWebSocketClient *client, char *data) {
 	String wholeMsg(data);
 	int code = wholeMsg.substring(0, wholeMsg.indexOf(':')).toInt();
 
-	// 9 sets a value. The Configuration page, 10, has no handler, see WSMenuHandler.cpp.
+	// 9 sets a value. The Backup page, 10, has no handler, see WSMenuHandler.cpp.
 	if (code != 9) {
 		if (code >= 0 && code < wsHandlers.length()) {
 			if (wsHandlers[code] != NULL) {
@@ -1696,7 +1696,7 @@ SETTINGS_PAGE(weather)
 SETTINGS_PAGE(matrix)
 SETTINGS_PAGE(mqtt)
 SETTINGS_PAGE(network)
-SETTINGS_PAGE(configuration)
+SETTINGS_PAGE(backup)
 SETTINGS_PAGE(info)
 
 struct SettingsPage {
@@ -1715,7 +1715,7 @@ static const SettingsPage settingsPages[] = {
 	{ "/matrix.html", matrixPageStart, matrixPageEnd },
 	{ "/mqtt.html", mqttPageStart, mqttPageEnd },
 	{ "/network.html", networkPageStart, networkPageEnd },
-	{ "/configuration.html", configurationPageStart, configurationPageEnd },
+	{ "/backup.html", backupPageStart, backupPageEnd },
 	{ "/info.html", infoPageStart, infoPageEnd }
 };
 

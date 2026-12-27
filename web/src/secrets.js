@@ -1,4 +1,4 @@
-// Also for fields added later, see configuration.js
+// Also for fields added later, see backup.js
 function addPasswordToggles() {
     $("input[type='password']").each(function() {
         var $input = $(this);

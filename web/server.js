@@ -52,7 +52,7 @@ var uploadHandler = function (req, res) {
 
 app.post('/upload_face', uploadHandler);
 
-// The Configuration page's backup and restore, roughly as SettingsBackup.cpp does them. Groups here are the
+// The Backup page's backup and restore, roughly as SettingsBackup.cpp does them. Groups here are the
 // pages, and values aren't checked. MOCK_AP=1 answers as if over the clock's access point.
 var settingsPages = { clock: '1', leds: '2', faces: '3', mqtt: '4', network: '6', weather: '7', matrix: '8' };
 var settingsSecrets = ['web_password', 'mqtt_password', 'weather_token', 'ap_password'];
@@ -215,7 +215,7 @@ var pages = {
 			{"8": { "url" : "matrix.html", "title" : "Screen Saver" }},
 			{"4": { "url" : "mqtt.html", "title" : "MQTT" }},
 			{"6": { "url" : "network.html", "title" : "Network"}},
-			{"10": { "url" : "configuration.html", "title" : "Configuration"}},
+			{"10": { "url" : "backup.html", "title" : "Backup"}},
 			{"5": { "url" : "info.html", "title" : "Info" }}
 		]
 	}

@@ -5,7 +5,7 @@
 
 class AsyncWebServer;
 
-// The Configuration page's backup and restore of the settings as a JSON file, see SettingsBackup.cpp
+// The Backup page's backup and restore of the settings as a JSON file, see SettingsBackup.cpp
 namespace SettingsBackup {
 	// Answers /settings.json
 	void begin(AsyncWebServer &server);

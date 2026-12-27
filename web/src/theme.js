@@ -8,6 +8,9 @@ function getCurrentTheme(root) {
 	if (!root) {
 		return 'auto';
 	}
+	if (root.classList.contains('oled')) {	// It has dark as well, see applyTheme()
+		return 'oled';
+	}
 	if (root.classList.contains('light')) {
 		return 'light';
 	}
@@ -25,6 +28,9 @@ function getNextTheme(theme) {
 		return 'dark';
 	}
 	if (theme === 'dark') {
+		return 'oled';
+	}
+	if (theme === 'oled') {
 		return 'auto';
 	}
 	return 'light';
@@ -37,6 +43,9 @@ function getThemeDisplayName(theme) {
 	if (theme === 'dark') {
 		return 'dark';
 	}
+	if (theme === 'oled') {
+		return 'OLED';
+	}
 	return 'system';
 }
 
@@ -46,6 +55,9 @@ function getThemeIcon(theme) {
 	}
 	if (theme === 'dark') {
 		return 'url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2\' stroke-linejoin=\'round\'><path d=\'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z\'/></svg>")';
+	}
+	if (theme === 'oled') {
+		return 'url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2\' stroke-linecap=\'round\'><rect x=\'3\' y=\'4\' width=\'18\' height=\'13\' rx=\'2\' fill=\'black\'/><path d=\'M8 21h8\'/></svg>")';
 	}
 	return 'url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'2\'><circle cx=\'12\' cy=\'12\' r=\'9\'/><path d=\'M12 3a9 9 0 0 0 0 18Z\' fill=\'black\' stroke=\'none\'/></svg>")';
 }
@@ -88,7 +100,7 @@ function updateBrowserThemeColor(root) {
 			typeof window.matchMedia === 'function' &&
 			window.matchMedia('(prefers-color-scheme: dark)').matches
 		);
-		bg = isDark ? '#0b0820' : '#daeaf7';
+		bg = current === 'oled' ? '#000' : isDark ? '#0b0820' : '#daeaf7';
 	}
 
 	var meta = document.querySelector('meta[name="theme-color"]');
@@ -109,9 +121,11 @@ function applyTheme(theme, root, storage) {
 		return theme;
 	}
 
-	root.classList.remove('light', 'dark', 'auto');
+	root.classList.remove('light', 'dark', 'auto', 'oled');
 	if (theme === 'light' || theme === 'dark' || theme === 'auto') {
 		root.classList.add(theme);
+	} else if (theme === 'oled') {
+		root.classList.add('dark', 'oled');	// Dark, with what's different about it on top
 	}
 
 	if (storage && typeof storage.setItem === 'function') {
@@ -141,7 +155,7 @@ function applyTheme(theme, root, storage) {
 	} catch (e) {
 	}
 
-	if (theme !== 'light' && theme !== 'dark' && theme !== 'auto') {
+	if (theme !== 'light' && theme !== 'dark' && theme !== 'oled' && theme !== 'auto') {
 		theme = 'auto';
 	}
 	applyTheme(theme, root);

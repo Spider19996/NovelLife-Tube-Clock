@@ -1,5 +1,5 @@
 /*
- * Backs up the settings to a JSON file and restores them from one, for the web UI's Configuration page.
+ * Backs up the settings to a JSON file and restores them from one, for the web UI's Backup page.
  *
  * GET /settings.json downloads every setting, grouped as they're stored, with the passwords and the API key
  * left empty, and the name of the Wi-Fi network but not its password. POST /settings.json checks a file and
@@ -51,7 +51,7 @@ static const int fileFormat = 1;
 static const char *const secrets[] = { "web_password", "mqtt_password", "weather_token", "ap_password", 0 };
 
 // Settings that could lock someone out of the clock, or make it clash with the clock a file came from. The
-// Configuration page asks about each group, see configuration.js.
+// Backup page asks about each group, see backup.js.
 struct CarefulSetting {
 	const char *item;
 	const char *group;
