@@ -1090,6 +1090,15 @@ html body #Backup .settings-buttons {
 	margin-top: 12px;
 }
 
+/* The names differ a lot in length, so the switches line up on the right */
+html body #mqtt_form .ui-collapsible-content .dispInlineLabel {
+	max-width: calc(100% - 150px);
+}
+
+html body #mqtt_form .ui-collapsible-content .dispInline {
+	float: right;
+}
+
 .status-on {
 	color: #2e9e5b;
 }
