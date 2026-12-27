@@ -129,7 +129,7 @@ The forecast comes from [OpenWeatherMap](https://openweathermap.org/), and a fre
 * **Units**: **Imperial** for °F, or **Metric** for °C.
 * **Date Format** is the format of the dates under the forecast, the clock's own or a different one, such as DD.MM.YY.
 * **Text** chooses the color of the temperatures and dates. **Easy to read** is the foreground color, lightened if it's too dark to read, with a dark edge. **Exact color** is just the foreground color, and **White** is white with a dark edge.
-* **Get Weather** fetches the forecast now, which takes several seconds. **Status** below it is when the clock last fetched it, or why it couldn't, such as OpenWeather refusing the API key. After a failure it tries again every 3 minutes.
+* **Get Weather** fetches the forecast now, which takes several seconds. The button is grey until it's done. **Status** above it is when the clock last fetched it, or why it couldn't, such as OpenWeather refusing the API key. After a failure it tries again every 3 minutes.
 * **Foreground Color** is the color of monochrome weather icons, such as the monochrome set, so you can match them to your clock face. Colored icon sets ignore it.
 
 <img src="weather_display.jpg" alt="A clock showing the weather forecast" width="400">

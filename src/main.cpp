@@ -1305,7 +1305,7 @@ static volatile time_t weatherUpdated = 0;
 String weatherStatusJSON() {
 	String status;
 	if (weatherFetching) {
-		status = "<b>Fetching...</b>";
+		status = "<b class=status-busy>Fetching...</b>";	// Also greys out the button, see theme.css
 	} else if (weatherProblem != NULL) {
 		status = String("<b class=status-off>Failed</b>, ") + weatherProblem;
 	} else if (weatherUpdated != 0) {

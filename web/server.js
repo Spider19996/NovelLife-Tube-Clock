@@ -511,6 +511,16 @@ wss.on('connection', function(conn) {
     		message = message.substring(message.indexOf(':')+1);
     		var screen = message.substring(0, message.indexOf(':'));
     		var pair = message.substring(message.indexOf(':')+1);
+    		if (pair.indexOf('get_weather:') === 0) {
+    			// The clock takes several seconds too
+    			state[7].weather_status = '<b class=status-busy>Fetching...</b>';
+    			sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });
+    			setTimeout(function() {
+    				state[7].weather_status = '<b class=status-on>Up to date</b>, fetched at ' + new Date().toTimeString().substring(0, 5);
+    				sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });
+    			}, 6000);
+    			break;
+    		}
     		updateValue(conn, screen, pair);
     		break;
     	}

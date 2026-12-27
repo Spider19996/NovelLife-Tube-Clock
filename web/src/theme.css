@@ -1107,6 +1107,33 @@ html body #mqtt_form .ui-collapsible-content .dispInline {
 	color: #d9534f;
 }
 
+/* Get Weather waits until the clock has finished fetching it */
+html body #Weather .ui-field-contain:has(.status-busy) .ui-btn {
+	opacity: 0.5;
+	filter: grayscale(1);
+	pointer-events: none;
+}
+
+html body #Weather .ui-field-contain:has(.status-busy) .ui-btn::after {
+	content: "";
+	display: inline-block;
+	position: static;
+	width: 12px;
+	height: 12px;
+	margin: 0 0 0 10px;
+	box-sizing: border-box;
+	vertical-align: -2px;
+	background: none;
+	border: 2px solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: busy-spin 0.8s linear infinite;
+}
+
+@keyframes busy-spin {
+	to { transform: rotate(360deg); }
+}
+
 /* The blank slide show isn't a file, so there's nothing to delete */
 #Files:has(#slides_files_view:checked) #face_item_blank > a + a {
 	display: none;
