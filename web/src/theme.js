@@ -183,6 +183,12 @@ function applyTheme(theme, root, storage) {
 		window.__themeListenersAttached = true;
 
 		if (typeof window.jQuery === 'function') {
+			// jQuery Mobile hides the header when the page is tapped or a field is used. Every page's header is
+			// made after this runs.
+			if (window.jQuery.mobile && window.jQuery.mobile.toolbar) {
+				window.jQuery.extend(window.jQuery.mobile.toolbar.prototype.options, { tapToggle: false, hideDuringFocus: '' });
+			}
+
 			window.jQuery(document).on('pagecontainershow', function () {
 				updateThemeButtonIcons(root);
 				updateBrowserThemeColor(root);
