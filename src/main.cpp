@@ -845,6 +845,10 @@ void doButtonAction(uint8_t action) {
 	}
 }
 
+#ifdef BUTTON_MENU_PINS
+static uint8_t menuButton = MODE_BUTTON;	// The one that opened the menu
+#endif
+
 void onButtonEvent(uint8_t button, Button::Event evt) {
 	// Any event will reset the screensaver timer, which will turn it off if it was visible
 	bool screenSaverWasOn = screenSaver->reset();
@@ -871,16 +875,27 @@ void onButtonEvent(uint8_t button, Button::Event evt) {
 
 	// Now we know the clock is on so we can do more interactive stuff...
 #ifdef BUTTON_MENU_PINS
-	// ... like the menu. Whatever the buttons do otherwise, these three work it, and holding any closes it.
+	// ... like the menu. Whatever the buttons do otherwise, three work it, and holding any closes it.
 	if (menuDrawn) {
+#ifdef BUTTON_DISPLAY_PINS
+		// The buttons are in a row, so the one that opened the menu chooses and the ones beside it move. At
+		// the end of the row, the one at the other end stands in for the one that's missing.
+		uint8_t chooseButton = menuButton;
+		uint8_t upButton = (menuButton + NUM_BUTTONS - 1) % NUM_BUTTONS;
+		uint8_t downButton = (menuButton + 1) % NUM_BUTTONS;
+#else
+		uint8_t chooseButton = MODE_BUTTON;
+		uint8_t upButton = LEFT_BUTTON;
+		uint8_t downButton = RIGHT_BUTTON;
+#endif
 		if (evt == Button::long_press) {
 			closeMenu();
-		} else if (button == MODE_BUTTON) {
+		} else if (button == chooseButton) {
 			setFace(menu->getSelectedText());
 			tfts->fillScreen(TFT_BLACK);
 			closeMenu();
-		} else if (button == LEFT_BUTTON || button == RIGHT_BUTTON) {
-			if (button == LEFT_BUTTON) {
+		} else if (button == upButton || button == downButton) {
+			if (button == upButton) {
 				menu->up();
 			} else {
 				menu->down();
@@ -889,6 +904,8 @@ void onButtonEvent(uint8_t button, Button::Event evt) {
 		}
 		return;
 	}
+
+	menuButton = button;	// In case this opens it
 #endif
 
 	doButtonAction(action);
@@ -2218,7 +2235,7 @@ void initFacesMenu() {
 	else if (display == IPSClock::SLIDE_SHOW)
 		displayTitle = "Slide Show";
 
-	menu->setTitle(displayTitle);
+	menu->setTitle(tr(displayTitle).c_str());
 	eSPIMenu::Spec& itemSpec = menu->getItemSpec();
 	itemSpec.setFont(TITLE_FONT);
 	itemSpec.setItemColors(MENU_ITEM_BACKGROUND, MENU_TEXT_ITEM, MENU_ITEM_HILIGHT_BACKGROUND, MENU_TEXT_HILIGHT, MENU_ITEM_BACKGROUND, MENU_TEXT_DISABLED);

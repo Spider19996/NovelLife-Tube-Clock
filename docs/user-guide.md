@@ -249,10 +249,10 @@ When the screen saver is running, pressing any button stops it, and does nothing
 When the displays are on:
 
 * Press power to start the screen saver.
-* Hold power to turn the displays off, until you hold it again or until the next time Display On turns them on.
+* Hold power to turn the displays off, until you hold it again or until the next time Display On turns them on. They then show what the Clock page's Off State is set to, which can be a dimmed clock or the matrix rather than blank.
 * Press mode to switch between the time, the date, the weather and the slide show.
 * On the NovelLife, press button 1 or 2 to go straight to the time or the date.
-* Hold mode for a menu of clock faces, or of weather icons or slide shows when they're showing. Press left and right to move up and down the list, press mode to choose, or hold any button to close the menu without changing anything.
+* Hold mode for a menu of clock faces, or of weather icons or slide shows when they're showing. Press left and right to move up and down the list, press mode to choose, or hold any button to close the menu without changing anything. On the NovelLife, that goes by the button that opened the menu: it chooses, the one to its left moves up and the one to its right moves down. For button 1, the one to its left is button 6, and the other way round.
 
 <img src="menu.jpg" alt="The clock face menu on the clock's displays" width="400">
 

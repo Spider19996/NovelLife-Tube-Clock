@@ -39,7 +39,8 @@ var buttonActions = {
 	});
 	html += '<p class="hint"><span>A button with something to do when it\'s pressed twice waits a moment before it acts on one press.</span> ' +
 		'<span class="button_name">While the menu is open, Left, Mode and Right move up, choose and move down, and holding any button closes it.</span>' +
-		'<span class="button_number">While the menu is open, buttons 3, 4 and 5 move up, choose and move down, and holding any button closes it.</span> ' +
-		'<span>"Next clock face" changes the weather icons or slide show instead while they\'re showing.</span></p>';
+		'<span class="button_number">In the menu, the button that opened it chooses, the one to its left moves up and the one to its right moves down. Holding any button closes it.</span> ' +
+		'<span>"Next clock face" changes the weather icons or slide show instead while they\'re showing.</span> ' +
+		'<span>"Displays on/off" switches to what the Clock page\'s Off State is set to, such as Matrix.</span></p>';
 	$('#button_list').html(html);
 })();
