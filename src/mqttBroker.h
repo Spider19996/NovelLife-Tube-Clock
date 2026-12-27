@@ -20,6 +20,18 @@ public:
     static StringConfigItem& getUser() { static StringConfigItem mqtt_user("mqtt_user", 25, ""); return mqtt_user; }
     static StringConfigItem& getPassword() { static StringConfigItem mqtt_password("mqtt_password", 25, ""); return mqtt_password; }
 
+    // The groups of entities that the web UI's MQTT page switches on and off in Home Assistant
+    enum EntityGroup : uint8_t {
+        // Listed with the device's controls
+        CLOCK_LIGHT, CONTENT, LEDS, MATRIX_LIGHT, PICTURES,
+        // Listed with its configuration
+        CLOCK_FORMAT, DISPLAYS, ANIMATIONS, WEATHER,
+        NUM_ENTITY_GROUPS,
+        NO_ENTITY   // Part of a light, or set once in the web UI. It still has its topic.
+    };
+
+    static BooleanConfigItem *getEntityGroups();   // One for each of the groups
+
     MQTTBroker();
 
     // For the settings Home Assistant can change, whether value is one the web UI could set item to. Returns
@@ -92,6 +104,7 @@ private:
     const char* underlightBrightnessTopic = "~/set/underlight_brightness";
 
     const char* restartTopic = "~/set/restart";
+    const char* faceTopic = "~/set/clock_face";
 
     // ~/files/<upload|delete>/<faces|weather|slides>/<name>
     const char* filesTopic = "~/files/";

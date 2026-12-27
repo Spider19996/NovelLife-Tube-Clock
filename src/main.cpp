@@ -480,6 +480,18 @@ IRAMPtrArray<BaseConfigItem*> weatherTextSet {
 
 CompositeConfigItem weatherTextConfig("weather_style", 0, weatherTextSet);
 
+// Which groups of entities Home Assistant gets, see MQTTBroker::EntityGroup
+BaseConfigItem **homeAssistantItems() {
+	BaseConfigItem **items = (BaseConfigItem**)heap_caps_malloc(sizeof(BaseConfigItem*) * (MQTTBroker::NUM_ENTITY_GROUPS + 1), MALLOC_CAP_32BIT);
+	for (int i = 0; i < MQTTBroker::NUM_ENTITY_GROUPS; i++) {
+		items[i] = &MQTTBroker::getEntityGroups()[i];
+	}
+	items[MQTTBroker::NUM_ENTITY_GROUPS] = 0;
+	return items;
+}
+
+CompositeConfigItem homeAssistantConfig("home_assistant", 0, homeAssistantItems());
+
 // All configurations
 IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&globalConfig,
@@ -499,6 +511,7 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 #ifdef HAS_BUTTONS
 	&buttonConfig,
 #endif
+	&homeAssistantConfig,
 	0
 };
 
@@ -2322,7 +2335,7 @@ String clockCallback() {
 
 // The MQTT page is sent everything but the password, and only whether there is one
 String mqttCallback() {
-	return passwordJSON(MQTTBroker::getPassword()) + "," + mqttBroker->statusJSON();
+	return passwordJSON(MQTTBroker::getPassword()) + "," + mqttBroker->statusJSON() + "," + homeAssistantConfig.toJSON(true);
 }
 
 // The same for the weather page's API key
@@ -2803,6 +2816,9 @@ void setup() {
 	MQTTBroker::getPort().setCallback(onMqttParamsChanged);
 	MQTTBroker::getUser().setCallback(onMqttParamsChanged);
 	MQTTBroker::getPassword().setCallback(onMqttParamsChanged);
+	for (int i = 0; i < MQTTBroker::NUM_ENTITY_GROUPS; i++) {
+		MQTTBroker::getEntityGroups()[i].setCallback([](ConfigItem<boolean> &) { requestMqttDiscovery(); });
+	}
 
 	IPSClock::getTimeZone().setCallback(onTimezoneChanged);
 

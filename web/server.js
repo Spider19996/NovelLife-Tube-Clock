@@ -342,6 +342,15 @@ var state = {
 		'mqtt_port' : 1883,
 		'mqtt_user' : "",
 		'mqtt_password' : "",
+		'ha_clock' : true,
+		'ha_content' : true,
+		'ha_leds' : true,
+		'ha_matrix' : true,
+		'ha_pictures' : false,
+		'ha_clock_format' : false,
+		'ha_displays' : false,
+		'ha_animations' : false,
+		'ha_weather' : false,
 		'mqtt_status' : "<b class=mqtt-off>Not connected</b>, no answer from the broker"
 	},
 	"5": {

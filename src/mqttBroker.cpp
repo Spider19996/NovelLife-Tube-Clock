@@ -61,8 +61,8 @@ struct Setting {
     const char *item;       // Also the entity's object id
     const char *group;      // The config group the item is in, see configSetRoot in main.cpp
     const char *name;
-    const char *icon;       // 0 if it's part of the LEDs or Matrix light rather than an entity of its own
-    bool config;            // Listed with the device's configuration rather than its controls
+    const char *icon;
+    MQTTBroker::EntityGroup entity;
     int min;                // Numbers only, the same range as the web UI
     int max;
     const char *unit;
@@ -72,51 +72,51 @@ struct Setting {
 // Home Assistant lists entities by name, so the names of those that belong together start the same.
 // Const so it lives in flash, DRAM is full
 static const Setting settings[] = {
-    { SELECT, "led_pattern", "leds", "LED Pattern", 0, false, 0, 0, 0, ledPatterns },
+    { SELECT, "led_pattern", "leds", "LED Pattern", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, ledPatterns },
     // Used by the Constant, Pulse and Breath patterns. Rainbow and Aurora cycle through the hues.
-    { NUMBER, "led_hue", "leds", "LED Hue", 0, false, 0, 255 },
-    { NUMBER, "led_saturation", "leds", "LED Saturation", 0, false, 0, 255 },
-    { NUMBER, "led_value", "leds", "LED Brightness", 0, false, 0, 255 },
+    { NUMBER, "led_hue", "leds", "LED Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "led_saturation", "leds", "LED Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "led_value", "leds", "LED Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     // Used by the Rainbow, Pulse, Breath and Aurora patterns
-    { NUMBER, "breath_per_min", "leds", "LEDs Speed", "mdi:speedometer", false, 1, 20 },
+    { NUMBER, "breath_per_min", "leds", "LEDs Speed", "mdi:speedometer", MQTTBroker::ANIMATIONS, 1, 20 },
     // Used by the Aurora pattern
-    { NUMBER, "hue_per_led", "leds", "LEDs Colors Per LED", "mdi:gradient-horizontal", true, 1, 10 },
+    { NUMBER, "hue_per_led", "leds", "LEDs Colors Per LED", "mdi:gradient-horizontal", MQTTBroker::ANIMATIONS, 1, 10 },
 
     // Minutes, 0 is never
-    { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", true, 0, 120 },
+    { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", MQTTBroker::DISPLAYS, 0, 120 },
 
     // The matrix animation, shown by the screen saver and outside the display hours
-    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", 0, true, 0, 255 },
-    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, true, 0, 255 },
-    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, true, 0, 255 },
-    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, true },
-    { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Hue Cycle Time", "mdi:timer-outline", true, 12, 1200, "s" },
-    { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", true, 1, 50, "fps" },
+    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, MQTTBroker::NO_ENTITY },
+    { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::ANIMATIONS, 12, 1200, "s" },
+    { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::ANIMATIONS, 1, 50, "fps" },
 
     // Display hours, and what the clock shows outside them. On == off means always on.
-    { NUMBER, "display_on", "clock", "Display On Hour", "mdi:clock-start", true, 0, 24, "h" },
-    { NUMBER, "display_off", "clock", "Display Off Hour", "mdi:clock-end", true, 0, 24, "h" },
-    { SELECT, "dimming", "clock", "Display Off State", "mdi:weather-night", true, 0, 0, 0, offHoursModes },
+    { NUMBER, "display_on", "clock", "Display On Hour", "mdi:clock-start", MQTTBroker::DISPLAYS, 0, 24, "h" },
+    { NUMBER, "display_off", "clock", "Display Off Hour", "mdi:clock-end", MQTTBroker::DISPLAYS, 0, 24, "h" },
+    { SELECT, "dimming", "clock", "Display Off State", "mdi:weather-night", MQTTBroker::DISPLAYS, 0, 0, 0, offHoursModes },
 
-    { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", true },
-    { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", true },
-    { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", true, 0, 0, 0, digitCounts },
-    { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", true, 0, 0, 0, dateFormats },
+    { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", MQTTBroker::CLOCK_FORMAT },
+    { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
+    { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, digitCounts },
+    { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, dateFormats },
     // Seconds on each of time, date and weather, 0 stays on one
-    { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", true, 0, 240, "s" },
+    { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", MQTTBroker::DISPLAYS, 0, 240, "s" },
 
     // The color of monochrome weather icons
-    { NUMBER, "weather_hue", "weather", "Weather Hue", "mdi:looks", true, 0, 255 },
-    { NUMBER, "weather_saturation", "weather", "Weather Saturation", "mdi:palette", true, 0, 255 },
-    { NUMBER, "weather_value", "weather", "Weather Brightness", "mdi:brightness-5", true, 0, 255 },
+    { NUMBER, "weather_hue", "weather", "Weather Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "weather_saturation", "weather", "Weather Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "weather_value", "weather", "Weather Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
 
-    { SELECT, "weather_date_format", "weather_style", "Weather Date Format", "mdi:calendar", true, 0, 0, 0, weatherDateFormats },
-    { SELECT, "weather_text", "weather_style", "Weather Text", "mdi:format-color-text", true, 0, 0, 0, weatherTexts },
+    { SELECT, "weather_date_format", "weather_style", "Weather Date Format", "mdi:calendar", MQTTBroker::WEATHER, 0, 0, 0, weatherDateFormats },
+    { SELECT, "weather_text", "weather_style", "Weather Text", "mdi:format-color-text", MQTTBroker::WEATHER, 0, 0, 0, weatherTexts },
 
     // Changing these fetches the weather again. The API key has no entity because it would have to be published.
-    { TEXT_SELECT, "units", "weather", "Weather Units", "mdi:thermometer", true, 0, 0, 0, weatherUnits },
-    { COORDINATE, "weather_latitude", "weather", "Weather Latitude", "mdi:latitude", true, -90, 90, "°" },
-    { COORDINATE, "weather_longitude", "weather", "Weather Longitude", "mdi:longitude", true, -180, 180, "°" }
+    { TEXT_SELECT, "units", "weather", "Weather Units", "mdi:thermometer", MQTTBroker::WEATHER, 0, 0, 0, weatherUnits },
+    { COORDINATE, "weather_latitude", "weather", "Weather Latitude", 0, MQTTBroker::NO_ENTITY, -90, 90, "°" },
+    { COORDINATE, "weather_longitude", "weather", "Weather Longitude", 0, MQTTBroker::NO_ENTITY, -180, 180, "°" }
 };
 
 // The directories under /ips whose files can be managed over MQTT, and the config item that selects one of them
@@ -125,16 +125,20 @@ struct FileSet {
     const char *item;
     const char *name;
     const char *icon;
+    MQTTBroker::EntityGroup entity;
 };
 
 static const FileSet fileSets[] = {
-    { "faces", "clock_face", "Clock Face", "mdi:clock-digital" },
-    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy" },
-    { "slides", "slide_show", "Slide Show", "mdi:image-multiple" }
+    { "faces", "clock_face", "Clock Face", "mdi:clock-digital", MQTTBroker::CLOCK_LIGHT },
+    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::PICTURES },
+    { "slides", "slide_show", "Slide Show", "mdi:image-multiple", MQTTBroker::PICTURES }
 };
 
 // Uploads are written here first so a failed upload doesn't destroy the file it was replacing
 static const char *const uploadTempFile = "/ips/upload.tmp";
+
+// The last of the Clock light's effects, which are the faces otherwise. A light has no button to put it on.
+static const char *const restartEffect = "Restart";
 
 static const FileSet *findFileSet(const String &dir) {
     for (const FileSet &fileSet : fileSets) {
@@ -158,6 +162,20 @@ static bool readHueSaturation(const char *message, float &hue, float &saturation
     const char *rest = end + 1;
     saturation = strtod(rest, &end);
     return end != rest;
+}
+
+BooleanConfigItem *MQTTBroker::getEntityGroups() {
+    // In the order of EntityGroup. Few are on by default, to keep Home Assistant's list short.
+    static BooleanConfigItem *const groups = new BooleanConfigItem[NUM_ENTITY_GROUPS] {
+        { "ha_clock", true }, { "ha_content", true }, { "ha_leds", true }, { "ha_matrix", true }, { "ha_pictures", false },
+        { "ha_clock_format", false }, { "ha_displays", false }, { "ha_animations", false }, { "ha_weather", false }
+    };
+
+    return groups;
+}
+
+static bool isShown(MQTTBroker::EntityGroup group) {
+    return group < MQTTBroker::NUM_ENTITY_GROUPS && MQTTBroker::getEntityGroups()[group].value;
 }
 
 MQTTBroker::MQTTBroker() {
@@ -352,7 +370,8 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
         } else if (strcmp(topic + topicIndex, underlightBrightnessTopic + 1) == 0) {
             Backlights::underlightBrightness = atoi((const char*)mqttMessageBuffer);
 #endif
-        } else if (strcmp(topic + topicIndex, restartTopic + 1) == 0) {
+        } else if (strcmp(topic + topicIndex, restartTopic + 1) == 0
+                || (strcmp(topic + topicIndex, faceTopic + 1) == 0 && strcmp((const char*)mqttMessageBuffer, restartEffect) == 0)) {
             // A retained restart message would be redelivered on every connect, causing a reboot loop
             if (!properties.retain) {
                 config.commit();
@@ -740,24 +759,33 @@ bool MQTTBroker::sendHADiscoveryMessage() {
         return false;
     }
 
+    if (!client.connected()) {
+        xSemaphoreGive(memMutex);
+        return true;    // It's asked for again once it connects
+    }
+
     deviceDescribed = false;
 
     JsonDocument doc;
 
-    doc["name"] = "Screen Saver Mode";
-    doc["ent_cat"] = "config";
-    doc["icon"] = "mdi:matrix";
-    doc["stat_t"] = "~/persistent/state";
-    doc["cmd_t"] = screenSaverModeTopic;
-    // The clock task treats anything other than 0 (ScreenSaver::BLANK) as Matrix
-    doc["val_tpl"] = "{{ 'Blank' if value_json.matrix.screen_saver == 0 else 'Matrix' }}";
-    doc["command_template"] = "{{ 0 if value == 'Blank' else 1 }}";
+    if (isShown(DISPLAYS)) {
+        doc["name"] = "Screen Saver Mode";
+        doc["ent_cat"] = "config";
+        doc["icon"] = "mdi:matrix";
+        doc["stat_t"] = "~/persistent/state";
+        doc["cmd_t"] = screenSaverModeTopic;
+        // The clock task treats anything other than 0 (ScreenSaver::BLANK) as Matrix
+        doc["val_tpl"] = "{{ 'Blank' if value_json.matrix.screen_saver == 0 else 'Matrix' }}";
+        doc["command_template"] = "{{ 0 if value == 'Blank' else 1 }}";
 
-    JsonArray modeArray = doc["options"].to<JsonArray>();
-    modeArray.add("Blank");
-    modeArray.add("Matrix");
+        JsonArray modeArray = doc["options"].to<JsonArray>();
+        modeArray.add("Blank");
+        modeArray.add("Matrix");
 
-    publishDiscovery("select", "screen_saver_mode", doc);
+        publishDiscovery("select", "screen_saver_mode", doc);
+    } else {
+        removeEntity("select", "screen_saver_mode");
+    }
 
     doc["name"] = "LEDs";
     doc["icon"] = "mdi:television-ambient-light";
@@ -787,6 +815,9 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     doc["fx_val_tpl"] = String("{{ [") + names + "][value_json.leds.led_pattern] }}";
     doc["fx_cmd_tpl"] = String("{{ {") + values + "}[value] }}";
 
+    if (!isShown(LEDS)) {
+        doc.clear();
+    }
     publishDiscovery("light", "leds", doc);
 
     doc["name"] = "Matrix";
@@ -808,6 +839,9 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     matrixArray.add("One Color");
     matrixArray.add("Color Cycle");
 
+    if (!isShown(MATRIX_LIGHT)) {
+        doc.clear();
+    }
     publishDiscovery("light", "matrix", doc);
 
     // Entities from older firmware, which Home Assistant keeps until they're removed. The text to show
@@ -817,6 +851,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     removeEntity("switch", "screen_saver");
     removeEntity("number", "brightness");
     removeEntity("select", "clock_face");
+    removeEntity("button", "restart");
 #if (NUM_LEDS <= 6)
     removeEntity("light", "backlight");
 #else
@@ -837,6 +872,9 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     JsonArray blArray = doc["sup_clrm"].to<JsonArray>();
     blArray.add("hs");
 
+    if (!isShown(LEDS)) {
+        doc.clear();
+    }
     publishDiscovery("light", "backlight", doc);
 
     doc["name"] = "Underlight";
@@ -856,6 +894,9 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     JsonArray ulArray = doc["sup_clrm"].to<JsonArray>();
     ulArray.add("hs");
 
+    if (!isShown(LEDS)) {
+        doc.clear();
+    }
     publishDiscovery("light", "underlight", doc);
 #endif
 
@@ -872,22 +913,14 @@ bool MQTTBroker::sendHADiscoveryMessage() {
         optArray.add(displayStates[i]);
     }
 
+    if (!isShown(CONTENT)) {
+        doc.clear();
+    }
     publishDiscovery("select", "display", doc);
 
     for (const Setting &setting : settings) {
-        if (setting.icon == 0) {
-            removeEntity(setting.type == SELECT ? "select" : setting.type == SWITCH ? "switch" : "number", setting.item);
-        } else {
-            sendSettingDiscovery(setting, doc);
-        }
+        sendSettingDiscovery(setting, doc);
     }
-
-    doc["name"] = "Clock Restart";
-    doc["cmd_t"] = restartTopic;
-    doc["dev_cla"] = "restart";
-    doc["ent_cat"] = "config";
-
-    publishDiscovery("button", "restart", doc);
 
     for (const FileSet &fileSet : fileSets) {
         sendFileDiscovery(fileSet.dir);
@@ -915,7 +948,7 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
     doc["icon"] = setting.icon;
     doc["stat_t"] = "~/persistent/state";
     doc["cmd_t"] = String("~/set/") + setting.item;
-    if (setting.config) {
+    if (setting.entity >= CLOCK_FORMAT) {
         doc["ent_cat"] = "config";
     }
 
@@ -963,6 +996,10 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
         doc["command_template"] = String("{{ {") + values + "}[value] }}";
     }
 
+    if (!isShown(setting.entity)) {
+        doc.clear();    // Removes it
+    }
+
     publishDiscovery(component, setting.item, doc);
 }
 
@@ -980,6 +1017,12 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
 
     JsonDocument doc;
     bool isClock = dir == "faces";
+
+    if (!isShown(fileSet->entity)) {
+        removeEntity(isClock ? "light" : "select", isClock ? "clock" : fileSet->item);
+        return;
+    }
+
     JsonArray optArray = doc[isClock ? "fx_list" : "options"].to<JsonArray>();
 
     String dirName = "/ips/" + dir;
@@ -1000,14 +1043,11 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     }
 
     if (isClock) {
-        // The whole clock as one light: power, the displays' brightness and the face
-        if (optArray.size() > 0) {
-            doc["fx_cmd_t"] = String("~/set/") + fileSet->item;
-            doc["fx_stat_t"] = persistentStateTopic;
-            doc["fx_val_tpl"] = String("{{value_json.faces.") + fileSet->item + "}}";
-        } else {
-            doc.clear();
-        }
+        // The whole clock as one light: power, the displays' brightness, and the face or a restart
+        optArray.add(restartEffect);
+        doc["fx_cmd_t"] = faceTopic;
+        doc["fx_stat_t"] = persistentStateTopic;
+        doc["fx_val_tpl"] = String("{{value_json.faces.") + fileSet->item + "}}";
         doc["name"] = "Clock";
         doc["icon"] = fileSet->icon;
         doc["cmd_t"] = powerTopic;
