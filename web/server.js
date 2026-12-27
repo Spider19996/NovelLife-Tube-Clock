@@ -205,6 +205,11 @@ app.use('/delete_face/', function (req, res) {
 	}
 });
 
+var language = {};
+app.get('/language.json', function (req, res) { res.json(language); });
+app.post('/language.json', express.json({ limit: '32kb' }), function (req, res) { language = req.body; res.send('OK'); });
+app.delete('/language.json', function (req, res) { language = {}; res.send('OK'); });
+
 var pages = {
 		"type":"sv.init.menu",
 		"value": [

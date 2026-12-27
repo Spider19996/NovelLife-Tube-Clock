@@ -1,6 +1,7 @@
 #include <ArduinoJson.h>
 
 #include "TFTs.h"
+#include "Language.h"
 #include "weather.h"
 #include "ColorConversion.h"
 #include "IPSClock.h"
@@ -122,13 +123,13 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
         sprite.fillRect(0, sprite.height() - 26, sprite.width(), 26, DAY_BG_COLOR);
         sprite.setTextColor(DAY_FG_COLOR);
         if (index == 5)     // today
-            sprite.drawString("Today", sprite.width()/2, sprite.height() + 2);
+            sprite.drawString(tr("Today"), sprite.width()/2, sprite.height() + 2);
         else {
             int dow = weatherService->getDayOfWeek(index);
             if (dow >= 0) {
-                sprite.drawString(daysOfWeek[weatherService->getDayOfWeek(index)], sprite.width()/2, sprite.height() + 2);
+                sprite.drawString(tr(daysOfWeek[dow]), sprite.width()/2, sprite.height() + 2);
             } else {
-                sprite.drawString("Unknown", sprite.width()/2, sprite.height() + 2);
+                sprite.drawString(tr("Unknown"), sprite.width()/2, sprite.height() + 2);
             }
         }
     } else {

@@ -2,6 +2,7 @@
 
 #include "TFTs.h"
 #include "ImageUnpacker.h"
+#include "Language.h"
 
 extern void fsChanged();
 extern size_t fsFreeBytes();
@@ -144,13 +145,13 @@ static void failed(const String &name, int error) {
     Serial.printf("Couldn't unpack %s, error %d\n", name.c_str(), error);
 
     if (outOfSpace(error)) {
-        tfts->setStatus("Not enough space!");
+        tfts->setStatus(tr("Not enough space!"));
         showError("Not enough space for " + name + ". Delete sets you don't use, then try again.");
     } else if (shortOfMemory(error)) {
-        tfts->setStatus("Not enough memory!");
+        tfts->setStatus(tr("Not enough memory!"));
         showError("The clock was too busy to unpack " + name + ". Try again.");
     } else {
-        tfts->setStatus("Couldn't unpack!");
+        tfts->setStatus(tr("Couldn't unpack!"));
         showError(name + " couldn't be unpacked. Try uploading it again.");
     }
 }

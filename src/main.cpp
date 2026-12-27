@@ -47,6 +47,7 @@
 #include "WiFiWatchdog.h"
 #include "SettingsBackup.h"
 #include "ButtonActions.h"
+#include "Language.h"
 
 //#define DEBUG(...) { Serial.println(__VA_ARGS__); }
 #ifndef DEBUG
@@ -503,7 +504,7 @@ EEPROMConfig config(rootConfig);
 
 void asyncTimeSetCallback(String time) {
 	DEBUG(time);
-	tfts->setStatus("NTP time received...");
+	tfts->setStatus(tr("NTP time received..."));
 #ifndef NO_RTC
 	rtcTimeSync->enabled(false);
 	rtcTimeSync->setDevice();
@@ -712,8 +713,8 @@ static const SettingStep settingSteps[] = {
 	{ NEXT_HOUR_FORMAT, true, 0, 1, 1, "hour_format" },
 	{ NEXT_LEADING_ZERO, true, 0, 1, 1, "leading_zero" },
 	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::ISO, 1, "date_format" },
-	{ NEXT_OFF_STATE, true, IPSClock::BLANK, IPSClock::MATRIX, 1, "dimming", "Off state: ", offStateNames },
-	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Screen saver: ", screenSaverNames },
+	{ NEXT_OFF_STATE, true, IPSClock::BLANK, IPSClock::MATRIX, 1, "dimming", "Off state", offStateNames },
+	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Screen saver", screenSaverNames },
 	{ NEXT_MATRIX_COLOR, true, 0, 255, 16, "matrix_hue" }
 };
 
@@ -737,7 +738,7 @@ void stepSetting(const SettingStep &step) {
 
 	changeSetting(step.item, isSwitch ? String(value ? "true" : "false") : String(value));
 	if (step.label != 0) {
-		tfts->setStatus(String(step.label) + step.names[value]);
+		tfts->setStatus(tr(step.label) + ": " + tr(step.names[value]));
 	}
 }
 
@@ -804,7 +805,7 @@ void doButtonAction(uint8_t action) {
 			break;
 		case CYCLE_ON_OFF:
 			switchSetting(IPSClock::getDisplayCycle(), 0, 10, previousCycle);
-			tfts->setStatus(IPSClock::getDisplayCycle().value != 0 ? "Cycle: On" : "Cycle: Off");
+			tfts->setStatus(tr(IPSClock::getDisplayCycle().value != 0 ? "Cycle: On" : "Cycle: Off"));
 			break;
 		case FILE_MENU:
 #ifdef BUTTON_MENU_PINS
@@ -1044,7 +1045,8 @@ static const char *const rtcBatteryText = "Check RTC battery";
 
 // The same, for one display among the access point's statuses. Whole, "RTC battery" is a pixel too wide for
 // the bigger text.
-static const TFTs::DisplayStatus rtcBatteryStatus = { "Check", "RTC\nbattery", false };
+static const char *const rtcBatteryLabel = "Check";
+static const char *const rtcBatteryValue = "RTC\nbattery";
 
 bool waitingForTimeWithFlatRTCBattery() {
 #ifndef NO_RTC
@@ -1066,7 +1068,7 @@ void showRTCBattery() {
 	}
 
 	shownWithTime = timeSync->initialized() || rtcTimeSync->initialized();
-	tfts->setStatus(rtcBatteryText);
+	tfts->setStatus(tr(rtcBatteryText));
 #endif
 }
 
@@ -1092,10 +1094,12 @@ void showAccessPoint() {
 			address = address.substring(0, dot + 1) + "\n" + address.substring(dot + 1);
 		}
 
+		String labels[] = { tr("WiFi network"), tr("WiFi password"), tr("Setup page"), tr("WiFi problem"), tr(rtcBatteryLabel) };
+		String battery = tr(rtcBatteryValue);
 		TFTs::DisplayStatus statuses[5] = {
-			{ "WiFi network", name.c_str(), false },
-			{ "WiFi password", apPassword.value.c_str(), true },
-			{ "Setup page", address.c_str(), false },
+			{ labels[0].c_str(), name.c_str(), false },
+			{ labels[1].c_str(), apPassword.value.c_str(), true },
+			{ labels[2].c_str(), address.c_str(), false },
 		};
 		uint8_t count = 3;
 
@@ -1103,14 +1107,14 @@ void showAccessPoint() {
 		String text;
 		if (problem != NULL) {
 			// Split at the first space, so the words stay whole in the bigger text
-			text = problem;
+			text = tr(problem);
 			text.setCharAt(text.indexOf(' '), '\n');
-			statuses[count++] = { "WiFi problem", text.c_str(), false };
+			statuses[count++] = { labels[3].c_str(), text.c_str(), false };
 		}
 
 		// Why the displays don't show the time, see showRTCBattery()
 		if (waitingForTimeWithFlatRTCBattery()) {
-			statuses[count++] = rtcBatteryStatus;
+			statuses[count++] = { labels[4].c_str(), battery.c_str(), false };
 		}
 
 		tfts->setStatus(statuses, count);
@@ -1949,6 +1953,7 @@ static const SettingsPage settingsPages[] = {
 	extern const uint8_t name##End[] asm("_binary_data_" file "_gz_end");
 
 EMBEDDED_FILE(theme, "theme_css")
+EMBEDDED_FILE(language, "language_js")
 EMBEDDED_FILE(faviconSvg, "favicon_svg")
 EMBEDDED_FILE(faviconPng, "favicon_png")
 EMBEDDED_FILE(touchIcon, "apple_touch_icon_png")
@@ -1964,6 +1969,7 @@ struct EmbeddedFile {
 // swaps in the icon, so a clock with an older filesystem image, and so an older app.html, gets them too.
 static const EmbeddedFile embeddedFiles[] = {
 	{ "/theme.css", "text/css", themeStart, themeEnd },
+	{ "/language.js", "application/javascript", languageStart, languageEnd },
 	{ "/favicon.svg", "image/svg+xml", faviconSvgStart, faviconSvgEnd },
 	{ "/favicon.png", "image/png", faviconPngStart, faviconPngEnd },
 	{ "/apple-touch-icon.png", "image/png", touchIconStart, touchIconEnd }
@@ -2051,12 +2057,12 @@ static AsyncWebServerResponse *appResponse(AsyncWebServerRequest *request) {
 }
 
 // Answers the request if the browser's copy is current. Otherwise returns NULL.
-static AsyncWebServerResponse *notModified(AsyncWebServerRequest *request, const String &etag) {
+AsyncWebServerResponse *notModified(AsyncWebServerRequest *request, const String &etag) {
 	AsyncWebHeader *match = request->getHeader("If-None-Match");
 	return etag.length() > 0 && match != NULL && match->value() == etag ? request->beginResponse(304) : NULL;
 }
 
-static void addEtag(AsyncWebServerResponse *response, const String &etag) {
+void addEtag(AsyncWebServerResponse *response, const String &etag) {
 	if (etag.length() > 0) {
 		response->addHeader("ETag", etag);
 		response->addHeader("Cache-Control", "no-cache");	// Keep it, but check before using it
@@ -2133,6 +2139,7 @@ void configureWebServer() {
 	});
 
 	SettingsBackup::begin(*server);	// Before serveStatic(), like the pages
+	Language::begin(*server);
 
 	server->serveStatic("/", LittleFS, "/");
 	server->on("/", HTTP_GET, mainHandler).setFilter(ON_STA_FILTER);
@@ -2548,7 +2555,7 @@ void apChange(AsyncWiFiManager *wifiManager) {
 	if (wifiManager->isAP()) {
 		tfts->setStatus(ssid);
 	} else {
-		tfts->setStatus("AP Destroyed...");
+		tfts->setStatus(tr("AP Destroyed..."));
 		uint32_t value = WEATHER_UPDATE;
 		xQueueSend(weatherQueue, &value, 0);	// Not enough memory to make an HTTPS request while AP is active
 	}
@@ -2707,6 +2714,7 @@ void setup() {
 	);
 
 	LittleFS.begin(false, fsMountPoint);
+	Language::load();
 
 	// Setup TFTs
 	tfts->begin(LittleFS);
@@ -2787,7 +2795,7 @@ void setup() {
 		1
 	);
 
-	tfts->setStatus("Connecting...");
+	tfts->setStatus(tr("Connecting..."));
 
 	wifiManager->setDebugOutput(false);
 	wifiManager->setHostname(hostName.value.c_str());	// name router associates DNS entry with

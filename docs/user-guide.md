@@ -31,7 +31,7 @@ If the clock loses its network while it's running, it keeps trying to rejoin, bu
 
 ## Status messages
 
-Messages appear for a few seconds at the bottom of the displays, mostly while the clock starts:
+Messages appear for a few seconds at the bottom of the displays, mostly while the clock starts. They're in the clock's language if it has a [language file](#files):
 
 | Message | Meaning |
 |---|---|
@@ -109,6 +109,10 @@ The clock's images come in sets, each in a `.tar.gz` file: clock faces, weather 
 * **Free space** shows how much room is left for more.
 
 The set in use in each list is also kept unpacked, which takes more room than its file. For example, the maxclassic weather icons take about 450 KB unpacked, and monochrome about 8 KB. If there isn't room for the set you tap, the clock keeps the one it had, and the Files page says so. Delete sets you don't use, or switch to smaller weather icons or the blank slide show, then try again. If it says the clock was too busy, it was short of memory while serving web pages, so wait a minute and try again.
+
+**Language.** The clock is in English unless you give it a language file, which translates the web UI and the messages and weekdays on the displays. Download one from [languages](../languages), then choose it under **Language**. The clock keeps one, so choosing another replaces it, and **Back to English** removes it.
+
+A language file is a text file, so you can change its texts, or translate them to another language, before you choose it. On each line, the English text is on the left and must stay as it is, and its translation is on the right. `"language"` is the name the page shows, `"clock"` has the texts for the displays and `"web"` those for the web UI. A `*` stands for something that varies, such as a file's name. Anything you leave out stays in English. The displays can only show plain letters, so ä, ö, ü and ß become ae, oe, ue and ss there. Other accented letters don't show. They have room for about 18 letters in a message, and 10 in a weekday.
 
 You can also choose sets with the [clock's buttons](#clock-buttons), and upload and delete them over MQTT, see [Uploading files over MQTT](#uploading-files-over-mqtt).
 
@@ -234,7 +238,9 @@ Details of the clock, mostly for troubleshooting:
 
 ## Clock buttons
 
-EleksTube and PCBWay PunkCyber clocks have four buttons: left, right, mode and power. The Si Hai has the same four, and the IPSTube has just power. The NovelLife has six, under its tubes, and you press the tube. From left to right, they're time, date, left, mode, right and power. The firmware doesn't use the NovelLife SE's buttons.
+EleksTube and PCBWay PunkCyber clocks have four buttons: left, right, mode and power. The Si Hai has the same four, and the IPSTube has just power. The NovelLife has six, under its tubes, and you press the tube. The [Buttons](#buttons) page calls them Button 1 to Button 6, from left to right. The firmware doesn't use the NovelLife SE's buttons.
+
+On the NovelLife, buttons 3 to 6 are the left, mode, right and power buttons below.
 
 This is what the buttons do to begin with. You can change it on the [Buttons](#buttons) page, apart from what they do in the menu, while the screen saver is running and to show the displays for 10 seconds.
 
@@ -245,7 +251,7 @@ When the displays are on:
 * Press power to start the screen saver.
 * Hold power to turn the displays off, until you hold it again or until the next time Display On turns them on.
 * Press mode to switch between the time, the date, the weather and the slide show.
-* On the NovelLife, press time or date to go straight to the time or the date.
+* On the NovelLife, press button 1 or 2 to go straight to the time or the date.
 * Hold mode for a menu of clock faces, or of weather icons or slide shows when they're showing. Press left and right to move up and down the list, press mode to choose, or hold any button to close the menu without changing anything.
 
 <img src="menu.jpg" alt="The clock face menu on the clock's displays" width="400">

@@ -30,6 +30,14 @@
                     and at <a target="_blank" rel="noopener noreferrer" href="https://github.com/Spider19996/Tube-Clock-Faces">Spider19996/Tube-Clock-Faces</a>,
                     and more weather icons in <a target="_blank" rel="noopener noreferrer" href="https://github.com/judge2005/EleksTubeIPS/blob/main/weather_icons">weather_icons</a>.
                 </p>
+                <h3>Language</h3>
+                <p>In use: <b id="language_name">English</b></p>
+                <input type="file" accept=".json,application/json" id="language_file" onchange="languageFileChosen(this)" data-clear-btn="false"/>
+                <a href="#" onclick="removeLanguage();return false;" data-role="button">Back to English</a>
+                <p class="hint">
+                    <a target="_blank" rel="noopener noreferrer" href="https://github.com/Spider19996/NovelLife-Tube-Clock/tree/novellife-custom/languages">Language files</a>
+                    translate the web UI and the texts on the clock's displays. The clock keeps one, and a new one replaces it. You can change the texts in a file before you choose it.
+                </p>
                 <div data-role="popup" id="delete_face_popup" class="ui-content" style="max-width:340px; padding-bottom:2em;">
                     <h3>Delete file?</h3>
                     <p id="delete_face_text">Some text</p>

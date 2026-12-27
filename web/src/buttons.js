@@ -23,10 +23,13 @@ var buttonActions = {
 		options += '</optgroup>';
 	});
 
+	// The six buttons of a clock that has a Time button are in this order from left to right and have no names on
+	// them, so theme.css shows their numbers. The others show their names.
 	var html = '';
-	['Time', 'Date', 'Left', 'Mode', 'Right', 'Power'].forEach(function (button) {
+	['Time', 'Date', 'Left', 'Mode', 'Right', 'Power'].forEach(function (button, i) {
 		var id = 'button_' + button.toLowerCase();
-		html += '<div id="' + id + '_container" style="display: none;"><h3>' + button + '</h3>';
+		html += '<div id="' + id + '_container" style="display: none;"><h3><span class="button_name">' + button +
+			'</span><span class="button_number">Button ' + (i + 1) + '</span></h3>';
 		[['', 'Press'], ['_hold', 'Hold'], ['_twice', 'Press twice']].forEach(function (gesture) {
 			html += '<div class="clearFloats"></div><div class="dispInlineLabel"><label for="' + id + gesture[0] + '">' + gesture[1] +
 				'</label></div><div class="dispInline"><select onchange="elementChange(this)" type="picklist" data-mini="true" id="' +
@@ -34,5 +37,9 @@ var buttonActions = {
 		});
 		html += '<div class="clearFloats"></div></div>';
 	});
+	html += '<p class="hint"><span>A button with something to do when it\'s pressed twice waits a moment before it acts on one press.</span> ' +
+		'<span class="button_name">While the menu is open, Left, Mode and Right move up, choose and move down, and holding any button closes it.</span>' +
+		'<span class="button_number">While the menu is open, buttons 3, 4 and 5 move up, choose and move down, and holding any button closes it.</span> ' +
+		'<span>"Next clock face" changes the weather icons or slide show instead while they\'re showing.</span></p>';
 	$('#button_list').html(html);
 })();
