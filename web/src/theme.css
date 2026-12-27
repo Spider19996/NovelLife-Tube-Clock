@@ -943,6 +943,43 @@ html body #clock-info tbody tr:last-child > * {
 
 tbody tr:nth-child(odd) { background-color: rgba(128, 128, 128, 0.1); }
 
+/* The Files page's free space, and its card for the clock's language */
+html body #free_space {
+	margin: .4em .2em .8em;
+	color: var(--muted);
+	font-size: .9em;
+}
+
+html body #language_form {
+	margin-top: 1.8em;
+}
+
+html body #language_form h3 {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: .4em 0;
+}
+
+html body #language_name {
+	padding: .25em .8em;
+	background: var(--accent-soft);
+	border-radius: 1em;
+	color: var(--accent);
+	font-size: .8em;
+}
+
+html body #language_form .language_buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .7em;
+}
+
+html body #language_form .language_buttons .ui-btn {
+	flex: 1 1 11em;
+	margin: .4em 0;
+}
+
 /* The Backup page, see backup.js */
 
 html body #Backup .ui-content > form + form {
@@ -1029,7 +1066,7 @@ html body #Backup .settings-group-head .ui-flipswitch {
 	margin: 4px 0;
 }
 
-html body #Backup input[type="file"]::file-selector-button, html body #language_file::file-selector-button {
+html body #Backup input[type="file"]::file-selector-button {
 	margin-right: 10px;
 	padding: .35em .9em;
 	background: var(--surface);

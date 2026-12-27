@@ -126,10 +126,10 @@
 		"The clock was too busy to unpack *. Try again.": "Die Uhr war zu beschäftigt, um * zu entpacken. Versuche es noch einmal.",
 		"* couldn't be unpacked. Try uploading it again.": "* konnte nicht entpackt werden. Lade es noch einmal hoch.",
 		"Language": "Sprache",
-		"In use:": "Aktiv:",
+		"Choose a language file": "Sprachdatei auswählen",
 		"Back to English": "Zurück zu Englisch",
 		"Language files": "Sprachdateien",
-		"translate the web UI and the texts on the clock's displays. The clock keeps one, and a new one replaces it. You can change the texts in a file before you choose it.": "übersetzen die Weboberfläche und die Texte auf den Displays. Die Uhr behält eine, und eine neue ersetzt sie. Du kannst die Texte in einer Datei ändern, bevor du sie auswählst.",
+		"translate the web UI and the texts on the clock's displays. A new one replaces the one in use.": "übersetzen die Weboberfläche und die Texte auf den Displays. Eine neue ersetzt die aktive.",
 		"That isn't a language file, or there's no space for it.": "Das ist keine Sprachdatei, oder es ist kein Platz dafür.",
 
 		"OpenWeatherMap API Key": "OpenWeatherMap-API-Schlüssel",

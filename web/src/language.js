@@ -52,6 +52,7 @@
 				this.textContent = languageName;
 			}
 		});
+		$('#language_remove').toggle(languageName != 'English');
 	}
 
 	new MutationObserver(function (changes) {

@@ -279,6 +279,11 @@ size_t fsTotalBytes() {
 	return fsTotal;
 }
 
+// For the web UI, such as 709 KB or 1.4 MB
+String sizeText(size_t bytes) {
+	return bytes < 1000000 ? String((bytes + 500) / 1000) + " KB" : String(bytes / 1000000.0, 1) + " MB";
+}
+
 size_t fsFreeBytes() {
 	size_t total = fsTotalBytes();
 
@@ -583,8 +588,8 @@ void onWeatherConfigChanged(ConfigItem<String> &item) {
 }
 
 void broadcastFSChange() {
-	String freeSpace = String(fsFreeBytes());
-	String msg = "{\"type\":\"sv.update\",\"value\":{\"fs_free\":" + freeSpace + ",\"fs_size\":" + String(fsTotalBytes()) + "}}";
+	String freeSpace = sizeText(fsFreeBytes());
+	String msg = "{\"type\":\"sv.update\",\"value\":{\"fs_free\":\"" + freeSpace + "\",\"fs_size\":\"" + sizeText(fsTotalBytes()) + "\"}}";
 	broadcastUpdate(msg);
 }
 
@@ -1414,8 +1419,8 @@ void infoCallback() {
 
 	wsInfoHandler.setRTCState(rtcState);
 #endif
-	wsInfoHandler.setFSSize(String(fsTotalBytes()));
-	wsInfoHandler.setFSFree(String(fsFreeBytes()));
+	wsInfoHandler.setFSSize(sizeText(fsTotalBytes()));
+	wsInfoHandler.setFSFree(sizeText(fsFreeBytes()));
 	TimeSync::SyncStats &syncStats = timeSync->getStats();
 
 	wsInfoHandler.setFailedCount(syncStats.failedCount);
@@ -2324,10 +2329,10 @@ String clockFacesCallback() {
 	const String quoteColonQuote("\":\"");
 	const String comma_quote(",\"");
 
-	String freeSpace = String(fsFreeBytes());
-	String options = "\"fs_free\":" + freeSpace + comma_quote
+	String freeSpace = sizeText(fsFreeBytes());
+	String options = "\"fs_free\":\"" + freeSpace + quote + comma_quote
 #ifdef notdef
-	 + "fs_size\":" + String(fsTotalBytes()) + comma_quote
+	 + "fs_size\":\"" + sizeText(fsTotalBytes()) + quote + comma_quote
 #endif
 	 ;
 	options += "face_files\":{";
