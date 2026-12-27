@@ -15,6 +15,7 @@ extern AsyncWiFiManager *wifiManager;
 extern CompositeConfigItem rootConfig;
 extern EEPROMConfig config;
 extern ScreenSaver *screenSaver;
+extern IPSClock *ipsClock;
 extern void broadcastUpdate(const BaseConfigItem&);
 extern void broadcastUpdate(String msg);
 extern void filesChanged(const String &dir, const String &name, bool uploaded);
@@ -58,7 +59,7 @@ struct Setting {
     const char *item;       // Also the entity's object id
     const char *group;      // The config group the item is in, see configSetRoot in main.cpp
     const char *name;
-    const char *icon;
+    const char *icon;       // 0 if it's part of the LEDs light rather than an entity of its own
     bool config;            // Listed with the device's configuration rather than its controls
     int min;                // Numbers only, the same range as the web UI
     int max;
@@ -68,24 +69,24 @@ struct Setting {
 
 // Const so it lives in flash, DRAM is full
 static const Setting settings[] = {
-    { SELECT, "led_pattern", "leds", "LED Pattern", "mdi:led-on", false, 0, 0, 0, ledPatterns },
+    { SELECT, "led_pattern", "leds", "LED Pattern", 0, false, 0, 0, 0, ledPatterns },
     // Used by the Constant, Pulse and Breath patterns. Rainbow and Aurora cycle through the hues.
-    { NUMBER, "led_hue", "leds", "LED Hue", "mdi:looks", false, 0, 255 },
-    { NUMBER, "led_saturation", "leds", "LED Saturation", "mdi:palette", false, 0, 255 },
-    { NUMBER, "led_value", "leds", "LED Brightness", "mdi:brightness-5", false, 0, 255 },
+    { NUMBER, "led_hue", "leds", "LED Hue", 0, false, 0, 255 },
+    { NUMBER, "led_saturation", "leds", "LED Saturation", 0, false, 0, 255 },
+    { NUMBER, "led_value", "leds", "LED Brightness", 0, false, 0, 255 },
     // Used by the Rainbow, Pulse, Breath and Aurora patterns
-    { NUMBER, "breath_per_min", "leds", "LED Speed", "mdi:speedometer", false, 1, 20 },
+    { NUMBER, "breath_per_min", "leds", "LED Speed", "mdi:speedometer", true, 1, 20 },
     // Used by the Aurora pattern
     { NUMBER, "hue_per_led", "leds", "LED Colors Per LED", "mdi:gradient-horizontal", true, 1, 10 },
 
     // Minutes, 0 is never
-    { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", false, 0, 120 },
+    { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", true, 0, 120 },
 
     // The matrix animation, shown by the screen saver and outside the display hours
-    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", "mdi:looks", false, 0, 255 },
-    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", "mdi:palette", false, 0, 255 },
-    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", "mdi:brightness-5", false, 0, 255 },
-    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", "mdi:sync", false },
+    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", "mdi:looks", true, 0, 255 },
+    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", "mdi:palette", true, 0, 255 },
+    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", "mdi:brightness-5", true, 0, 255 },
+    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", "mdi:sync", true },
     { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Hue Cycle Time", "mdi:timer-outline", true, 12, 1200, "s" },
     { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", true, 1, 50, "fps" },
 
@@ -262,6 +263,29 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
                 Serial.println("HA online");
                 requestMqttDiscovery();
             }
+        } else if (strcmp(topic + topicIndex, powerTopic + 1) == 0) {
+            bool on = strcmp((const char*)mqttMessageBuffer, "OFF") != 0;
+            if (on) {
+                screenSaver->reset();
+            }
+            ipsClock->setPower(on);
+        } else if (strcmp(topic + topicIndex, ledsStateTopic + 1) == 0) {
+            bool on = strcmp((const char*)mqttMessageBuffer, "OFF") != 0;
+            if (on != (Backlights::getLEDPattern().value != Backlights::dark)) {
+                setConfigItem(Backlights::getLEDPattern(), String(on ? Backlights::lastPattern : (byte)Backlights::dark).c_str());
+            }
+        } else if (strcmp(topic + topicIndex, ledsHSTopic + 1) == 0) {
+            float hue, sat;
+
+            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
+                setConfigNumber(Backlights::getLEDHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
+                setConfigNumber(Backlights::getLEDSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
+                // Rainbow and Aurora go through every hue, so they wouldn't show it
+                byte pattern = Backlights::getLEDPattern().value;
+                if (pattern != Backlights::pulse && pattern != Backlights::breath && pattern != Backlights::constant) {
+                    setConfigItem(Backlights::getLEDPattern(), String((int)Backlights::constant).c_str());
+                }
+            }
         } else if (strcmp(topic + topicIndex, screenSaverTopic + 1) == 0) {
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) { 
                 screenSaver->reset();
@@ -274,6 +298,7 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
             setConfigNumber(IPSClock::getTimeOrDate(), (const char*)mqttMessageBuffer, IPSClock::TIME, IPSClock::SLIDE_SHOW);
         } else if (strcmp(topic + topicIndex, customDataTopic + 1) == 0) {
             IPSClock::setCustomData((const char*)mqttMessageBuffer);	// Ignored if it is too long
+#if (NUM_LEDS > 6)
         } else if (strcmp(topic + topicIndex, backlightStateTopic + 1) == 0) {
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
                 Backlights::backlightState = false;
@@ -289,7 +314,6 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
             }
         } else if (strcmp(topic + topicIndex, backlightBrightnessTopic + 1) == 0) {
             Backlights::backlightBrightness = atoi((const char*)mqttMessageBuffer);
-#if (NUM_LEDS > 6)
         } else if (strcmp(topic + topicIndex, underlightStateTopic + 1) == 0) {
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
                 Backlights::backlightState = false;
@@ -642,19 +666,22 @@ bool MQTTBroker::publishState() {
             volatileState["custom"] = IPSClock::getCustomData().value;
             volatileState["display"] = IPSClock::getTimeOrDate().value;
 
+            volatileState["power"] = ipsClock->isLit() ? "ON" : "OFF";
+            volatileState["leds"] = ipsClock->ledsOn() && Backlights::getLEDPattern().value != Backlights::dark ? "ON" : "OFF";
+
+#if (NUM_LEDS > 6)
             volatileState["backlight_state"] = Backlights::backlightState ? "ON" : "OFF";
             JsonArray blArray = volatileState["backlight_hs"].to<JsonArray>();
             blArray.add(360.0 * Backlights::backlightHue / 255.0);
             blArray.add(100.0 * Backlights::backlightSaturation / 255.0);
             volatileState["backlight_brightness"] = Backlights::backlightBrightness;
-#if (NUM_LEDS > 6)
             volatileState["underlight_state"] = Backlights::backlightState ? "ON" : "OFF";  // backlight and underlight share the same state
             JsonArray ulArray = volatileState["underlight_hs"].to<JsonArray>();
             ulArray.add(360.0 * Backlights::underlightHue / 255.0);
             ulArray.add(100.0 * Backlights::underlightSaturation / 255.0);
             volatileState["underlight_brightness"] = Backlights::underlightBrightness;
 #endif
-            char buffer[384];
+            char buffer[448];
             serializeJson(volatileState, buffer);
             client.publish(volatileStateTopic, 1, false, buffer);
 
@@ -694,6 +721,14 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     JsonDocument doc;
 
+    doc["name"] = "Power";
+    doc["icon"] = "mdi:power";
+    doc["stat_t"] = volatileStateTopic;
+    doc["cmd_t"] = powerTopic;
+    doc["val_tpl"] = "{{value_json.power}}";
+
+    publishDiscovery("switch", "power", doc);
+
     doc["name"] = "Screen Saver";
     doc["icon"] = "mdi:sleep";
     doc["stat_t"] = volatileStateTopic;
@@ -703,6 +738,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     publishDiscovery("switch", "screen_saver", doc, "screen_saver_");
 
     doc["name"] = "Screen Saver Mode";
+    doc["ent_cat"] = "config";
     doc["icon"] = "mdi:matrix";
     doc["stat_t"] = "~/persistent/state";
     doc["cmd_t"] = screenSaverModeTopic;
@@ -726,15 +762,42 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     publishDiscovery("number", "brightness", doc);
 
-    doc["name"] = "Custom Data";
-    doc["icon"] = "mdi:clock-edit";
+    doc["name"] = "LEDs";
+    doc["icon"] = "mdi:television-ambient-light";
+    doc["cmd_t"] = ledsStateTopic;
     doc["stat_t"] = volatileStateTopic;
-    doc["cmd_t"] = customDataTopic;
-    doc["val_tpl"] = "{{value_json.custom}}";
-    doc["max"] = NUM_DIGITS;	// The clock ignores anything longer, so Home Assistant should refuse it
+    doc["stat_val_tpl"] = "{{value_json.leds}}";
+    doc["bri_stat_t"] = persistentStateTopic;
+    doc["bri_cmd_t"] = "~/set/led_value";
+    doc["bri_val_tpl"] = "{{value_json.leds.led_value}}";
+    doc["hs_stat_t"] = persistentStateTopic;
+    doc["hs_cmd_t"] = ledsHSTopic;
+    doc["hs_val_tpl"] = "{{value_json.leds.led_hue * 360 / 255}},{{value_json.leds.led_saturation * 100 / 255}}";
+    doc["fx_stat_t"] = persistentStateTopic;
+    doc["fx_cmd_t"] = "~/set/led_pattern";
+    String names;
+    String values;
+    JsonArray fxArray = doc["fx_list"].to<JsonArray>();
+    for (int i = 0; ledPatterns[i] != 0; i++) {
+        // Dark is the light being off
+        const char *pattern = i == Backlights::dark ? "" : ledPatterns[i];
+        names += String(i > 0 ? "," : "") + "'" + pattern + "'";
+        if (*pattern != 0) {
+            fxArray.add(pattern);
+            values += String(values.length() > 0 ? "," : "") + "'" + pattern + "':" + i;
+        }
+    }
+    doc["fx_val_tpl"] = String("{{ [") + names + "][value_json.leds.led_pattern] }}";
+    doc["fx_cmd_tpl"] = String("{{ {") + values + "}[value] }}";
 
-    publishDiscovery("text", "custom", doc, "custom-data");
+    publishDiscovery("light", "leds", doc);
 
+    // Entities from older firmware, which Home Assistant keeps until they're removed. The text to show
+    // still has its topic.
+    removeEntity("text", "custom");
+#if (NUM_LEDS <= 6)
+    removeEntity("light", "backlight");
+#else
     doc["name"] = "Backlight";
     doc["icon"] = "mdi:television-ambient-light";	// The LEDs behind the displays
 
@@ -754,7 +817,6 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     publishDiscovery("light", "backlight", doc);
 
-#if (NUM_LEDS > 6)
     doc["name"] = "Underlight";
     doc["icon"] = "mdi:led-strip-variant";
 
@@ -791,7 +853,11 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     publishDiscovery("select", "display", doc);
 
     for (const Setting &setting : settings) {
-        sendSettingDiscovery(setting, doc);
+        if (setting.icon == 0) {
+            removeEntity(setting.type == SELECT ? "select" : "number", setting.item);
+        } else {
+            sendSettingDiscovery(setting, doc);
+        }
     }
 
     doc["name"] = "Restart";
@@ -812,6 +878,11 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     requestMqttPublish();
 
     return true;
+}
+
+void MQTTBroker::removeEntity(const char *component, const char *objectId) {
+    JsonDocument empty;
+    publishDiscovery(component, objectId, empty);
 }
 
 void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc) {

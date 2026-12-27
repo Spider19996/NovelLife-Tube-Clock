@@ -171,7 +171,12 @@ Connect the clock to an MQTT broker, such as Home Assistant's Mosquitto add-on, 
 * **Broker IP Address** and **Broker Port**: the broker's address, and its port, usually 1883.
 * **User** and **Password**: the broker's login, if it has one. Once the password is set, the web UI shows dots instead of it. To change it, type the new one over them.
 
-If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with almost every setting in the web UI. Everyday ones are listed under Controls, and set-and-forget ones under Configuration.
+If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with almost every setting in the web UI. Everyday ones are listed under Controls, and set-and-forget ones under Configuration. The main ones are:
+
+* **Power** turns the whole clock off and on, displays and LEDs, whatever the Clock page's Off State is. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
+* **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. It's off while the clock is off.
+
+The pictures below are from before these two replaced the separate LED entities.
 
 <img src="ha_controls.png" alt="The clock's Controls in Home Assistant" width="380"> <img src="ha_configuration.png" alt="The clock's Configuration in Home Assistant" width="380">
 
@@ -183,14 +188,16 @@ Topics start with `clock/<id>`, where `<id>` is the clock's **MQTT ID** from the
 | `clock/<id>/set/display` | 0 for the time, 1 the date, 2 the weather, 3 the slide show |
 | `clock/<id>/set/screen_saver` | `ON` or `OFF` |
 | `clock/<id>/set/custom` | Up to six characters to show instead of the time, see [Showing your own text](#showing-your-own-text) |
-| `clock/<id>/set/backlight_state` | `ON` or `OFF` |
-| `clock/<id>/set/backlight_hs` | Hue from 0 to 360 and saturation from 0 to 100, such as `240,100` |
-| `clock/<id>/set/backlight_brightness` | 0 to 255 |
+| `clock/<id>/set/power` | `ON` or `OFF`, for the whole clock |
+| `clock/<id>/set/leds_state` | `ON` or `OFF` |
+| `clock/<id>/set/leds_hs` | Hue from 0 to 360 and saturation from 0 to 100, such as `240,100` |
+| `clock/<id>/set/led_value` | The LEDs' brightness, 0 to 255 |
+| `clock/<id>/set/led_pattern` | 0 for dark, 2 constant, 3 rainbow, 4 pulse, 5 breath, 6 aurora |
 | `clock/<id>/set/restart` | Anything. Restarts the clock. Don't set the retain flag. |
 
-IPSTube clocks have the same three topics for the underlight, such as `clock/<id>/set/underlight_hs`, though it's turned on and off together with the backlight. Every other setting has a topic too, which Home Assistant shows under the entity's **MQTT INFO**.
+IPSTube clocks also have Backlight and Underlight lights, whose colors show instead of the pattern while they're on. Their topics are `clock/<id>/set/backlight_state`, `backlight_hs` and `backlight_brightness`, and the same for `underlight`. They're turned on and off together. Every other setting has a topic too, which Home Assistant shows under the entity's **MQTT INFO**.
 
-The clock publishes its state on `clock/<id>/volatile/state` (brightness, display, screen saver, backlight and custom text) and `clock/<id>/persistent/state` (the settings, without passwords or the API key), and `online` or `offline` on `clock/<id>/availability`.
+The clock publishes its state on `clock/<id>/volatile/state` (power, LEDs, brightness, display, screen saver and custom text) and `clock/<id>/persistent/state` (the settings, without passwords or the API key), and `online` or `offline` on `clock/<id>/availability`.
 
 ## Network
 
@@ -274,7 +281,7 @@ curl -d value=12:34 http://<clock>/custom
 curl -d value=clear http://<clock>/custom
 ```
 
-`curl http://<clock>/custom` replies with the text being shown. If the web UI has a login, add it with `-u <user>:<password>`. Over MQTT, publish the text to `clock/<id>/set/custom`, see [MQTT and Home Assistant](#mqtt-and-home-assistant).
+`curl http://<clock>/custom` replies with the text being shown. If the web UI has a login, add it with `-u <user>:<password>`. Over MQTT, publish the text to `clock/<id>/set/custom`, for example with Home Assistant's `mqtt.publish` action, as it has no entity, see [MQTT and Home Assistant](#mqtt-and-home-assistant).
 
 ## Uploading files over MQTT
 

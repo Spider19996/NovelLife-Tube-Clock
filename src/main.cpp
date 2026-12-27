@@ -796,7 +796,6 @@ void closeMenu() {
 }
 
 void doButtonAction(uint8_t action) {
-	static byte previousPattern = Backlights::dark;
 	static byte previousCycle = 0;
 
 	switch (action) {
@@ -829,7 +828,7 @@ void doButtonAction(uint8_t action) {
 			screenSaver->start();
 			break;
 		case LEDS_ON_OFF:
-			switchSetting(Backlights::getLEDPattern(), Backlights::dark, Backlights::rainbow, previousPattern);
+			switchSetting(Backlights::getLEDPattern(), Backlights::dark, Backlights::rainbow, Backlights::lastPattern);
 			break;
 		case NEXT_UNITS:
 			changeSetting("units", WeatherService::getUnits().value == "metric" ? "imperial" : "metric");
@@ -857,6 +856,12 @@ static uint8_t menuButton = MODE_BUTTON;	// The one that opened the menu
 void onButtonEvent(uint8_t button, Button::Event evt) {
 	// Any event will reset the screensaver timer, which will turn it off if it was visible
 	bool screenSaverWasOn = screenSaver->reset();
+
+	if (ipsClock->isPoweredOff()) {
+		// Home Assistant turned the whole clock off. Any button turns it back on, and that is all.
+		ipsClock->setPower(true);
+		return;
+	}
 
 	if (screenSaverWasOn && ipsClock->clockOn()) {
 		// If the screen saver was running (and visible), any button any event cancels it and that is all
@@ -994,6 +999,16 @@ void updateDisplays() {
 
 	if (tfts->checkStatus()) {
 		weather->redraw();	// To get rid of the status message
+	}
+
+	if (ipsClock->isPoweredOff()) {
+		if (menuDrawn) {
+			menuDrawn = false;
+			tfts->invalidateAllDigits();
+			weather->redraw();
+		}
+		setDisplaysEnabled(false);
+		return;
 	}
 
 	if (menuDrawn) {
@@ -1203,6 +1218,7 @@ void clockTaskFn(void *pArg) {
 	mqttBroker->init(mqttId);
 
 	uint32_t lastMqttPublish = 0;
+	uint8_t wasLit = 0;
 
 	while (true) {
 		vTaskDelay(toSleep);
@@ -1227,6 +1243,13 @@ void clockTaskFn(void *pArg) {
 
 		uptime.loop();
 		ipsClock->updateSchedule();
+
+		// So Home Assistant knows when a button or the Display On hours turn the clock on or off
+		uint8_t lit = ipsClock->isLit() | ipsClock->ledsOn() << 1;
+		if (lit != wasLit) {
+			wasLit = lit;
+			requestMqttPublish();
+		}
 		showAccessPoint();
 		showRTCBattery();
 #ifdef HAS_BUTTONS
@@ -2377,15 +2400,8 @@ void ledTaskFn(void *pArg) {
 		}
 
 		if (ipsClock != NULL) {
-			if (ipsClock->clockOn()) {
-				backlights->setOn(true);
-			} else {
-				if (IPSClock::getDimming() == IPSClock::DIM) {
-					backlights->setOn(true);
-				} else {
-					backlights->setOn(false);
-				}
-			}
+			backlights->setPowered(!ipsClock->isPoweredOff());
+			backlights->setOn(ipsClock->ledsOn());
 			backlights->setBrightness(ipsClock->getBrightness());
 			backlights->loop();
 		}

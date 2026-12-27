@@ -37,6 +37,8 @@ public:
   static ByteConfigItem& getHuePerLed() { static ByteConfigItem hue_per_led("hue_per_led", 10); return hue_per_led; }
 	static ByteConfigItem& getLEDCount() { static ByteConfigItem led_count("led_count", NUM_LEDS); return led_count; }
 
+  static byte lastPattern;		// To go back to when they're turned on again
+
   static boolean backlightState;
   static byte backlightHue;
   static byte backlightSaturation;
@@ -52,10 +54,12 @@ public:
   void PowerOn()  { off = false; }
   void PowerOff()  { off = true; }
   void setOn(bool on) { off = !on; }
+  void setPowered(bool on) { powered = on; }	// Off goes before everything, even Home Assistant's color
   void setBrightness(byte brightness) { this->brightness = brightness; }
 
 private:
   bool off;
+  bool powered = true;
   byte brightness = 255;
   
 #if defined(CONFIG_IDF_TARGET_ESP32S3)

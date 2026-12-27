@@ -86,6 +86,13 @@ bool IPSClock::clockOn() {
 	return scheduledOn;
 }
 
+void IPSClock::setPower(bool on) {
+    powerOff = !on;
+    if (on && !clockOn()) {
+        overrideUntilNextChange();
+    }
+}
+
 void IPSClock::checkIconPack() {
     if (reloadFace || getClockFace().value != oldClockFace) {
         reloadFace = false;

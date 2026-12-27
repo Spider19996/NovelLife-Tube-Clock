@@ -65,6 +65,7 @@ private:
 
     bool deviceDescribed = false;   // Whether this round of discovery messages has described the device yet
 
+    const char* powerTopic = "~/set/power";
     const char* screenSaverTopic = "~/set/screen_saver";
     const char* brightnessTopic = "~/set/brightness";
     // Not ~/set/screen_saver, the config item's name, because the screen saver switch already uses that
@@ -73,6 +74,11 @@ private:
 
     const char* customDataTopic = "~/set/custom";
 
+    // The LEDs' pattern, color and brightness as one light
+    const char* ledsStateTopic = "~/set/leds_state";
+    const char* ledsHSTopic = "~/set/leds_hs";
+
+    // A color for the LEDs behind the displays over the pattern, for clocks with others underneath
     const char* backlightHSTopic = "~/set/backlight_hs";
     const char* backlightStateTopic = "~/set/backlight_state";
     const char* backlightBrightnessTopic = "~/set/backlight_brightness";
@@ -96,6 +102,7 @@ private:
     fs::File uploadFile;
 
     void broadcastStatus();
+    void removeEntity(const char *component, const char *objectId);
 
     bool configured = false;        // Whether there's a broker to connect to
     const char *problem = 0;        // Why it couldn't connect

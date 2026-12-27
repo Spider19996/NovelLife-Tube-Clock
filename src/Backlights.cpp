@@ -1,6 +1,7 @@
 #include "Backlights.h"
 #include <math.h>
 
+byte Backlights::lastPattern = Backlights::rainbow;
 boolean Backlights::backlightState = false;
 byte Backlights::backlightHue = 128;
 byte Backlights::backlightSaturation = 255;
@@ -35,7 +36,11 @@ void Backlights::loop() {
   //   enum patterns { dark, constant, rainbow, pulse, breath, num_patterns };
   uint8_t current_pattern = getLEDPattern();
 
-  if (backlightState) {
+  if (current_pattern != dark) {
+    lastPattern = current_pattern;
+  }
+
+  if (backlightState && powered) {
     if (pixels->PixelCount() > 6) {
       fill(backlightHue, backlightSaturation, backlightBrightness, 0, 6);
       fill(underlightHue, underlightSaturation, underlightBrightness, 6, pixels->PixelCount());
@@ -43,7 +48,7 @@ void Backlights::loop() {
       fill(backlightHue, backlightSaturation, backlightBrightness, 0, pixels->PixelCount());
     }
     show();
-  } else if (off || current_pattern == dark) {
+  } else if (off || !powered || current_pattern == dark) {
     clear();
     show();
   }
