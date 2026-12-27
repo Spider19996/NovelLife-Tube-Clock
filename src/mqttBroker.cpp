@@ -67,6 +67,7 @@ struct Setting {
     const char *const *options;     // Selects only
 };
 
+// Home Assistant lists entities by name, so the names of those that belong together start the same.
 // Const so it lives in flash, DRAM is full
 static const Setting settings[] = {
     { SELECT, "led_pattern", "leds", "LED Pattern", 0, false, 0, 0, 0, ledPatterns },
@@ -75,9 +76,9 @@ static const Setting settings[] = {
     { NUMBER, "led_saturation", "leds", "LED Saturation", 0, false, 0, 255 },
     { NUMBER, "led_value", "leds", "LED Brightness", 0, false, 0, 255 },
     // Used by the Rainbow, Pulse, Breath and Aurora patterns
-    { NUMBER, "breath_per_min", "leds", "LED Speed", "mdi:speedometer", true, 1, 20 },
+    { NUMBER, "breath_per_min", "leds", "LEDs Speed", "mdi:speedometer", false, 1, 20 },
     // Used by the Aurora pattern
-    { NUMBER, "hue_per_led", "leds", "LED Colors Per LED", "mdi:gradient-horizontal", true, 1, 10 },
+    { NUMBER, "hue_per_led", "leds", "LEDs Colors Per LED", "mdi:gradient-horizontal", true, 1, 10 },
 
     // Minutes, 0 is never
     { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", true, 0, 120 },
@@ -93,12 +94,12 @@ static const Setting settings[] = {
     // Display hours, and what the clock shows outside them. On == off means always on.
     { NUMBER, "display_on", "clock", "Display On Hour", "mdi:clock-start", true, 0, 24, "h" },
     { NUMBER, "display_off", "clock", "Display Off Hour", "mdi:clock-end", true, 0, 24, "h" },
-    { SELECT, "dimming", "clock", "Off Hours Mode", "mdi:weather-night", true, 0, 0, 0, offHoursModes },
+    { SELECT, "dimming", "clock", "Display Off State", "mdi:weather-night", true, 0, 0, 0, offHoursModes },
 
-    { SWITCH, "hour_format", "clock", "12 Hour Clock", "mdi:clock-time-twelve-outline", true },
-    { SWITCH, "leading_zero", "clock", "Leading Zero", "mdi:numeric-0-box-outline", true },
-    { SELECT, "four_digit_display", "clock", "Number of Digits", "mdi:numeric", true, 0, 0, 0, digitCounts },
-    { SELECT, "date_format", "clock", "Date Format", "mdi:calendar", true, 0, 0, 0, dateFormats },
+    { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", true },
+    { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", true },
+    { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", true, 0, 0, 0, digitCounts },
+    { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", true, 0, 0, 0, dateFormats },
     // Seconds on each of time, date and weather, 0 stays on one
     { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", true, 0, 240, "s" },
 
@@ -721,7 +722,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     JsonDocument doc;
 
-    doc["name"] = "Power";
+    doc["name"] = "Clock Power";
     doc["icon"] = "mdi:power";
     doc["stat_t"] = volatileStateTopic;
     doc["cmd_t"] = powerTopic;
@@ -752,7 +753,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     publishDiscovery("select", "screen_saver_mode", doc);
 
-    doc["name"] = "Brightness";
+    doc["name"] = "Display Brightness";
     doc["icon"] = "mdi:brightness-6";
     doc["stat_t"] = volatileStateTopic;
     doc["cmd_t"] = brightnessTopic;
@@ -837,7 +838,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     publishDiscovery("light", "underlight", doc);
 #endif
 
-    doc["name"] = "Display";
+    doc["name"] = "Display Content";
     doc["icon"] = "mdi:view-carousel-outline";
 
     doc["cmd_t"] = displayTopic;
@@ -860,7 +861,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
         }
     }
 
-    doc["name"] = "Restart";
+    doc["name"] = "Clock Restart";
     doc["cmd_t"] = restartTopic;
     doc["dev_cla"] = "restart";
     doc["ent_cat"] = "config";

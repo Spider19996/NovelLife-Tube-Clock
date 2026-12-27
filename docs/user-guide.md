@@ -171,12 +171,12 @@ Connect the clock to an MQTT broker, such as Home Assistant's Mosquitto add-on, 
 * **Broker IP Address** and **Broker Port**: the broker's address, and its port, usually 1883.
 * **User** and **Password**: the broker's login, if it has one. Once the password is set, the web UI shows dots instead of it. To change it, type the new one over them.
 
-If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with almost every setting in the web UI. Everyday ones are listed under Controls, and set-and-forget ones under Configuration. The main ones are:
+If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with almost every setting in the web UI. Everyday ones are listed under Controls, and set-and-forget ones under Configuration. Home Assistant lists them by name, so those that belong together start with the same word, such as Clock, Display or Weather. The main ones are:
 
-* **Power** turns the whole clock off and on, displays and LEDs, whatever the Clock page's Off State is. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
+* **Clock Power** turns the whole clock off and on, displays and LEDs, whatever the Clock page's Off State is. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
 * **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. It's off while the clock is off.
 
-The pictures below are from before these two replaced the separate LED entities.
+The pictures below are from before these two, and have the older names.
 
 <img src="ha_controls.png" alt="The clock's Controls in Home Assistant" width="380"> <img src="ha_configuration.png" alt="The clock's Configuration in Home Assistant" width="380">
 
