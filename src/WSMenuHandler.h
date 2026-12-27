@@ -20,6 +20,7 @@ public:
 	static const char* networkMenu;
 	static const char* infoMenu;
 	static const char* backupMenu;
+	static const char* buttonsMenu;
 
 private:
 	const char **items;

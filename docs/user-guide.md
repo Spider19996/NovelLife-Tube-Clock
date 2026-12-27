@@ -4,7 +4,7 @@ How to set up and use a clock running [this firmware](https://github.com/judge20
 
 * [Connecting to Wi-Fi](#connecting-to-wi-fi)
 * [Status messages](#status-messages)
-* [The web UI](#the-web-ui): [Clock](#clock), [LEDs](#leds), [Files](#files), [Weather](#weather), [Screen Saver](#screen-saver), [MQTT](#mqtt-and-home-assistant), [Network](#network), [Backup](#backup), [Info](#info)
+* [The web UI](#the-web-ui): [Clock](#clock), [LEDs](#leds), [Files](#files), [Weather](#weather), [Screen Saver](#screen-saver), [Buttons](#buttons), [MQTT](#mqtt-and-home-assistant), [Network](#network), [Backup](#backup), [Info](#info)
 * [Clock buttons](#clock-buttons)
 * [Showing your own text](#showing-your-own-text)
 * [Uploading files over MQTT](#uploading-files-over-mqtt)
@@ -54,9 +54,9 @@ Go to http://elekstubeips.local, or your clock's hostname followed by `.local`. 
 
 At the top of every page:
 
-* The menu button, on the left, goes to the other pages.
+* The menu button, on the left, goes to the other pages. On a wide enough screen, the menu is always there on the left instead.
 * The **i** button opens the part of this guide for that page.
-* The moon or sun button switches between the light and dark themes. Until you use it, the web UI follows your phone's or computer's light or dark setting. After that, the browser remembers your choice.
+* The theme button goes through light, dark, OLED, which is dark with a black background, and following your phone's or computer's light or dark setting. The browser remembers your choice.
 
 <img src="ui/menu.webp" alt="The menu" width="360">
 
@@ -66,7 +66,7 @@ There's no Save button. A change takes effect on the clock straight away, and th
 
 <img src="ui/clock.webp" alt="The Clock page" width="400">
 
-* **Display** chooses what the clock shows: the **Time**, the **Date**, the **Weather** forecast or a **Slide Show** of pictures. The clock's mode button does the same.
+* **Display** chooses what the clock shows: the **Time**, the **Date**, the **Weather** forecast or a **Slide Show** of pictures. The clock's mode button does the same, unless you've given it [something else to do](#buttons). Slide Show and Four + Picture aren't available while the slide show is set to blank on the [Files](#files) page.
 * **Cycle Time, Date, Weather** shows each of the time, the date and the weather for this many seconds, then moves on to the next. 0 turns it off. The weather is skipped if there's no OpenWeatherMap API key. A slide show isn't part of the cycle, and gives way to the time.
 * **Number of Digits**, **12/24 Hour** and **Leading Zero** are shown when Display is Time:
   * **Six** shows hours, minutes and seconds.
@@ -74,7 +74,7 @@ There's no Save button. A change takes effect on the clock straight away, and th
   * **Four + Weather** shows today's forecast on the last display instead.
   * **Four + Picture** shows a picture from the slide show on the last display instead, changing every 10 seconds.
   * **Leading Zero** shows a 0 before single-digit hours, such as 09:30 rather than 9:30.
-* **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY or YY-MM-DD.
+* **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY, YY-MM-DD or DD.MM.YY, which has a dot after the day and the month.
 * **Display On** sets the hours the displays are on. Drag the two handles. In "7 - 23", the displays come on at 7:00 and go off at 23:00. If the two numbers are the same, the displays are always on.
 * **Off State** chooses what the displays do outside those hours: **Blank** turns them off, **Dim** carries on showing the same things more dimly, still cycling through the time, date and weather if Cycle Time, Date, Weather is set, and **Matrix** shows the digital rain animation, in the colors set on the [Screen Saver](#screen-saver) page.
 * **Brightness** sets how bright the displays are, from 10 to 255.
@@ -105,14 +105,14 @@ The clock's images come in sets, each in a `.tar.gz` file: clock faces, weather 
 * Choose **Clock Faces**, **Weather Icons** or **Slide Show** at the top to list them. The one in use is highlighted.
 * Tap a name to use it. Changing takes a few seconds while the clock unpacks the images, and the displays show its progress.
 * **Upload** adds a set from your phone or computer. One with the same name as a set already on the clock replaces it.
-* The trash button deletes a set. You can't delete the one in use.
+* The trash button deletes a set. You can't delete the one in use, or the blank slide show, which isn't a file.
 * **Free space** shows how much room is left for more.
 
 The set in use in each list is also kept unpacked, which takes more room than its file. For example, the maxclassic weather icons take about 450 KB unpacked, and monochrome about 8 KB. If there isn't room for the set you tap, the clock keeps the one it had, and the Files page says so. Delete sets you don't use, or switch to smaller weather icons or the blank slide show, then try again. If it says the clock was too busy, it was short of memory while serving web pages, so wait a minute and try again.
 
 You can also choose sets with the [clock's buttons](#clock-buttons), and upload and delete them over MQTT, see [Uploading files over MQTT](#uploading-files-over-mqtt).
 
-More clock faces are in [more_faces](../more_faces) and at [Spider19996/Tube-Clock-Faces](https://github.com/Spider19996/Tube-Clock-Faces), and more weather icons in [weather_icons](../weather_icons). The clock comes with two slide shows, anime_female and blank. blank is there to free up space if you don't show pictures. To make your own sets, see [Image Collections](https://github.com/judge2005/EleksTubeIPS/wiki/Image-Collections) in the upstream wiki. [tools/pack_images.py](../tools/pack_images.py) packs a set's images into the `.tar.gz` file to upload, and checks that the clock can show each one.
+More clock faces are in [more_faces](../more_faces) and at [Spider19996/Tube-Clock-Faces](https://github.com/Spider19996/Tube-Clock-Faces), and more weather icons in [weather_icons](../weather_icons). The clock comes with one slide show, anime_female. Choose blank instead to free up space if you don't show pictures. To make your own sets, see [Image Collections](https://github.com/judge2005/EleksTubeIPS/wiki/Image-Collections) in the upstream wiki. [tools/pack_images.py](../tools/pack_images.py) packs a set's images into the `.tar.gz` file to upload, and checks that the clock can show each one.
 
 ## Weather
 
@@ -123,6 +123,8 @@ The forecast comes from [OpenWeatherMap](https://openweathermap.org/), and a fre
 * **OpenWeatherMap API Key**: create an account and an API key, and paste it here. Once it's set, the web UI shows dots instead of the key. To change it, type the new one over them.
 * **Latitude** and **Longitude** are where the forecast is for, in degrees, such as 40.7128 and -74.0060 for New York. Map apps show them, for example when you right-click a place in Google Maps.
 * **Units**: **Imperial** for °F, or **Metric** for °C.
+* **Date Format** is the format of the dates under the forecast, the clock's own or a different one.
+* **Text** chooses the color of the temperatures and dates. **Easy to read** is the foreground color, lightened if it's too dark to read, with a dark edge. **Exact color** is just the foreground color, and **White** is white with a dark edge.
 * **Get Weather** fetches the forecast now. The displays take a few seconds to redraw.
 * **Foreground Color** is the color of monochrome weather icons, such as the monochrome set, so you can match them to your clock face. Colored icon sets ignore it.
 
@@ -132,7 +134,7 @@ The forecast comes from [OpenWeatherMap](https://openweathermap.org/), and a fre
 
 <img src="ui/screen-saver.webp" alt="The Screen Saver page" width="400">
 
-The screen saver starts when nobody has used the clock for a while. Any button on the clock, or any change in the web UI, stops it. To start it straight away, press the clock's power button.
+The screen saver starts when nobody has used the clock for a while. Any button on the clock, or any change in the web UI, stops it. To start it straight away, press the clock's power button, unless you've given it [something else to do](#buttons).
 
 * **Delay** is how many minutes it waits, from 1 to 120. 0 turns the screen saver off.
 * **Off State** chooses the screen saver: **Blank** turns the displays off, but not the LEDs, and **Matrix** shows a digital rain animation like the one in The Matrix.
@@ -140,12 +142,28 @@ The screen saver starts when nobody has used the clock for a while. Any button o
 
 <img src="matrix.jpg" alt="A clock showing the Matrix screen saver" width="400">
 
+## Buttons
+
+Chooses what each of the clock's buttons does when you **Press** it, **Hold** it for half a second or **Press twice**. [Clock buttons](#clock-buttons) says what they do to begin with. They can:
+
+* Show the time, date, weather or slide show, go to the next or previous one, or turn cycling through them on and off.
+* Turn the displays on and off, make them brighter or dimmer, or change what they do outside the Display On hours.
+* Open the menu of clock faces, or use the next or previous one. While the weather or slide show is showing, that's the weather icons or slide show instead.
+* Turn the LEDs on and off, change their pattern or color, or make them brighter or dimmer.
+* Change the number of digits, 12 or 24 hours, the leading zero or the date format.
+* Fetch the weather now, or change its units.
+* Start the screen saver, or change which one it is or the color of the matrix.
+* Show the clock's IP address.
+
+A button with something to do when it's pressed twice takes a moment longer to act on one press, as the clock waits to see if there's another.
+
 ## MQTT and Home Assistant
 
 <img src="ui/mqtt.webp" alt="The MQTT page" width="400">
 
 Connect the clock to an MQTT broker, such as Home Assistant's Mosquitto add-on, to control it from Home Assistant or your own scripts.
 
+* **Status** is whether the clock is connected to the broker, and if not, why.
 * **Broker IP Address** and **Broker Port**: the broker's address, and its port, usually 1883.
 * **User** and **Password**: the broker's login, if it has one. Once the password is set, the web UI shows dots instead of it. To change it, type the new one over them.
 
@@ -218,6 +236,8 @@ Details of the clock, mostly for troubleshooting:
 
 EleksTube and PCBWay PunkCyber clocks have four buttons: left, right, mode and power. The Si Hai has the same four, and the IPSTube has just power. The NovelLife has six, under its tubes, and you press the tube. From left to right, they're time, date, left, mode, right and power. The firmware doesn't use the NovelLife SE's buttons.
 
+This is what the buttons do to begin with. You can change it on the [Buttons](#buttons) page, apart from what they do in the menu, while the screen saver is running and to show the displays for 10 seconds.
+
 When the screen saver is running, pressing any button stops it, and does nothing else.
 
 When the displays are on:
@@ -226,7 +246,7 @@ When the displays are on:
 * Hold power to turn the displays off, until you hold it again or until the next time Display On turns them on.
 * Press mode to switch between the time, the date, the weather and the slide show.
 * On the NovelLife, press time or date to go straight to the time or the date.
-* Hold mode for a menu of clock faces, or of weather icons or slide shows when they're showing. Press left and right to move up and down the list, press mode to choose, or hold mode to close the menu without changing anything.
+* Hold mode for a menu of clock faces, or of weather icons or slide shows when they're showing. Press left and right to move up and down the list, press mode to choose, or hold any button to close the menu without changing anything.
 
 <img src="menu.jpg" alt="The clock face menu on the clock's displays" width="400">
 
@@ -267,7 +287,7 @@ The clock reports the result on `clock/<id>/files/status`:
 {"action":"upload","set":"slides","name":"solar","status":"ok"}
 ```
 
-Instead of `ok`, `status` can be `invalid name`, `unknown set`, `unknown action`, `not a .tar.gz file`, `not enough space`, `could not create file`, `write failed`, `rename failed` or `file not found`.
+Instead of `ok`, `status` can be `not a file` (for the blank slide show), `invalid name`, `unknown set`, `unknown action`, `not a .tar.gz file`, `not enough space`, `could not create file`, `write failed`, `rename failed` or `file not found`.
 
 For example, with Mosquitto's command-line client:
 

@@ -32,6 +32,7 @@ public:
     bool publishState();
     bool sendHADiscoveryMessage();
     void sendFileDiscovery(const String& dir);
+    String statusJSON();    // For the web UI's MQTT page
 
 private:
     void onConnect(bool sessionPresent);
@@ -94,6 +95,10 @@ private:
     const char *fileError = 0;
     fs::File uploadFile;
 
+    void broadcastStatus();
+
+    bool configured = false;        // Whether there's a broker to connect to
+    const char *problem = 0;        // Why it couldn't connect
     bool reconnect = false;
     uint32_t lastReconnect = 0;
 

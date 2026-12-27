@@ -29,7 +29,7 @@ This firmware uses the WiFi support that your clock already has to sync the time
   * Upload, delete and select images for slide show mode
   * Back up the settings to a file and restore them, even on a new clock over its access point
 * Clock faces and weather icons can be selected using the buttons.
-* You can switch between time, date, weather and slide show using the buttons.
+* You can switch between time, date, weather and slide show using the buttons, and choose what each button does when it's pressed, held or pressed twice.
 * You can automatically cycle through display modes.
 * It has a screen saver.
 * There is also a tool to convert images in to a format that can be displayed on the clock

@@ -35,8 +35,22 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
 
     uint16_t rgb565 = hsv2rgb565(getWeatherHue(), getWeatherSaturation(), getWeatherValue());
 
-    uint16_t TEMP_COLOR = tfts->dimColor(rgb565);
-    uint16_t HILO_COLOR = TEMP_COLOR;
+    // Dark or strongly colored text is hard to read, above all the date, so unless it's to be exactly the
+    // weather color, it's lighter and has a dark edge
+    uint8_t textStyle = getWeatherText();
+    uint16_t TEMP_COLOR = tfts->dimColor(textStyle == WHITE ? TFT_WHITE : textStyle == WEATHER_COLOR ? rgb565 : readable565(rgb565));
+    auto drawText = [&sprite, textStyle, TEMP_COLOR](const char *text, int x, int y) {
+        if (textStyle != WEATHER_COLOR) {
+            sprite.setTextColor(TFT_BLACK);
+            for (int dx = -2; dx <= 2; dx += 2) {
+                for (int dy = -2; dy <= 2; dy += 2) {
+                    sprite.drawString(text, x + dx, y + dy);
+                }
+            }
+        }
+        sprite.setTextColor(TEMP_COLOR);
+        sprite.drawString(text, x, y);
+    };
     uint16_t DAY_FG_COLOR = tfts->dimColor(TFT_GOLD);
     uint16_t DAY_BG_COLOR = tfts->dimColor(TFT_RED);
     // Monochrome icons are drawn in the weather color, but nothing else is
@@ -48,7 +62,6 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     float val = NAN;
 
     if (index == 5) {
-        sprite.setTextColor(TEMP_COLOR);
         sprite.setTextFont(6);
         sprite.setTextDatum(BC_DATUM);
         val = weatherService->getNowTemp();
@@ -57,7 +70,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
         } else {
             sprintf(txt, "%.0f", round(val));
         }
-        sprite.drawString(txt, sprite.width()/2, sprite.height()*3/4 - 2);
+        drawText(txt, sprite.width()/2, sprite.height()*3/4 - 2);
     }
 
     sprite.setTextFont(4);
@@ -69,8 +82,6 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     int textHeight = sprite.fontHeight();
     int arrowTop = baseline - textHeight + 2;
 
-    sprite.setTextColor(HILO_COLOR);
-
     sprite.setTextDatum(BL_DATUM);
     val = round(weatherService->getHigh(index));
     if (isnan(val)) {
@@ -78,7 +89,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     } else {
         sprintf(txt, "%.0f", round(val));
     }
-    sprite.drawString(txt, tempInset + arrowWidth + arrowPadding, baseline);
+    drawText(txt, tempInset + arrowWidth + arrowPadding, baseline);
 
     // Draw up-arrow
     sprite.fillTriangle(tempInset, arrowTop+arrowHeight,     // bottom left
@@ -95,7 +106,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     }
     int textWidth=sprite.textWidth(txt, 4);
     sprite.setTextDatum(BL_DATUM);
-    sprite.drawString(txt, sprite.width() - tempInset - textWidth, baseline);
+    drawText(txt, sprite.width() - tempInset - textWidth, baseline);
 
     // Draw down-arrow
     int arrowLeft = sprite.width() - tempInset - textWidth - arrowPadding - arrowWidth;
@@ -129,8 +140,14 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
         uint8_t month = now.tm_mon;
         uint8_t year = now.tm_year % 100;
 
-        switch (IPSClock::getDateFormat().value) {
+        uint8_t format = getWeatherDateFormat();
+        if (format > IPSClock::EURO_DOTS) {
+            format = IPSClock::getDateFormat();
+        }
+
+        switch (format) {
         case IPSClock::EURO:	// DD-MM-YY
+        case IPSClock::EURO_DOTS:	// DD.MM.YY
             break;
         case IPSClock::USA: // MM-DD-YY
             day = now.tm_mon;
@@ -142,11 +159,11 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
             break;
         }
 
-        sprintf(txt, "%02d-%02d-%02d", day, month, year);
+        sprintf(txt, format == IPSClock::EURO_DOTS ? "%02d.%02d.%02d" : "%02d-%02d-%02d", day, month, year);
 
         sprite.setTextDatum(BC_DATUM);
 
-        sprite.drawString(txt, sprite.width()/2, sprite.height()-4);
+        drawText(txt, sprite.width()/2, sprite.height()-4);
     }
 
     sprite.pushSprite(0, 0);

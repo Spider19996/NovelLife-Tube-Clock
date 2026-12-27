@@ -842,6 +842,10 @@ html body #menuList a::before {
 	--icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'><path d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/></svg>");
 }
 
+#menuList a[pageid="Buttons"] {
+	--icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='11' width='18' height='9' rx='2'/%3E%3Cpath d='M8 11V7h8v4M12 3v0'/%3E%3C/svg%3E");
+}
+
 #menuList a[pageid="MQTT"] {
 	--icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='2'/><path d='M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8'/></svg>");
 }
@@ -1037,4 +1041,21 @@ html body #Backup .settings-secret {
 
 html body #Backup .settings-buttons {
 	margin-top: 12px;
+}
+
+.mqtt-on {
+	color: #2e9e5b;
+}
+
+.mqtt-off {
+	color: #d9534f;
+}
+
+/* The blank slide show isn't a file, so there's nothing to delete */
+#Files:has(#slides_files_view:checked) #face_item_blank > a + a {
+	display: none;
+}
+
+#Files:has(#slides_files_view:checked) #face_item_blank > a {
+	margin-right: 0;
 }

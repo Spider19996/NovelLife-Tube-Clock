@@ -1,0 +1,19 @@
+<div data-role="page" id="Buttons">
+	<link rel="stylesheet" href="/theme.css">
+	<script src="/theme.js"></script>
+	<div data-role="header" data-position="fixed">
+		<h1>Buttons</h1>
+		<a href="#mainMenu" data-rel="main-menu-panel" class="ui-btn ui-btn-left ui-btn-icon-notext ui-icon-bars ui-corner-all"></a>
+		<a href="https://github.com/Spider19996/NovelLife-Tube-Clock/blob/novellife-custom/docs/user-guide.md#buttons" target="_blank" title="Help" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-info ui-corner-all"></a>
+		<a href="#" onclick="toggleTheme();return false;" title="Theme: light, dark, OLED, or follow system" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-theme ui-corner-all"></a>
+	</div>
+	<div data-role="content">
+		<form onsubmit="return false;" id="buttons_form">
+			<div id="button_list"></div>
+			<p class="hint">A button with something to do when it's pressed twice waits a moment before it acts on one press.
+			While the menu is open, Left, Mode and Right move up, choose and move down, and holding any button closes it.
+			"Next clock face" changes the weather icons or slide show instead while they're showing.</p>
+		</form>
+	</div>
+	<script src="/buttons.js"></script>
+</div>

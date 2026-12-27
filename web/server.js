@@ -54,7 +54,7 @@ app.post('/upload_face', uploadHandler);
 
 // The Backup page's backup and restore, roughly as SettingsBackup.cpp does them. Groups here are the
 // pages, and values aren't checked. MOCK_AP=1 answers as if over the clock's access point.
-var settingsPages = { clock: '1', leds: '2', faces: '3', mqtt: '4', network: '6', weather: '7', matrix: '8' };
+var settingsPages = { clock: '1', leds: '2', faces: '3', mqtt: '4', network: '6', weather: '7', matrix: '8', buttons: '11' };
 var settingsSecrets = ['web_password', 'mqtt_password', 'weather_token', 'ap_password'];
 var settingsCareful = { hostname: 'hostname', web_user: 'login', web_password: 'login' };
 
@@ -213,6 +213,7 @@ var pages = {
 			{"3": { "url" : "faces.html", "title" : "Files" }},
 			{"7": { "url" : "weather.html", "title" : "Weather" }},
 			{"8": { "url" : "matrix.html", "title" : "Screen Saver" }},
+			{"11": { "url" : "buttons.html", "title" : "Buttons" }},
 			{"4": { "url" : "mqtt.html", "title" : "MQTT" }},
 			{"6": { "url" : "network.html", "title" : "Network"}},
 			{"10": { "url" : "backup.html", "title" : "Backup"}},
@@ -307,6 +308,7 @@ var state = {
 		'four_digit_display': 2,
 		'brightness_config': 200,
 		'display_cycle': 30,
+		'slides_available': 'no',
 		'set_icon_clock': 'Foo'
 	},
 	"2": {
@@ -324,7 +326,8 @@ var state = {
 		'face_files' : {
 			'blue_ribbon': 'blue_ribbon.tar.gz',
 			'divergence': 'divergence.tar.gz',
-			'dots': 'dots.tar.gz'
+			'dots': 'dots.tar.gz',
+			'blank': 'blank.tar.gz'
 		},
 		'file_set':'faces',	// Deliberately out of order
 		'set_icon_weather': 'Bletch'
@@ -333,7 +336,8 @@ var state = {
 		'mqtt_host' : "",
 		'mqtt_port' : 1883,
 		'mqtt_user' : "",
-		'mqtt_password' : ""
+		'mqtt_password' : "",
+		'mqtt_status' : "<b class=mqtt-off>Not connected</b>, no answer from the broker"
 	},
 	"5": {
 		'description' : "IPSTube Clock With Hardware Dimming, Replacement Firmware",
@@ -361,6 +365,8 @@ var state = {
 		"weather_latitude":"21.2",
 		"weather_longitude":"-37.1",
 		"units":"imperial",
+		'weather_date_format': 4,
+		'weather_text': 1,
 		'weather_hue': 255,
 		'weather_saturation': 200,
 		'weather_value': 210,
@@ -373,6 +379,14 @@ var state = {
 		'matrix_saturation': 200,
 		'matrix_value': 210,
 		'set_icon_matrix': 'You'
+	},
+	"11": {
+		'button_time': 1, 'button_time_hold': 0, 'button_time_twice': 0,
+		'button_date': 2, 'button_date_hold': 0, 'button_date_twice': 0,
+		'button_left': 0, 'button_left_hold': 0, 'button_left_twice': 0,
+		'button_mode': 5, 'button_mode_hold': 8, 'button_mode_twice': 0,
+		'button_right': 0, 'button_right_hold': 0, 'button_right_twice': 0,
+		'button_power': 11, 'button_power_hold': 12, 'button_power_twice': 0
 	}
 }
 
@@ -474,6 +488,9 @@ wss.on('connection', function(conn) {
     		break;
     	case 8:
     		sendMatrix(conn);
+    		break;
+    	case 11:
+    		sendValues(conn, 'sv.update', state[11]);
     		break;
     	case 9:
     		message = message.substring(message.indexOf(':')+1);

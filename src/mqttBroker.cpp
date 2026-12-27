@@ -16,6 +16,7 @@ extern CompositeConfigItem rootConfig;
 extern EEPROMConfig config;
 extern ScreenSaver *screenSaver;
 extern void broadcastUpdate(const BaseConfigItem&);
+extern void broadcastUpdate(String msg);
 extern void filesChanged(const String &dir, const String &name, bool uploaded);
 extern void requestMqttPublish();
 extern void fsChanged();
@@ -40,7 +41,10 @@ static const char *const offHoursModes[] = { "Blank", "Dim", "Matrix", 0 };
 // Values match IPSClock::Display
 static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", "Four + Picture", 0 };
 // Values match IPSClock::DateFormat
-static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", 0 };
+static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", 0 };
+static const char *const weatherDateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", "Same as the clock", 0 };
+// Values match Weather::TextStyle
+static const char *const weatherTexts[] = { "Weather Color", "Readable", "White", 0 };
 // The web UI's choices
 static const char *const weatherUnits[] = { "Imperial", "Metric", 0 };
 
@@ -101,6 +105,9 @@ static const Setting settings[] = {
     { NUMBER, "weather_hue", "weather", "Weather Hue", "mdi:looks", true, 0, 255 },
     { NUMBER, "weather_saturation", "weather", "Weather Saturation", "mdi:palette", true, 0, 255 },
     { NUMBER, "weather_value", "weather", "Weather Brightness", "mdi:brightness-5", true, 0, 255 },
+
+    { SELECT, "weather_date_format", "weather_style", "Weather Date Format", "mdi:calendar", true, 0, 0, 0, weatherDateFormats },
+    { SELECT, "weather_text", "weather_style", "Weather Text", "mdi:format-color-text", true, 0, 0, 0, weatherTexts },
 
     // Changing these fetches the weather again. The API key has no entity because it would have to be published.
     { TEXT_SELECT, "units", "weather", "Weather Units", "mdi:thermometer", true, 0, 0, 0, weatherUnits },
@@ -166,6 +173,8 @@ MQTTBroker::MQTTBroker() {
 void MQTTBroker::onConnect(bool sessionPresent)
 {
 	reconnect = false;
+	problem = 0;
+	broadcastStatus();
 //	Serial.println("Connected to MQTT");
     char topic[64];
 
@@ -193,6 +202,18 @@ void MQTTBroker::onDisconnect(espMqttClientTypes::DisconnectReason reason)
 
     reconnect = true;
     lastReconnect = millis();
+
+    // The numbers are the MQTT standard's, whichever client it is
+    const char *why = "no answer from the broker";
+    switch (static_cast<uint8_t>(reason)) {
+        case 1: case 2: why = "refused by the broker"; break;
+        case 3: why = "the broker isn't available"; break;
+        case 4: case 5: why = "wrong user or password"; break;
+    }
+    if (problem != why) {   // It tries again every 2 seconds, so only say so once
+        problem = why;
+        broadcastStatus();
+    }
 
     if (uploadFile) {
         // The connection dropped part way through an upload
@@ -502,7 +523,9 @@ void MQTTBroker::startFileMessage(const char *path, const uint8_t *payload, size
     }
     fileError = 0;
 
-    if (findFileSet(fileDir) == 0) {
+    if (fileDir == "slides" && fileName == "blank") {
+        fileError = "not a file";    // It's how to have no slide show
+    } else if (findFileSet(fileDir) == 0) {
         fileError = "unknown set";
     } else if (!ImageUnpacker::isValidName(fileName)) {
         fileError = "invalid name";
@@ -539,10 +562,32 @@ void MQTTBroker::publishFileStatus() {
     client.publish(fileStatusTopic, 1, false, payload.c_str());
 }
 
+// HTML, with a class for theme.css to color it by. No quotes, as the web UI puts it in a selector in some.
+String MQTTBroker::statusJSON() {
+    String status;
+    if (!configured) {
+        status = "<b>Off</b>, as there's no broker IP address";
+    } else if (client.connected()) {
+        status = "<b class=mqtt-on>Connected</b>";
+    } else if (problem != 0) {
+        status = String("<b class=mqtt-off>Not connected</b>, ") + problem;
+    } else {
+        status = "<b>Connecting</b>";
+    }
+    status.replace("'", "&#39;");
+    return "\"mqtt_status\":\"" + status + "\"";
+}
+
+void MQTTBroker::broadcastStatus() {
+    broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + statusJSON() + "}}");
+}
+
 bool MQTTBroker::init(const String& id) {
     this->id = id;
 
     client.disconnect();
+    configured = false;
+    problem = 0;
 
     IPAddress ipAddress;
     if (ipAddress.fromString(getHost().value.c_str())) {
@@ -558,9 +603,11 @@ bool MQTTBroker::init(const String& id) {
         screenSaver->setChangeCallback([this](bool isOff) { requestMqttPublish(); });
         
         reconnect = true;
+        configured = true;
     }
+    broadcastStatus();
 
-    return reconnect;
+    return configured;
 }
 
 void MQTTBroker::connect() {
@@ -571,7 +618,7 @@ void MQTTBroker::connect() {
 }
 
 void MQTTBroker::checkConnection() {
-    if (reconnect && (millis() - lastReconnect >= 2000)) {
+    if (configured && reconnect && (millis() - lastReconnect >= 2000)) {
         lastReconnect = millis();
         connect();
     }
@@ -845,11 +892,17 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     String name = dirFile.getNextFileName();
     while (name.length() > 0) {
         if (name.endsWith(".tar.gz")) {
-            optArray.add(name.substring(dirName.length() + 1, name.length() - 7));
+            String option = name.substring(dirName.length() + 1, name.length() - 7);
+            if (dir != "slides" || option != "blank") {     // Added below, as it isn't really a file
+                optArray.add(option);
+            }
         }
         name = dirFile.getNextFileName();
     }
     dirFile.close();
+    if (dir == "slides") {
+        optArray.add("blank");
+    }
 
     if (optArray.size() > 0) {
         doc["name"] = fileSet->name;

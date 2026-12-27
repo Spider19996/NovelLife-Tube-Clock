@@ -46,6 +46,7 @@
 #include "TLSArena.h"
 #include "WiFiWatchdog.h"
 #include "SettingsBackup.h"
+#include "ButtonActions.h"
 
 //#define DEBUG(...) { Serial.println(__VA_ARGS__); }
 #ifndef DEBUG
@@ -125,18 +126,46 @@ ScreenSaver *screenSaver;
 #define BUTTON_MENU_PINS
 #endif
 
-#ifdef BUTTON_MENU_PINS
-GPIOButton *modeButton;	// open == high, closed == low
-GPIOButton *rightButton;	// open == high, closed == low
-GPIOButton *leftButton;	// open == high, closed == low
-#endif
-#ifdef BUTTON_POWER_PIN
-GPIOButton *powerButton;	// open == high, closed == low
-#endif
 #if defined(BUTTON_TIME_PIN) && defined(BUTTON_DATE_PIN)
 #define BUTTON_DISPLAY_PINS
-GPIOButton *timeButton;	// open == high, closed == low
-GPIOButton *dateButton;	// open == high, closed == low
+#endif
+
+// The clock's buttons, in the order of buttonPins
+enum ButtonIndex {
+#ifdef BUTTON_DISPLAY_PINS
+	TIME_BUTTON,
+	DATE_BUTTON,
+#endif
+#ifdef BUTTON_MENU_PINS
+	LEFT_BUTTON,
+	MODE_BUTTON,
+	RIGHT_BUTTON,
+#endif
+#ifdef BUTTON_POWER_PIN
+	POWER_BUTTON,
+#endif
+	NUM_BUTTONS
+};
+
+#if defined(BUTTON_MENU_PINS) || defined(BUTTON_POWER_PIN)
+#define HAS_BUTTONS
+
+static const uint8_t buttonPins[NUM_BUTTONS] = {
+#ifdef BUTTON_DISPLAY_PINS
+	BUTTON_TIME_PIN,
+	BUTTON_DATE_PIN,
+#endif
+#ifdef BUTTON_MENU_PINS
+	BUTTON_LEFT_PIN,
+	BUTTON_MODE_PIN,
+	BUTTON_RIGHT_PIN,
+#endif
+#ifdef BUTTON_POWER_PIN
+	BUTTON_POWER_PIN,
+#endif
+};
+
+GPIOButton *buttons[NUM_BUTTONS];	// open == high, closed == low
 #endif
 
 AsyncWebServer *server = new AsyncWebServer(80);
@@ -404,6 +433,47 @@ CompositeConfigItem passwordConfig("passwords", 0, passwordSet);
 // Settings added after 2.1.16. Number of LEDs.
 IntConfigItem ledCount("led_count", NUM_LEDS);
 
+#ifdef HAS_BUTTONS
+// What pressing each button, holding it and pressing it twice do, a ButtonAction each
+#define BUTTON_SETTINGS(name, press, hold, twice) { "button_" name, press }, { "button_" name "_hold", hold }, { "button_" name "_twice", twice }
+#define NUM_BUTTON_SETTINGS (NUM_BUTTONS * 3)
+
+ByteConfigItem *const buttonSettings = new ByteConfigItem[NUM_BUTTON_SETTINGS] {
+#ifdef BUTTON_DISPLAY_PINS
+	BUTTON_SETTINGS("time", SHOW_TIME, NO_ACTION, NO_ACTION),
+	BUTTON_SETTINGS("date", SHOW_DATE, NO_ACTION, NO_ACTION),
+#endif
+#ifdef BUTTON_MENU_PINS
+	BUTTON_SETTINGS("left", NO_ACTION, NO_ACTION, NO_ACTION),
+	BUTTON_SETTINGS("mode", NEXT_DISPLAY, FILE_MENU, NO_ACTION),
+	BUTTON_SETTINGS("right", NO_ACTION, NO_ACTION, NO_ACTION),
+	BUTTON_SETTINGS("power", START_SCREEN_SAVER, DISPLAYS_ON_OFF, NO_ACTION)
+#else
+	// With only the one button, switching what's showing is more use than the screen saver
+	BUTTON_SETTINGS("power", NEXT_DISPLAY, DISPLAYS_ON_OFF, NO_ACTION)
+#endif
+};
+
+BaseConfigItem **buttonItems() {
+	BaseConfigItem **items = (BaseConfigItem**)heap_caps_malloc(sizeof(BaseConfigItem*) * (NUM_BUTTON_SETTINGS + 1), MALLOC_CAP_32BIT);
+	for (int i = 0; i < NUM_BUTTON_SETTINGS; i++) {
+		items[i] = &buttonSettings[i];
+	}
+	items[NUM_BUTTON_SETTINGS] = 0;
+	return items;
+}
+
+CompositeConfigItem buttonConfig("buttons", 0, buttonItems());
+#endif
+
+IRAMPtrArray<BaseConfigItem*> weatherTextSet {
+	&Weather::getWeatherDateFormat(),
+	&Weather::getWeatherText(),
+	0
+};
+
+CompositeConfigItem weatherTextConfig("weather_style", 0, weatherTextSet);
+
 // All configurations
 IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&globalConfig,
@@ -419,6 +489,10 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&accessPointConfig,
 	&passwordConfig,
 	&Backlights::getLEDCount(),
+	&weatherTextConfig,
+#ifdef HAS_BUTTONS
+	&buttonConfig,
+#endif
 	0
 };
 
@@ -570,6 +644,13 @@ void onBrightnessChanged(ConfigItem<byte> &item) {
 	weather->redraw();
 }
 
+// Without pictures, there's no slide show to choose, see checkSlides()
+static const char *const noSlides = "blank";
+
+bool slidesAvailable() {
+	return slidesSet->value != noSlides;
+}
+
 template <class T>
 void onWeatherColorChanged(ConfigItem<T> &item) {
 	weather->redraw();
@@ -577,17 +658,205 @@ void onWeatherColorChanged(ConfigItem<T> &item) {
 
 bool menuDrawn = false;
 
-void onButtonEvent(const Button *button, Button::Event evt) {
+String slidesAvailableJSON() {
+	return String("\"slides_available\":\"") + (slidesAvailable() ? "yes" : "no") + "\"";
+}
+
+// Sets a setting as the web UI would
+void updateValue(int screen, String pair);
+
+void changeSetting(const char *name, const String &value) {
+	updateValue(0, String(name) + ":" + value);
+}
+
+// Whoever chose it, don't show a slide show that has no pictures
+void checkSlides() {
+	if (!slidesAvailable()) {
+		if (IPSClock::getTimeOrDate().value == IPSClock::SLIDE_SHOW) {
+			changeSetting("time_or_date", String(IPSClock::TIME));
+		}
+		if (IPSClock::getFourDigitDisplay().value == IPSClock::FOUR_WITH_SLIDESHOW) {
+			changeSetting("four_digit_display", String(IPSClock::FOUR));
+		}
+	}
+}
+
+#ifdef HAS_BUTTONS
+String currentFiles(String &current);
+
+static const char *const offStateNames[] = { "Blank", "Dim", "Matrix" };
+static const char *const screenSaverNames[] = { "Blank", "Matrix" };
+
+// The actions that move a setting on to its next value
+struct SettingStep {
+	uint8_t action;
+	bool wraps;			// From max to min and back, otherwise it stops there
+	int16_t min;
+	int16_t max;
+	int16_t step;
+	const char *item;
+	const char *label;	// Shows the new value, for what can't be seen straight away
+	const char *const *names;
+};
+
+static const SettingStep settingSteps[] = {
+	{ NEXT_DISPLAY, true, IPSClock::TIME, IPSClock::SLIDE_SHOW, 1, "time_or_date" },
+	{ PREVIOUS_DISPLAY, true, IPSClock::TIME, IPSClock::SLIDE_SHOW, -1, "time_or_date" },
+	{ BRIGHTER, false, 10, 255, 35, "brightness_config" },
+	{ DIMMER, false, 10, 255, -35, "brightness_config" },
+	{ NEXT_LED_PATTERN, true, Backlights::dark, Backlights::num_patterns - 1, 1, "led_pattern" },
+	{ NEXT_LED_COLOR, true, 0, 255, 16, "led_hue" },
+	{ LEDS_BRIGHTER, false, 0, 255, 32, "led_value" },
+	{ LEDS_DIMMER, false, 0, 255, -32, "led_value" },
+	{ NEXT_DIGITS, true, IPSClock::SIX, IPSClock::FOUR_WITH_SLIDESHOW, 1, "four_digit_display" },
+	{ NEXT_HOUR_FORMAT, true, 0, 1, 1, "hour_format" },
+	{ NEXT_LEADING_ZERO, true, 0, 1, 1, "leading_zero" },
+	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::EURO_DOTS, 1, "date_format" },
+	{ NEXT_OFF_STATE, true, IPSClock::BLANK, IPSClock::MATRIX, 1, "dimming", "Off state: ", offStateNames },
+	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Screen saver: ", screenSaverNames },
+	{ NEXT_MATRIX_COLOR, true, 0, 255, 16, "matrix_hue" }
+};
+
+void stepSetting(const SettingStep &step) {
+	BaseConfigItem *item = rootConfig.get(step.item);
+	String json = item->toJSON();
+	bool isSwitch = json == "true" || json == "false";
+	int value = isSwitch ? json == "true" : json.toInt();
+
+	do {
+		value += step.step;
+		if (value > step.max) {
+			value = step.wraps ? step.min : step.max;
+		} else if (value < step.min) {
+			value = step.wraps ? step.max : step.min;
+		}
+		// Not the LEDs' test pattern, nor the slide show if there isn't one
+	} while ((item == &Backlights::getLEDPattern() && value == Backlights::test)
+		|| (!slidesAvailable() && ((item == &IPSClock::getTimeOrDate() && value == IPSClock::SLIDE_SHOW)
+			|| (item == &IPSClock::getFourDigitDisplay() && value == IPSClock::FOUR_WITH_SLIDESHOW))));
+
+	changeSetting(step.item, isSwitch ? String(value ? "true" : "false") : String(value));
+	if (step.label != 0) {
+		tfts->setStatus(String(step.label) + step.names[value]);
+	}
+}
+
+// Switches a setting between off and what it was before, or usual if that isn't known
+void switchSetting(ByteConfigItem &item, byte off, byte usual, byte &previous) {
+	if (item.value != off) {
+		previous = item.value;
+		changeSetting(item.name, String(off));
+	} else {
+		changeSetting(item.name, String(previous != off ? previous : usual));
+	}
+}
+
+// Uses the next or previous clock face, or weather icons or slide show if they're showing
+void stepFile(bool next) {
+	String current;
+	String dirName = currentFiles(current);
+	String first, last, before, after;
+	bool found = false;
+
+	fs::File dir = LittleFS.open(dirName);
+	for (String path = dir.getNextFileName(); path.length() > 0; path = dir.getNextFileName()) {
+		String name = path.substring(dirName.length() + 1, path.lastIndexOf(".tar.gz"));
+		if (name == noSlides) {
+			continue;
+		}
+		if (first.length() == 0) {
+			first = name;
+		}
+		if (name == current) {
+			found = true;
+			before = last;
+		} else if (found && after.length() == 0) {
+			after = name;
+		}
+		last = name;
+	}
+	dir.close();
+
+	String chosen = next ? (after.length() > 0 ? after : first) : (before.length() > 0 ? before : last);
+	if (chosen.length() > 0) {
+		setFace(chosen.c_str());
+	}
+}
+
+void closeMenu() {
+	tfts->invalidateAllDigits();
+	menuDrawn = false;
+	weather->redraw();
+}
+
+void doButtonAction(uint8_t action) {
+	static byte previousPattern = Backlights::dark;
+	static byte previousCycle = 0;
+
+	switch (action) {
+		case SHOW_TIME:
+		case SHOW_DATE:
+		case SHOW_WEATHER:
+		case SHOW_SLIDES:
+			if (action != SHOW_SLIDES || slidesAvailable()) {
+				changeSetting("time_or_date", String(action - SHOW_TIME + IPSClock::TIME));
+			}
+			break;
+		case CYCLE_ON_OFF:
+			switchSetting(IPSClock::getDisplayCycle(), 0, 10, previousCycle);
+			tfts->setStatus(IPSClock::getDisplayCycle().value != 0 ? "Cycle: On" : "Cycle: Off");
+			break;
+		case FILE_MENU:
+#ifdef BUTTON_MENU_PINS
+			tfts->clear();
+			initFacesMenu();
+			menu->show();
+			tfts->getSprite().pushSprite(0, 0);
+			menuDrawn = true;
+#endif
+			break;
+		case NEXT_FILE:
+		case PREVIOUS_FILE:
+			stepFile(action == NEXT_FILE);
+			break;
+		case START_SCREEN_SAVER:
+			screenSaver->start();
+			break;
+		case LEDS_ON_OFF:
+			switchSetting(Backlights::getLEDPattern(), Backlights::dark, Backlights::rainbow, previousPattern);
+			break;
+		case NEXT_UNITS:
+			changeSetting("units", WeatherService::getUnits().value == "metric" ? "imperial" : "metric");
+			break;
+		case FETCH_WEATHER:
+			changeSetting("get_weather", "");
+			break;
+		case SHOW_ADDRESS:
+			tfts->setStatus(wifiManager->isAP() ? WiFi.softAPIP().toString() : WiFi.localIP().toString());
+			break;
+		default:
+			for (const SettingStep &step : settingSteps) {
+				if (step.action == action) {
+					stepSetting(step);
+				}
+			}
+			break;
+	}
+}
+
+void onButtonEvent(uint8_t button, Button::Event evt) {
 	// Any event will reset the screensaver timer, which will turn it off if it was visible
 	bool screenSaverWasOn = screenSaver->reset();
 
-#ifdef BUTTON_POWER_PIN
 	if (screenSaverWasOn && ipsClock->clockOn()) {
 		// If the screen saver was running (and visible), any button any event cancels it and that is all
 		return;
 	}
 
-	if (button == powerButton && evt == Button::long_press) {
+	uint8_t gesture = evt == Button::long_press ? 1 : evt == Button::double_click ? 2 : 0;
+	uint8_t action = buttonSettings[button * 3 + gesture].value;
+
+	if (action == DISPLAYS_ON_OFF) {
 		// Screensaver isn't running or clock is off, set on/off override and exit
 		ipsClock->overrideUntilNextChange();
 		return;
@@ -598,120 +867,58 @@ void onButtonEvent(const Button *button, Button::Event evt) {
 		ipsClock->setOnOverride();
 		return;
 	}
-#endif
-	// Now we know the clock is on so we can do more interactive stuff...
 
-#ifdef BUTTON_DISPLAY_PINS
-	// ... like going straight to the time or the date
-	if ((button == timeButton || button == dateButton) && evt == Button::button_clicked && !menuDrawn) {
-		IntConfigItem &display = IPSClock::getTimeOrDate();
-		display.value = button == timeButton ? IPSClock::TIME : IPSClock::DATE;
-		display.put();
-		broadcastUpdate(display);
-		display.notify();
+	// Now we know the clock is on so we can do more interactive stuff...
+#ifdef BUTTON_MENU_PINS
+	// ... like the menu. Whatever the buttons do otherwise, these three work it, and holding any closes it.
+	if (menuDrawn) {
+		if (evt == Button::long_press) {
+			closeMenu();
+		} else if (button == MODE_BUTTON) {
+			setFace(menu->getSelectedText());
+			tfts->fillScreen(TFT_BLACK);
+			closeMenu();
+		} else if (button == LEFT_BUTTON || button == RIGHT_BUTTON) {
+			if (button == LEFT_BUTTON) {
+				menu->up();
+			} else {
+				menu->down();
+			}
+			tfts->getSprite().pushSprite(0, 0);
+		}
 		return;
 	}
 #endif
 
-	// ... like the menu
-#ifdef BUTTON_MENU_PINS
-	if (button == rightButton && evt == Button::button_clicked && menuDrawn) {
-		menu->down();
-		tfts->getSprite().pushSprite(0, 0);
-	}
-
-	if (button == leftButton && evt == Button::button_clicked  && menuDrawn) {
-		menu->up();
-		tfts->getSprite().pushSprite(0, 0);
-	}
-
-	if (button == modeButton) {
-		if (evt == Button::long_press) {
-			if (!menuDrawn) {
-				tfts->clear();
-				initFacesMenu();
-				menu->show();
-				tfts->getSprite().pushSprite(0, 0);
-				menuDrawn = true;
-			} else {
-				tfts->invalidateAllDigits();
-				menuDrawn = false;
-				weather->redraw();
-			}
-		}
-
-		if (evt == Button::button_clicked) {
-			if (menuDrawn) {
-				setFace(menu->getSelectedText());
-				tfts->fillScreen(TFT_BLACK);
-				tfts->invalidateAllDigits();
-				menuDrawn = false;
-				weather->redraw();
-			} else {
-				// ... or switching display modes. This *is* the mode button after all
-				IntConfigItem &dateOrTime = IPSClock::getTimeOrDate();
-
-				dateOrTime.value = (dateOrTime.value + 1) % 4;
-				dateOrTime.put();
-				broadcastUpdate(dateOrTime);
-				dateOrTime.notify();
-				tfts->invalidateAllDigits();
-			}
-		}
-	}
-#endif
-
-#ifdef BUTTON_POWER_PIN
-	if (button == powerButton) {
-#ifdef BUTTON_MENU_PINS
-		// If we got here, the screen saver wasn't on, clicking the power button turns it on
-		if (!screenSaverWasOn) {
-			screenSaver->start();
-		}
-#else
-		// If we only have the power button, it is more useful to cycle through the display modes
-		IntConfigItem &dateOrTime = IPSClock::getTimeOrDate();
-
-		dateOrTime.value = (dateOrTime.value + 1) % 4;
-		dateOrTime.put();
-		broadcastUpdate(dateOrTime);
-		dateOrTime.notify();
-		tfts->invalidateAllDigits();
-#endif
-	}
-#endif
+	doButtonAction(action);
 }
+#endif
 
 // The buttons are read even while the weather is fetched and the displays can't be drawn, see
 // clockTaskFn(), and what was pressed is acted on afterwards, so presses aren't lost
 struct ButtonEvent {
-	const Button *button;
+	uint8_t button;
 	Button::Event event;
 };
 
+#ifdef HAS_BUTTONS
 ButtonEvent buttonEvents[8];
 uint8_t buttonEventCount = 0;
 
-void queueButtonEvent(const Button *button, Button::Event evt) {
+void queueButtonEvent(uint8_t button, Button::Event evt) {
 	if (buttonEventCount < sizeof(buttonEvents) / sizeof(buttonEvents[0])) {
 		buttonEvents[buttonEventCount++] = { button, evt };
 	}
 }
 
 void readButtons() {
-#ifdef BUTTON_MENU_PINS
-	leftButton->getEvent();
-	rightButton->getEvent();
-	modeButton->getEvent();
-#endif
-#ifdef BUTTON_POWER_PIN
-	powerButton->getEvent();
-#endif
-#ifdef BUTTON_DISPLAY_PINS
-	timeButton->getEvent();
-	dateButton->getEvent();
-#endif
+	for (uint8_t i = 0; i < NUM_BUTTONS; i++) {
+		// Only wait for a second click if there's something for it to do
+		buttons[i]->detectDoubleClicks(!menuDrawn && buttonSettings[i * 3 + 2].value != NO_ACTION);
+		buttons[i]->getEvent();
+	}
 }
+#endif
 
 // Fast enough for the buttons and the matrix animation, which runs at up to 50 frames a second
 #define DEFAULT_MAIN_SLEEP (pdMS_TO_TICKS(10))
@@ -753,10 +960,14 @@ void updateDisplays() {
 		}
 	}
 
+#ifdef HAS_BUTTONS
 	for (uint8_t i = 0; i < buttonEventCount; i++) {
 		onButtonEvent(buttonEvents[i].button, buttonEvents[i].event);
 	}
 	buttonEventCount = 0;
+#endif
+
+	checkSlides();
 
 	if (tfts->checkStatus()) {
 		weather->redraw();	// To get rid of the status message
@@ -791,6 +1002,7 @@ void updateDisplays() {
 			slidesSet->value = imageUnpacker->unpackImages("/ips/slides/", "/ips/slides_cache", *slidesSet, *oldSlidesSet);
 			slidesSet->put();
 			broadcastUpdate(*slidesSet);
+			broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + slidesAvailableJSON() + "}}");
 			broadcastFSChange();
 			*oldSlidesSet = slidesSet->value;
 			tfts->claim();
@@ -922,6 +1134,9 @@ void clockTaskFn(void *pArg) {
 	Weather::getWeatherHue().setCallback(onWeatherColorChanged);
 	Weather::getWeatherSaturation().setCallback(onWeatherColorChanged);
 	Weather::getWeatherValue().setCallback(onWeatherColorChanged);
+	Weather::getWeatherDateFormat().setCallback(onWeatherColorChanged);
+	Weather::getWeatherText().setCallback(onWeatherColorChanged);
+	IPSClock::getDateFormat().setCallback(onWeatherColorChanged);	// The weather shows it too
 
 	fileSet->setCallback(onFileSetChanged);
 
@@ -950,26 +1165,11 @@ void clockTaskFn(void *pArg) {
 
 	screenSaver = new ScreenSaver();
 
-#ifdef BUTTON_MENU_PINS
-	modeButton = new GPIOButton(BUTTON_MODE_PIN, false);
-	rightButton = new GPIOButton(BUTTON_RIGHT_PIN, false);
-	leftButton = new GPIOButton(BUTTON_LEFT_PIN, false);
-
-	leftButton->setCallback(queueButtonEvent);
-	modeButton->setCallback(queueButtonEvent);
-	rightButton->setCallback(queueButtonEvent);
-#endif
-#ifdef BUTTON_POWER_PIN
-	powerButton = new GPIOButton(BUTTON_POWER_PIN, false);
-
-	powerButton->setCallback(queueButtonEvent);
-#endif
-#ifdef BUTTON_DISPLAY_PINS
-	timeButton = new GPIOButton(BUTTON_TIME_PIN, false);
-	dateButton = new GPIOButton(BUTTON_DATE_PIN, false);
-
-	timeButton->setCallback(queueButtonEvent);
-	dateButton->setCallback(queueButtonEvent);
+#ifdef HAS_BUTTONS
+	for (uint8_t i = 0; i < NUM_BUTTONS; i++) {
+		buttons[i] = new GPIOButton(buttonPins[i], false);
+		buttons[i]->setCallback([i](const Button *button, Button::Event evt) { queueButtonEvent(i, evt); });
+	}
 #endif
 
 	screenSaver->reset();
@@ -1003,7 +1203,9 @@ void clockTaskFn(void *pArg) {
 		ipsClock->updateSchedule();
 		showAccessPoint();
 		showRTCBattery();
+#ifdef HAS_BUTTONS
 		readButtons();
+#endif
 
 		// Memory is an issue if the displays need a .gz.tar file unpacked and the weather task
 		// retrieves the forecast at the same time. Also reading images from flash while the weather
@@ -1123,6 +1325,9 @@ IRAMPtrArray<const char*> items {
 	WSMenuHandler::ledsMenu,
 	WSMenuHandler::facesMenu,
 	WSMenuHandler::weatherMenu,
+#ifdef HAS_BUTTONS
+	WSMenuHandler::buttonsMenu,
+#endif
 	WSMenuHandler::matrixMenu,
 	WSMenuHandler::mqttMenu,
 	WSMenuHandler::networkMenu,
@@ -1143,6 +1348,18 @@ WSConfigHandler wsMqttHandler(rootConfig, "mqtt", mqttCallback, mqttExcludes);
 WSConfigHandler wsNetworkHandler(rootConfig, "network", wifiCallback);
 WSInfoHandler wsInfoHandler(infoCallback);
 
+#ifdef HAS_BUTTONS
+// Sent as an update, which an app.html from before there was a Buttons page takes as well
+class WSButtonsHandler : public WSHandler {
+public:
+	virtual void handle(AsyncWebSocketClient *client, char *data) {
+		client->text("{\"type\":\"sv.update\",\"value\":{" + buttonConfig.toJSON(true) + "}}");
+	}
+};
+
+WSButtonsHandler wsButtonsHandler;
+#endif
+
 // Order of this needs to match the numbers in WSMenuHandler.cpp
 IRAMPtrArray<WSHandler*> wsHandlers {
 	&wsMenuHandler,
@@ -1154,6 +1371,11 @@ IRAMPtrArray<WSHandler*> wsHandlers {
 	&wsNetworkHandler,
 	&wsWeatherHandler,
 	&wsMatrixHandler,
+	NULL,	// 9 sets a value
+	NULL,	// Backup
+#ifdef HAS_BUTTONS
+	&wsButtonsHandler,
+#endif
 	NULL
 };
 
@@ -1522,7 +1744,8 @@ void handleDelete(AsyncWebServerRequest *request) {
 	DEBUG(filename);
 
 	// No '/' so it can't reach outside the current file set
-	if (filename.length() > 0 && filename.endsWith(".tar.gz") && filename.indexOf('/') < 0) {
+	bool isNoSlides = fileSet->value == "slides" && filename == String(noSlides) + ".tar.gz";
+	if (filename.length() > 0 && filename.endsWith(".tar.gz") && filename.indexOf('/') < 0 && !isNoSlides) {
 		if (LittleFS.remove("/ips/" + fileSet->value + "/" + filename)) {
 			fsChanged();
 			request->send(200, "text/plain", "File deleted");
@@ -1696,6 +1919,7 @@ SETTINGS_PAGE(weather)
 SETTINGS_PAGE(matrix)
 SETTINGS_PAGE(mqtt)
 SETTINGS_PAGE(network)
+SETTINGS_PAGE(buttons)
 SETTINGS_PAGE(backup)
 SETTINGS_PAGE(info)
 
@@ -1715,6 +1939,7 @@ static const SettingsPage settingsPages[] = {
 	{ "/matrix.html", matrixPageStart, matrixPageEnd },
 	{ "/mqtt.html", mqttPageStart, mqttPageEnd },
 	{ "/network.html", networkPageStart, networkPageEnd },
+	{ "/buttons.html", buttonsPageStart, buttonsPageEnd },
 	{ "/backup.html", backupPageStart, backupPageEnd },
 	{ "/info.html", infoPageStart, infoPageEnd }
 };
@@ -1957,6 +2182,21 @@ text: 0xFFFF
 #define ITEM_BORDER_COLOR 0xFFFF
 #define TITLE_BORDER_COLOR 0xFFFF
 
+// The directory with the files for what's showing, and the one in use
+String currentFiles(String &current) {
+	switch (IPSClock::getTimeOrDate().value) {
+		case IPSClock::WEATHER:
+			current = Weather::getIconPack().value;
+			return "/ips/weather";
+		case IPSClock::SLIDE_SHOW:
+			current = slidesSet->value;
+			return "/ips/slides";
+		default:
+			current = IPSClock::getClockFace().value;
+			return "/ips/faces";
+	}
+}
+
 void initFacesMenu() {
 	String postfix(".tar.gz");
 
@@ -1986,19 +2226,8 @@ void initFacesMenu() {
 	titleSpec.setBorder(0, 0, 1, 0);
 	titleSpec.setBorderColors(TITLE_BORDER_COLOR, TITLE_BORDER_COLOR, TITLE_BORDER_COLOR);
 
-	String dirName("/ips/");
-	if (display == IPSClock::WEATHER)
-		dirName += "weather";
-	else if (display == IPSClock::SLIDE_SHOW)
-		dirName += "slides";
-	else
-		dirName += "faces";
-
-	String current = ipsClock->getClockFace();
-	if (display == IPSClock::WEATHER)
-		current = weather->getIconPack();
-	else if (display == IPSClock::SLIDE_SHOW)
-		current = slidesSet->value;
+	String current;
+	String dirName = currentFiles(current);
 
 	fs::File dir = LittleFS.open(dirName);
     String name = dir.getNextFileName();
@@ -2007,10 +2236,15 @@ void initFacesMenu() {
     while(name.length() > 0 && optIndex < ESPI_MENU_MAX_ITEMS){
 		String fileName = name.substring(dirName.length() + 1, name.length());
 		String option = fileName.substring(0, fileName.lastIndexOf(postfix));
-		eSPIMenu::State state = option == current ? eSPIMenu::selected : eSPIMenu::none;
-		menu->addItem(option.c_str(), state);
+		if (display != IPSClock::SLIDE_SHOW || option != noSlides) {	// Added below, as it isn't really a file
+			eSPIMenu::State state = option == current ? eSPIMenu::selected : eSPIMenu::none;
+			menu->addItem(option.c_str(), state);
+			optIndex++;
+		}
         name = dir.getNextFileName();
-		optIndex++;
+	}
+	if (display == IPSClock::SLIDE_SHOW && optIndex < ESPI_MENU_MAX_ITEMS) {
+		menu->addItem(noSlides, eSPIMenu::none);
 	}
 
 	tfts->fillScreen(MENU_ITEM_BACKGROUND);
@@ -2025,17 +2259,17 @@ void redrawMenu() {
 
 // The display cycle is shown on the clock page, but stored apart from the other clock settings
 String clockCallback() {
-	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON();
+	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON() + "," + slidesAvailableJSON();
 }
 
 // The MQTT page is sent everything but the password, and only whether there is one
 String mqttCallback() {
-	return passwordJSON(MQTTBroker::getPassword());
+	return passwordJSON(MQTTBroker::getPassword()) + "," + mqttBroker->statusJSON();
 }
 
 // The same for the weather page's API key
 String weatherCallback() {
-	return passwordJSON(WeatherService::getWeatherToken());
+	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherTextConfig.toJSON(true);
 }
 
 String wifiCallback() {
@@ -2080,6 +2314,10 @@ String clockFacesCallback() {
     while(name.length() > 0){
 		String fileName = name.substring(dirName.length() + 1, name.length());
 		String option = fileName.substring(0, fileName.lastIndexOf(postfix));
+		if (fileSet->value == "slides" && option == noSlides) {	// Added below, as it isn't really a file
+			name = dir.getNextFileName();
+			continue;
+		}
 		options += sep;
 		options += option;
 		options += quoteColonQuote;
@@ -2089,6 +2327,10 @@ String clockFacesCallback() {
         name = dir.getNextFileName();
     }
 	dir.close();
+
+	if (fileSet->value == "slides") {
+		options += sep + noSlides + quoteColonQuote + noSlides + postfix + quote;
+	}
 
 	options += "}";
 

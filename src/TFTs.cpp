@@ -672,6 +672,36 @@ void TFTs::setDimming(uint8_t dimming) {
   }
 }
 
+void TFTs::setDots(uint8_t digits) {
+  for (uint8_t digit=0; digit < NUM_DIGITS; digit++) {
+    if ((dots ^ digits) & (1 << digit)) {
+      setDigit(digit, INVALID_DIGIT, TFTs::no);
+    }
+  }
+  dots = digits;
+}
+
+// Over the digit's picture, in its brightest color so that it goes with any clock face
+void TFTs::drawDot(TFT_eSprite &sprite) {
+  uint16_t color = dimColor(TFT_WHITE);
+  uint8_t brightest = 0;
+
+  for (int y = 2; y < sprite.height(); y += 4) {
+    for (int x = 2; x < sprite.width(); x += 4) {
+      uint16_t pixel = sprite.readPixel(x, y);
+      // Out of 252, green counting twice as it looks brighter
+      uint8_t brightness = (pixel >> 11) * 2 + (pixel >> 5 & 0x3f) * 2 + (pixel & 0x1f) * 2;
+      if (brightness > brightest) {
+        brightest = brightness;
+        color = pixel;
+      }
+    }
+  }
+
+  sprite.fillCircle(sprite.width() - 13, sprite.height() - 22, 11, TFT_BLACK);
+  sprite.fillCircle(sprite.width() - 13, sprite.height() - 22, 8, color);
+}
+
 void TFTs::invalidateAllDigits() {
   for (uint8_t digit=0; digit < NUM_DIGITS; digit++) {
     setDigit(digit, INVALID_DIGIT, TFTs::no);
@@ -761,6 +791,9 @@ void TFTs::showDigit(uint8_t digit) {
     Serial.printf("Draw image took %d ms\n", millis() - start);
 #endif
 #ifndef USE_DMA
+    if (dots & (1 << digit)) {
+      drawDot(sprite);
+    }
     sprite.pushSprite(0,0);
 #endif
     drawStatus(digit);

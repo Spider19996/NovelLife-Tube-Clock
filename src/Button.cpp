@@ -64,6 +64,12 @@ Button::Event Button::getEvent() {
 		} else {
 			// Button isn't down now either
 			wasPressed = false;
+			if (clickWaiting && now - waitingSince > 300) {
+				// There wasn't another click
+				clickWaiting = false;
+				dispatchEvent(Event::button_clicked);
+				return Event::button_clicked;
+			}
 			return Event::none;
 		}
 	} else {
@@ -80,6 +86,16 @@ Button::Event Button::getEvent() {
 				}
 			} else {
 				// Yes it was!
+				if (clickWaiting) {
+					clickWaiting = false;
+					dispatchEvent(Event::double_click);
+					return Event::double_click;
+				}
+				if (doubleClicks) {
+					clickWaiting = true;
+					waitingSince = now;
+					return Event::none;
+				}
 				dispatchEvent(Event::button_clicked);
 				return Event::button_clicked;
 			}

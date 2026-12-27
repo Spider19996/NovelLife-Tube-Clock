@@ -4,6 +4,12 @@
 	<link rel="stylesheet" href="/secrets.css">
 	<script src="/secrets.js"></script>
 	<script src="/element-change-throttle.js"></script>
+	<script>
+		function slidesAvailable(available) {
+			$('#display_slides, #four_digits_plus_picture').checkboxradio(available ? 'enable' : 'disable');
+			$('#no_slides').toggle(!available);
+		}
+	</script>
 	<div data-role="header" data-position="fixed">
 		<h1>Clock</h1>
 		<a href="#mainMenu" data-rel="main-menu-panel"
@@ -27,6 +33,14 @@
 					<input onchange="elementChange(this);setVisibility('time_container', this, ['0']);setVisibility('date_container', this, ['1']);" type="radio" name="time_or_date" id="display_slides" value="3">
 					<label for="display_slides">Slide Show</label>
 				</fieldset>
+				<!-- The clock sets these, and what needs pictures is only available if there are some -->
+				<div style="display: none;">
+					<input onchange="slidesAvailable(true)" type="radio" name="slides_available" id="slides_yes" value="yes">
+					<label for="slides_yes">Yes</label>
+					<input onchange="slidesAvailable(false)" type="radio" name="slides_available" id="slides_no" value="no">
+					<label for="slides_no">No</label>
+				</div>
+				<p class="hint" id="no_slides" style="display: none;">Slide Show and Four + Picture are not available, as the slide show is set to blank. Choose another on the Files page to use them.</p>
 			</div>
 			<div class="clearFloats"></div>
 			<label for="display_cycle">Cycle Time, Date, Weather <span class="unit">(seconds each, 0 = off)</span></label>
@@ -80,6 +94,7 @@
 						<option value="0">DD-MM-YY</option>
 						<option value="1">MM-DD-YY</option>
 						<option value="2">YY-MM-DD</option>
+						<option value="3">DD.MM.YY</option>
 					</select>
 				</div>
 			</div>

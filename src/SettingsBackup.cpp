@@ -29,6 +29,7 @@
 #include "IPSClock.h"
 #include "ImageUnpacker.h"
 #include "mqttBroker.h"
+#include "ButtonActions.h"
 
 extern IRAMPtrArray<const char*> manifest;
 extern CompositeConfigItem rootConfig;
@@ -325,6 +326,9 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 				max = range.max;
 			}
 		}
+		if (strncmp(name, "button_", 7) == 0) {
+			max = NUM_BUTTON_ACTIONS - 1;
+		}
 		if (number < min || number > max) {
 			why = String("Must be a whole number from ") + min + " to " + max;
 			return REFUSE;
@@ -372,7 +376,8 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 			why = "Not a file name";
 			return REFUSE;
 		}
-		if (!LittleFS.exists(String("/ips/") + file->dir + "/" + value + ".tar.gz")) {
+		// The blank slide show isn't a file
+		if (!(item == rootConfig.get("slide_show") && value == "blank") && !LittleFS.exists(String("/ips/") + file->dir + "/" + value + ".tar.gz")) {
 			why = "Not on this clock, so it stays as it is";
 			return SKIP;
 		}

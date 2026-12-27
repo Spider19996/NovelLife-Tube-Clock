@@ -12,7 +12,7 @@
 
 class Button {
 public:
-	enum Event {none, button_clicked, long_press};
+	enum Event {none, button_clicked, long_press, double_click};
 
 	Button() {
 	}
@@ -20,6 +20,8 @@ public:
 	bool state();
 	bool clicked();
 	Event getEvent();
+	// A click then waits a moment, in case there's another. Otherwise two are two clicks.
+	void detectDoubleClicks(bool detect) { doubleClicks = detect; }
 	void setCallback(std::function<void(const Button*, Event)> callback);
 
 protected:
@@ -30,6 +32,9 @@ protected:
 	unsigned long clickTime = 0;
 	bool wasPressed = false;
 	bool wasLongPress = false;
+	bool doubleClicks = false;
+	bool clickWaiting = false;
+	unsigned long waitingSince = 0;
 
 	std::function<void(const Button*, Event)> callback;
 };

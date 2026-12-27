@@ -123,6 +123,10 @@ void IPSClock::loop() {
             tfts->enableAllDisplays();
             // tfts->invalidateAllDigits();
 
+            // DD.MM.YY has its dots beside the day's and month's last digits
+            bool dots = getCustomData().value.length() == 0 && getTimeOrDate().value == DATE && getDateFormat().value == EURO_DOTS;
+            tfts->setDots(dots ? 1 << HOURS_ONES | 1 << MINUTES_ONES : 0);
+
             // Display custom data if available: 
             uint8_t customDataLength = getCustomData().value.length();
             if (customDataLength > 0) {
@@ -218,6 +222,7 @@ void IPSClock::loop() {
 
                 switch (getDateFormat().value) {
                 case EURO:	// DD-MM-YY
+                case EURO_DOTS:	// DD.MM.YY
                     break;
                 case USA: // MM-DD-YY
                     day = now.tm_mon;

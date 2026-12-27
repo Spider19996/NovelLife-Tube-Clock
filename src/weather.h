@@ -25,6 +25,11 @@ public:
     static ByteConfigItem& getWeatherSaturation() { static ByteConfigItem weather_saturation("weather_saturation", 166); return weather_saturation; }
     static ByteConfigItem& getWeatherValue() { static ByteConfigItem weather_value("weather_value", 250); return weather_value; }
 
+    // An IPSClock::DateFormat, or 4 for the clock's own
+    static ByteConfigItem& getWeatherDateFormat() { static ByteConfigItem weather_date_format("weather_date_format", 4); return weather_date_format; }
+    enum TextStyle { WEATHER_COLOR = 0, READABLE, WHITE };
+    static ByteConfigItem& getWeatherText() { static ByteConfigItem weather_text("weather_text", READABLE); return weather_text; }
+
     void setImageUnpacker(ImageUnpacker *imageUnpacker) { this->imageUnpacker = imageUnpacker; }
     void setTimeSync(TimeSync *pTimeSync) { this->pTimeSync = pTimeSync; }
     void checkIconPack();

@@ -57,3 +57,21 @@ uint16_t hsv2rgb565(uint8_t h, uint8_t s, uint8_t v)
   return (r << 8) | (g << 3) | (b >> 3);
 }
 
+uint16_t readable565(uint16_t color)
+{
+  const int target = 160; // How bright it has to look, out of 255
+
+  int r = (color >> 11) << 3;
+  int g = (color >> 5 & 0x3f) << 2;
+  int b = (color & 0x1f) << 3;
+
+  // As bright as it looks, so blue counts for little
+  int luma = (r * 77 + g * 150 + b * 29) >> 8;
+  if (luma < target) {
+    r += (255 - r) * (target - luma) / (255 - luma);
+    g += (255 - g) * (target - luma) / (255 - luma);
+    b += (255 - b) * (target - luma) / (255 - luma);
+  }
+
+  return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3;
+}

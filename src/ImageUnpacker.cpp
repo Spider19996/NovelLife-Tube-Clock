@@ -155,7 +155,25 @@ static void failed(const String &name, int error) {
     }
 }
 
+static void removeImages(const String &from) {
+    fs::File dir = LittleFS.open(from);
+    String name = dir.getNextFileName();
+    while (name.length() > 0) {
+        LittleFS.remove(name);
+        name = dir.getNextFileName();
+    }
+    dir.close();
+}
+
 const String& ImageUnpacker::unpackImages(const String &srcDir, const String &destDir, const String &newFaces, const String &oldFaces) {
+    // Not a file: no slide show, and the room its pictures took is free again
+    if (newFaces == "blank" && srcDir == "/ips/slides/") {
+        removeImages(destDir);
+        fsChanged();
+        showError("");
+        return newFaces;
+    }
+
     String fileName(srcDir + newFaces + ".tar.gz");
 
     // Unpacking needs at least the size of the tar, and the files unpacked now give their space back.
@@ -181,7 +199,7 @@ const String& ImageUnpacker::unpackImages(const String &srcDir, const String &de
     }
 
     failed(newFaces, error);
-    if (newFaces != oldFaces) {     // Otherwise the set in use was replaced, and the old one has gone
+    if (newFaces != oldFaces && oldFaces != "blank") {     // Otherwise the set in use was replaced, and the old one has gone
         unpackImages(srcDir + oldFaces + ".tar.gz", destDir);
     }
     return oldFaces;
@@ -193,13 +211,7 @@ int ImageUnpacker::unpackImages(const String &fileName, const String &dest) {
         newUnpack = true;
         waitForMemory();    // Again, as the web server may have taken it since, and for going back
 
-        fs::File dir = LittleFS.open(dest);
-        String name = dir.getNextFileName();
-        while(name.length() > 0){
-            LittleFS.remove(name);
-            name = dir.getNextFileName();
-        }
-        dir.close();
+        removeImages(dest);
 
         TarGzUnpacker &unpacker = getUnpacker();
 
