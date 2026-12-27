@@ -1864,6 +1864,8 @@ void filesChanged(const String &dir, const String &name, bool uploaded) {
 		} else if (dir == "slides" && name == slidesSet->value) {
 			reloadSlides = true;
 		}
+	} else if (dir == "faces") {
+		IPSClock::forgetFaceColor(name);
 	}
 
 	wsFacesHandler.broadcast(*ws, 0);

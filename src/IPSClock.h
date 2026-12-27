@@ -63,6 +63,7 @@ public:
     void init();
     void loop();
     void checkIconPack();
+    static void forgetFaceColor(const String &face);    // Its file was deleted
     void reloadClockFace() { reloadFace = true; }   // Unpack the clock face again, e.g. after it was replaced
     void setTimeSync(TimeSync *pTimeSync) { this->pTimeSync = pTimeSync; }
     void setImageUnpacker(ImageUnpacker *imageUnpacker) { this->imageUnpacker = imageUnpacker; }
@@ -90,6 +91,10 @@ private:
     bool scheduledOn = true;
     String oldClockFace;
     bool reloadFace = false;
+    // Each clock face keeps its color, see checkIconPack()
+    uint32_t seenFaceColor = 0;
+    unsigned long faceColorChanged = 0;
+    bool faceColorUnsaved = true;   // Saved once after starting too, if it's new
 	TimeSync *pTimeSync = 0;
     ImageUnpacker *imageUnpacker;
     unsigned long onOverride = 0;

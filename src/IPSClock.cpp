@@ -1,9 +1,11 @@
 #include "TFTs.h"
 #include "IPSClock.h"
 #include "ColorConversion.h"
+#include <nvs.h>
 
 extern void broadcastUpdate(const BaseConfigItem& item);
 extern void broadcastFSChange();
+extern void requestMqttPublish();
 
 IRAMPtrArray<const char*> IPSClock::digitToName {
     "0",
@@ -17,6 +19,74 @@ IRAMPtrArray<const char*> IPSClock::digitToName {
     "8",
     "9"
 };
+
+// The color last used with each clock face, in flash of its own as there can be any number of faces
+static const char *const faceColorsName = "face_colors";
+
+static uint32_t currentFaceColor() {
+    return IPSClock::getFaceTint().value | IPSClock::getFaceHue().value << 8
+        | IPSClock::getFaceSaturation().value << 16 | (uint32_t)IPSClock::getFaceValue().value << 24;
+}
+
+// A key is at most 15 characters and a face's name can be longer, so it's a hash of the name (FNV-1a)
+static void faceColorKey(const String &face, char (&key)[9]) {
+    uint32_t hash = 2166136261u;
+    for (size_t i = 0; i < face.length(); i++) {
+        hash = (hash ^ (uint8_t)face[i]) * 16777619u;
+    }
+    snprintf(key, sizeof(key), "%08x", (unsigned int)hash);
+}
+
+static void saveFaceColor(const String &face, uint32_t color) {
+    nvs_handle_t nvs;
+    if (nvs_open(faceColorsName, NVS_READWRITE, &nvs) == ESP_OK) {
+        char key[9];
+        faceColorKey(face, key);
+        uint32_t saved;
+        if (nvs_get_u32(nvs, key, &saved) != ESP_OK || saved != color) {
+            nvs_set_u32(nvs, key, color);
+            nvs_commit(nvs);
+        }
+        nvs_close(nvs);
+    }
+}
+
+static void setFaceColorItem(ByteConfigItem &item, uint8_t value) {
+    if (item.value != value) {
+        item = value;
+        item.put();
+        broadcastUpdate(item);
+    }
+}
+
+// A face without one is shown as it is
+static void loadFaceColor(const String &face) {
+    uint32_t color = currentFaceColor() & ~0xffu;
+    nvs_handle_t nvs;
+    if (nvs_open(faceColorsName, NVS_READONLY, &nvs) == ESP_OK) {
+        char key[9];
+        faceColorKey(face, key);
+        nvs_get_u32(nvs, key, &color);
+        nvs_close(nvs);
+    }
+
+    setFaceColorItem(IPSClock::getFaceHue(), color >> 8);
+    setFaceColorItem(IPSClock::getFaceSaturation(), color >> 16);
+    setFaceColorItem(IPSClock::getFaceValue(), color >> 24);
+    setFaceColorItem(IPSClock::getFaceTint(), color);
+    requestMqttPublish();
+}
+
+void IPSClock::forgetFaceColor(const String &face) {
+    nvs_handle_t nvs;
+    if (nvs_open(faceColorsName, NVS_READWRITE, &nvs) == ESP_OK) {
+        char key[9];
+        faceColorKey(face, key);
+        nvs_erase_key(nvs, key);
+        nvs_commit(nvs);
+        nvs_close(nvs);
+    }
+}
 
 IPSClock::IPSClock() {
 }
@@ -35,6 +105,7 @@ bool IPSClock::setCustomData(const String &value) {
 void IPSClock::init() {
 	displayTimer.init(millis(), 0);
     oldClockFace = getClockFace().value;
+    seenFaceColor = currentFaceColor();
 }
 
 /*
@@ -95,16 +166,39 @@ void IPSClock::setPower(bool on) {
 }
 
 void IPSClock::checkIconPack() {
+    uint32_t color = currentFaceColor();
+    if (color != seenFaceColor) {
+        seenFaceColor = color;
+        faceColorChanged = millis();
+        faceColorUnsaved = true;
+    }
+    unsigned long sinceColor = millis() - faceColorChanged;
+
     if (reloadFace || getClockFace().value != oldClockFace) {
+        // Home Assistant can set the color and then the face, in which case it's the new face's color
+        bool colorIsForNewFace = faceColorUnsaved && sinceColor < 1000;
+        if (!colorIsForNewFace) {
+            saveFaceColor(oldClockFace, color);
+        }
+
         reloadFace = false;
         getClockFace() = imageUnpacker->unpackImages("/ips/faces/", "/ips/cache", getClockFace(), oldClockFace);
         getClockFace().put();
         broadcastUpdate(getClockFace());
         broadcastFSChange();
+        // It's still the old face if the new one couldn't be unpacked. The color can be set while it's unpacked.
+        if (getClockFace().value != oldClockFace && !colorIsForNewFace && currentFaceColor() == color) {
+            loadFaceColor(getClockFace());
+            seenFaceColor = currentFaceColor();
+            faceColorUnsaved = false;
+        }
         oldClockFace = getClockFace();
         tfts->claim();
         tfts->invalidateAllDigits();
         tfts->release();
+    } else if (faceColorUnsaved && sinceColor > 3000) {     // Not all the ones a slider goes through
+        faceColorUnsaved = false;
+        saveFaceColor(oldClockFace, color);
     }
 }
 
