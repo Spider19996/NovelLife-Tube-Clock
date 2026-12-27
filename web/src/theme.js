@@ -130,7 +130,10 @@ function applyTheme(theme, root, storage) {
 
 	if (storage && typeof storage.setItem === 'function') {
 		try {
-			storage.setItem('theme', theme);
+			// An app.html from before OLED replaces a theme it doesn't know, so to it that's dark, which also
+			// keeps the page dark until this script runs
+			storage.setItem('theme', theme === 'oled' ? 'dark' : theme);
+			storage.setItem('theme_oled', theme === 'oled' ? 'yes' : 'no');
 		} catch (e) {
 		}
 	}
@@ -152,6 +155,9 @@ function applyTheme(theme, root, storage) {
 	var theme = null;
 	try {
 		theme = localStorage.getItem('theme');
+		if (theme === 'dark' && localStorage.getItem('theme_oled') === 'yes') {
+			theme = 'oled';
+		}
 	} catch (e) {
 	}
 
