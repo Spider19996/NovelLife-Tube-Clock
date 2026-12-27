@@ -8,6 +8,7 @@
  * It's kept in flash, so it's still there after the clock has been unplugged.
  */
 namespace ConnectionLog {
+	void setEnabled(bool on);	// Off, it adds and saves nothing. Before begin().
 	void begin();		// Before Wi-Fi starts
 	void loop();		// Every so often, from one task
 	void save();		// If there's anything new. Needs about 1.5K of stack.

@@ -213,6 +213,7 @@ The clock publishes its state on `clock/<id>/volatile/state` (power, LEDs, matri
 * **Web UI User** and **Web UI Password** set a login for the web UI. Set both and the clock asks for them before every page, upload and `/custom` request. Clear either one to turn the login off. The user can have letters, digits and `. _ - @`, and the password letters, digits, spaces and punctuation, without accents. Setting or changing the login disconnects any web UI that's open, so reload it and log in. If you forget the login, start the clock where it can't join your Wi-Fi, connect to its access point, choose **Configure Clock** and change it here, since the clock doesn't ask for it over its access point.
 * **WiFi AP Password** is the access point's password. Type your own, at least 8 characters, or clear it for a new random one. A new password is used the next time the access point starts.
 * **WiFi AP** turns the access point on or off, for example to move the clock to a different network, see [Connecting to Wi-Fi](#connecting-to-wi-fi). If the clock is on your network, the access point closes by itself once nobody has been on it for 10 minutes.
+* **Connection Log** turns the log on the [Info](#info) page on or off. Off, the clock writes nothing to it.
 
 ## Backup
 
@@ -248,7 +249,7 @@ Details of the clock, mostly for troubleshooting:
 * The **Heap** rows show how much memory is free, and the **Sketch** and **File System** rows how much flash.
 * **Uptime** is how long since the clock last started.
 * **Last Sync Time** is when the clock last got the time from the time server, and **Sync Failed Msg** and **Sync Failed Count** say why and how often that failed.
-* **Connection Log** is the last 20 times the clock started or lost Wi-Fi, newest first: when, why, how strong the signal was shortly before, and how long until it was back. The clock keeps it when it's unplugged. **Crashed** and **stopped responding** mean the firmware failed and restarted by itself.
+* **Connection Log** is the last 20 times the clock started or lost Wi-Fi, newest first: when, why, how strong the signal was shortly before, and how long until it was back. The clock keeps it when it's unplugged. It takes under 300 bytes, written only when the clock starts, loses Wi-Fi or gets it back, and can be turned off on the [Network](#network) page. **Crashed** and **stopped responding** mean the firmware failed and restarted by itself.
 
 ## Clock buttons
 

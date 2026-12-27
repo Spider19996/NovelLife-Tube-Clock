@@ -89,7 +89,9 @@ void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
 	value["sync_time"] = lastUpdateTime;
 	value["sync_failed_msg"] = lastFailedMessage;
 	value["sync_failed_cnt"] = failedCount;
-	value["connection_log"] = connectionLog;
+	if (connectionLog.length() > 0) {
+		value["connection_log"] = connectionLog;
+	}
 
 	String serializedJSON;
 

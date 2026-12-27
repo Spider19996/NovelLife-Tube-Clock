@@ -29,7 +29,9 @@ namespace {
 	bool changed = false;
 	bool startUntimed = false;
 
+	volatile bool enabled = true;
 	bool connected = false;
+	bool open = false;	// The last entry is waiting for Wi-Fi to be back
 	unsigned long lostAt = 0;
 	volatile bool stuck = false;
 	volatile int8_t lastSignal = 0;
@@ -41,6 +43,10 @@ namespace {
 
 	// With mux held
 	void add(uint32_t time, Type type, uint8_t reason, int8_t signal) {
+		open = enabled && type == WIFI_LOST;
+		if (!enabled) {
+			return;
+		}
 		if (count == maxEntries) {
 			memmove(entries, entries + 1, sizeof(Entry) * --count);
 		}
@@ -65,14 +71,18 @@ namespace {
 		portENTER_CRITICAL(&mux);
 		if (!connected) {
 			connected = true;
-			// Nothing else is added while Wi-Fi is away
-			if (lostAt != 0 && count > 0 && entries[count - 1].type == WIFI_LOST) {
+			if (open) {
+				open = false;
 				entries[count - 1].seconds = max(1UL, (millis() - lostAt) / 1000);
 				changed = true;
 			}
 		}
 		portEXIT_CRITICAL(&mux);
 	}
+}
+
+void ConnectionLog::setEnabled(bool on) {
+	enabled = on;
 }
 
 void ConnectionLog::begin() {
@@ -89,7 +99,7 @@ void ConnectionLog::begin() {
 	uint32_t time = now();
 	portENTER_CRITICAL(&mux);
 	add(time, STARTED, esp_reset_reason(), 0);
-	startUntimed = time == 0;
+	startUntimed = enabled && time == 0;
 	portEXIT_CRITICAL(&mux);
 
 	WiFi.onEvent(onLost, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
@@ -99,7 +109,7 @@ void ConnectionLog::begin() {
 void ConnectionLog::loop() {
 	static unsigned long lastRead = 0;
 
-	if (connected && millis() - lastRead >= 5000) {
+	if (enabled && connected && millis() - lastRead >= 5000) {
 		lastRead = millis();
 		int8_t rssi = WiFi.RSSI();
 		if (rssi != 0) {

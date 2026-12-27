@@ -494,6 +494,16 @@ BaseConfigItem **homeAssistantItems() {
 
 CompositeConfigItem homeAssistantConfig("home_assistant", 0, homeAssistantItems());
 
+// Whether the Info page has a connection log, see ConnectionLog.h
+BooleanConfigItem logConnections("log_connections", true);
+
+IRAMPtrArray<BaseConfigItem*> diagnosticsSet {
+	&logConnections,
+	0
+};
+
+CompositeConfigItem diagnosticsConfig("diagnostics", 0, diagnosticsSet);
+
 // All configurations
 IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&globalConfig,
@@ -514,6 +524,7 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&buttonConfig,
 #endif
 	&homeAssistantConfig,
+	&diagnosticsConfig,
 	0
 };
 
@@ -1498,7 +1509,7 @@ void infoCallback() {
 	wsInfoHandler.setDescription(manifest[0]);
 	wsInfoHandler.setRevision(manifest[1]);
 	wsInfoHandler.setUptime(uptime.uptime());
-	wsInfoHandler.setConnectionLog(ConnectionLog::toString());
+	wsInfoHandler.setConnectionLog(logConnections ? ConnectionLog::toString() : String());
 
 #ifndef NO_RTC
 	const char* rtcState = rtcTimeSync->lostPower() ? "Check battery" : rtcTimeSync->getStats().lastFailedMessage.c_str();
@@ -2399,7 +2410,8 @@ String wifiCallback() {
 	}
 
 	wifiStatus += ",";
-	wifiStatus += "\"hostname\":";
+	wifiStatus += diagnosticsConfig.toJSON(true);
+	wifiStatus += ",\"hostname\":";
 	wifiStatus += hostName.toJSON();	// Escaped, as one saved before names were checked could have anything in it
 	wifiStatus += ",";
 	wifiStatus += webLoginJSON();
@@ -2921,6 +2933,8 @@ void setup() {
 	// router can barely hear them and connecting fails. Setting the power again fixes it. Seen on an
 	// ESP32-PICO-D4, see https://github.com/judge2005/EleksTubeIPS/issues/93. Not WiFi.setTxPower(),
 	// which does nothing until Wi-Fi's start event has been handled.
+	ConnectionLog::setEnabled(logConnections);
+	logConnections.setCallback([](ConfigItem<boolean> &item) { ConnectionLog::setEnabled(item); });
 	ConnectionLog::begin();
 	WiFi.mode(WIFI_STA);
 	esp_wifi_set_max_tx_power(WIFI_POWER_19_5dBm);
