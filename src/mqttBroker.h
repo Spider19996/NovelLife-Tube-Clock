@@ -105,6 +105,7 @@ private:
 
     const char* restartTopic = "~/set/restart";
     const char* faceTopic = "~/set/clock_face";
+    const char* faceHSTopic = "~/set/face_hs";
 
     // ~/files/<upload|delete>/<faces|weather|slides>/<name>
     const char* filesTopic = "~/files/";

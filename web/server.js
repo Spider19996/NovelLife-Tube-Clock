@@ -313,6 +313,10 @@ var state = {
 		'four_digit_display': 2,
 		'brightness_config': 200,
 		'display_cycle': 30,
+		'face_tint': 1,
+		'face_hue': 20,
+		'face_saturation': 255,
+		'face_value': 255,
 		'slides_available': 'no',
 		'set_icon_clock': 'Foo'
 	},

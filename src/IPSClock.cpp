@@ -1,5 +1,6 @@
 #include "TFTs.h"
 #include "IPSClock.h"
+#include "ColorConversion.h"
 
 extern void broadcastUpdate(const BaseConfigItem& item);
 extern void broadcastFSChange();
@@ -107,6 +108,26 @@ void IPSClock::checkIconPack() {
     }
 }
 
+// Colors the digits that are drawn until stopTint(). The rainbow moves on every minute, so that no display
+// keeps its color, and all of them are only drawn again that often.
+static void startFaceTint(const struct tm &now) {
+    byte mode = IPSClock::getFaceTint();
+    if (mode == IPSClock::ORIGINAL) {
+        tfts->startTint(0);
+        return;
+    }
+
+    uint16_t colors[NUM_DIGITS];
+    for (uint8_t digit = 0; digit < NUM_DIGITS; digit++) {
+        uint8_t hue = IPSClock::getFaceHue();
+        if (mode == IPSClock::RAINBOW) {
+            hue += digit * 256 / NUM_DIGITS + (now.tm_hour * 60 + now.tm_min) * 16;
+        }
+        colors[digit] = hsv2rgb565(hue, IPSClock::getFaceSaturation(), IPSClock::getFaceValue());
+    }
+    tfts->startTint(colors);
+}
+
 void IPSClock::loop() {
     unsigned long nowMs = millis();
 
@@ -132,6 +153,9 @@ void IPSClock::loop() {
 
             // Display custom data if available: 
             uint8_t customDataLength = getCustomData().value.length();
+            if (customDataLength > 0 || getTimeOrDate().value != SLIDE_SHOW) {
+                startFaceTint(now);
+            }
             if (customDataLength > 0) {
                 for (uint8_t i = 0; i < NUM_DIGITS; i++) {
                     char name[10];
@@ -258,6 +282,7 @@ void IPSClock::loop() {
             } else {
                 Serial.println("Bad display state for clock");
             }
+            tfts->stopTint();
         } else {
             tfts->disableAllDisplays();
         }

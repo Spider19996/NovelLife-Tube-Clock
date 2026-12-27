@@ -24,6 +24,7 @@ This firmware uses the WiFi support that your clock already has to sync the time
   * Set the date format
   * Set the backlight effects and colors
   * Upload, delete and select the images used for the clock display
+  * Color the clock face in one color or a rainbow, so one white face does for every color
   * Configure the weather forecast
   * Upload, delete and select the icons used for the weather display
   * Upload, delete and select images for slide show mode

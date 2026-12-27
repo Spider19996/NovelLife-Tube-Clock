@@ -504,6 +504,16 @@ IRAMPtrArray<BaseConfigItem*> diagnosticsSet {
 
 CompositeConfigItem diagnosticsConfig("diagnostics", 0, diagnosticsSet);
 
+IRAMPtrArray<BaseConfigItem*> faceColorSet {
+	&IPSClock::getFaceTint(),
+	&IPSClock::getFaceHue(),
+	&IPSClock::getFaceSaturation(),
+	&IPSClock::getFaceValue(),
+	0
+};
+
+CompositeConfigItem faceColorConfig("face_color", 0, faceColorSet);
+
 // All configurations
 IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&globalConfig,
@@ -525,6 +535,7 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 #endif
 	&homeAssistantConfig,
 	&diagnosticsConfig,
+	&faceColorConfig,
 	0
 };
 
@@ -2387,7 +2398,7 @@ void redrawMenu() {
 
 // The display cycle is shown on the clock page, but stored apart from the other clock settings
 String clockCallback() {
-	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON() + "," + slidesAvailableJSON();
+	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON() + "," + faceColorConfig.toJSON(true) + "," + slidesAvailableJSON();
 }
 
 // The MQTT page is sent everything but the password, and only whether there is one

@@ -48,6 +48,8 @@ static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", 0
 static const char *const weatherDateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", "Same as the clock", 0 };
 // Values match Weather::TextStyle
 static const char *const weatherTexts[] = { "Weather Color", "Readable", "White", 0 };
+// Values match IPSClock::FaceTint
+static const char *const faceTints[] = { "Original", "One Color", "Rainbow", 0 };
 // The web UI's choices
 static const char *const weatherUnits[] = { "Imperial", "Metric", 0 };
 
@@ -102,6 +104,10 @@ static const Setting settings[] = {
     { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
     { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, digitCounts },
     { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, dateFormats },
+    { SELECT, "face_tint", "face_color", "Clock Face Color", "mdi:palette", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, faceTints },
+    { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "face_value", "face_color", "Clock Face Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     // Seconds on each of time, date and weather, 0 stays on one
     { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", MQTTBroker::DISPLAYS, 0, 240, "s" },
 
@@ -310,6 +316,18 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
                 if (pattern != Backlights::pulse && pattern != Backlights::breath && pattern != Backlights::constant) {
                     setConfigItem(Backlights::getLEDPattern(), String((int)Backlights::constant).c_str());
                 }
+            }
+        } else if (strcmp(topic + topicIndex, faceHSTopic + 1) == 0) {
+            float hue, sat;
+
+            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
+                // White is the face as it is. A light has no other way to say that.
+                bool white = sat < 1;
+                if (!white) {
+                    setConfigNumber(IPSClock::getFaceHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
+                    setConfigNumber(IPSClock::getFaceSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
+                }
+                setConfigItem(IPSClock::getFaceTint(), String((int)(white ? IPSClock::ORIGINAL : IPSClock::ONE_COLOR)).c_str());
             }
         } else if (strcmp(topic + topicIndex, matrixStateTopic + 1) == 0) {
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
@@ -731,7 +749,7 @@ bool MQTTBroker::publishState() {
             const char *excludes[] = { "mqtt", "weather", "web_login", "access_point", 0 };
             const char *weatherExcludes[] = { "weather_token", 0 };
             String persistentState;
-            persistentState.reserve(1400);
+            persistentState.reserve(1500);
             persistentState += "{";
             persistentState += rootConfig.toJSON(true, excludes);
             persistentState += ",\"weather\":";
@@ -1043,7 +1061,7 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     }
 
     if (isClock) {
-        // The clock as one light: the displays' power and brightness, and the face or a restart
+        // The clock as one light: the displays' power and brightness, the face's color, and the face or a restart
         optArray.add(restartEffect);
         doc["fx_cmd_t"] = faceTopic;
         doc["fx_stat_t"] = persistentStateTopic;
@@ -1057,6 +1075,10 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
         doc["bri_cmd_tpl"] = "{{ [value, 10] | max }}";    // The clock refuses anything darker
         doc["bri_stat_t"] = volatileStateTopic;
         doc["bri_val_tpl"] = "{{value_json.brightness}}";
+        doc["hs_cmd_t"] = faceHSTopic;
+        doc["hs_stat_t"] = persistentStateTopic;
+        // White unless it's in one color, see onMessage()
+        doc["hs_val_tpl"] = "{% set c = value_json.face_color %}{% if c.face_tint == 1 %}{{c.face_hue * 360 / 255}},{{c.face_saturation * 100 / 255}}{% else %}0,0{% endif %}";
 
         publishDiscovery("light", "clock", doc);
         return;

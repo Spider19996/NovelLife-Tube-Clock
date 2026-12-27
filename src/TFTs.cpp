@@ -964,6 +964,20 @@ void TFTs::setMonochromeColor(int color) {
   monochromeColor = color;
 }
 
+// No colors for the face as it is
+void TFTs::startTint(const uint16_t *colors) {
+  bool changed = tinted != (colors != 0);
+  if (colors != 0) {
+    changed = changed || memcmp(tints, colors, sizeof(tints)) != 0;
+    memcpy(tints, colors, sizeof(tints));
+  }
+
+  tinted = tinting = colors != 0;
+  if (changed) {
+    invalidateAllDigits();
+  }
+}
+
 bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int16_t rowSize, bool reversed, MaskData *pMaskData, uint32_t *palette, fs::File &file) {
   // Calculate top left coords of box - default to MIDDLE_CENTER
   int16_t x = (TFT_WIDTH - boxWidth) / 2;
@@ -1053,6 +1067,7 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
 #ifdef DIM_WITH_TFT_BACKLIGHT_PIN
     if (
       bitDepth != 16
+      || tint >= 0
       || pMaskData->aMask != 0
 #ifdef TFTS_FX
       || IPSClock::getFx() != IPSClock::NONE
@@ -1062,6 +1077,7 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
     if (
       dimming != 255
       || bitDepth != 16
+      || tint >= 0
       || pMaskData->aMask != 0
 #ifdef TFTS_FX
       || TFTs::getFx() != NONE
@@ -1145,6 +1161,13 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
           b = (b * (oneBitColor & 0x1f)) / 31;
         }
 #endif
+        if (tint >= 0) {
+          // As bright as it looks, 0 to 63, so shades and soft edges stay
+          uint32_t grey = (r * 154 + g * 150 + b * 58 + 128) >> 8;
+          r = grey * (tint >> 11) / 63;
+          g = grey * ((tint >> 5) & 0x3f) / 63;
+          b = grey * (tint & 0x1f) / 63;
+        }
 #ifndef DIM_WITH_TFT_BACKLIGHT_PIN        
         if (dimming != 255 && bitDepth != 1) {
           r *= dimming;
@@ -1251,7 +1274,9 @@ TFT_eSprite& TFTs::drawImage(uint8_t digit) {
   strcat(filename, icons[digit]);
   strcat(filename, ".bmp");
   
+  tint = tinting && showDigits != IPSClock::SLIDE_SHOW ? tints[digit] : -1;
   LoadImageIntoBuffer(filename);
+  tint = -1;
   // }
 #ifdef USE_DMA
   else {

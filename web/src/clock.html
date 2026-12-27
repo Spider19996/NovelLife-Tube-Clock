@@ -99,6 +99,37 @@
 			</div>
 			<div class="clearFloats"></div>
 			<div class="dispInlineLabel">
+				<label for="face_tint">Clock Face Color</label>
+			</div>
+			<div class="dispInline">
+				<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="face_tint">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_original" value="0">
+					<label for="face_tint_original">Original</label>
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_one" value="1">
+					<label for="face_tint_one">One Color</label>
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_rainbow" value="2">
+					<label for="face_tint_rainbow">Rainbow</label>
+				</fieldset>
+			</div>
+			<div class="clearFloats"></div>
+			<div id="face_color_container" style="display: none;">
+				<fieldset id="face_colors">
+					<label for="face_hue">Hue</label>
+					<input data-wrapper-class="hue" onchange="throttleElementChange(this, 100)" type="range" name="face_hue" id="face_hue" min="0" max="255" value="20">
+					<div class="clearFloats"></div>
+					<label for="face_saturation">Saturation</label>
+					<input data-wrapper-class="saturation" onchange="throttleElementChange(this, 100)" type="range" name="face_saturation" id="face_saturation" min="0" max="255" value="255">
+					<div class="clearFloats"></div>
+					<label for="face_value">Brightness</label>
+					<input data-wrapper-class="value" onchange="throttleElementChange(this, 100)" type="range" name="face_value" id="face_value" min="0" max="255" value="255">
+					<div class="dispInline">
+						<input data-wrapper-class="spectrum" class="color_picker" maxlength="1" type='text' id="face_color_picker" />
+					</div>
+				</fieldset>
+				<p class="hint">Works best with white clock faces. In others, every color becomes a shade of the one chosen here. In a rainbow, each display has a color of its own, which changes every minute.</p>
+			</div>
+			<div class="clearFloats"></div>
+			<div class="dispInlineLabel">
 				<label for="on_range">Display On</label>
 			</div>
 			<div class="dispInline">

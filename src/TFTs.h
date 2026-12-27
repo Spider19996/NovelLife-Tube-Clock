@@ -105,6 +105,11 @@ public:
   uint16_t dimColor(uint16_t pixel);
   void setMonochromeColor(int color);
 
+  // The colors of the clock face's digits, one for each. They're drawn again if the colors have changed.
+  // Used until stopTint(), so not for the weather, which draws one of the face's images too.
+  void startTint(const uint16_t *colors);
+  void stopTint() { tinting = false; }
+
 private:
   static SemaphoreHandle_t tftMutex;
 
@@ -125,6 +130,10 @@ private:
   uint16_t boxHeight = TFT_HEIGHT;
   uint8_t dimming = 255; // amount of dimming graphics
   int monochromeColor = -1;
+  uint16_t tints[NUM_DIGITS] = {};  // White leaves a white face as it is
+  bool tinted = false;    // Whether the digits were last drawn in the tints
+  bool tinting = false;
+  int tint = -1;          // Of the image being drawn, -1 for none
 
   unsigned long statusTime = 0;
   unsigned long statusDuration = 5000;
