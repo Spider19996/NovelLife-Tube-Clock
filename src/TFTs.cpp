@@ -1,4 +1,5 @@
 #include "TFTs.h"
+#include "ColorConversion.h"
 #include "IPSClock.h"
 #include <WiFi.h>
 #include "matrix-code-14.h"
@@ -966,13 +967,21 @@ void TFTs::setMonochromeColor(int color) {
 
 // No colors for the face as it is
 void TFTs::startTint(const uint16_t *colors) {
-  bool changed = tinted != (colors != 0);
-  if (colors != 0) {
-    changed = changed || memcmp(tints, colors, sizeof(tints)) != 0;
+  bool changed = colors != 0 && memcmp(tints, colors, sizeof(tints)) != 0;
+  if (changed) {
     memcpy(tints, colors, sizeof(tints));
   }
+  setTintMode(colors != 0 ? TINTS : NO_TINT, changed);
+}
 
-  tinted = tinting = colors != 0;
+void TFTs::startRandomTint() {
+  setTintMode(RANDOM_TINT, false);
+}
+
+void TFTs::setTintMode(tint_t mode, bool changed) {
+  changed = changed || mode != tintMode;
+  tintMode = mode;
+  tinting = mode != NO_TINT;
   if (changed) {
     invalidateAllDigits();
   }
@@ -1275,7 +1284,15 @@ TFT_eSprite& TFTs::drawImage(uint8_t digit) {
   strcat(filename, icons[digit]);
   strcat(filename, ".bmp");
   
-  tint = tinting && showDigits != IPSClock::SLIDE_SHOW ? tints[digit] : -1;
+  if (tinting && showDigits != IPSClock::SLIDE_SHOW) {
+    if (tintMode == RANDOM_TINT) {
+      // Far enough from its last color to look like another one
+      static uint8_t hues[NUM_DIGITS];
+      hues[digit] += random(40, 217);
+      tints[digit] = hsv2rgb565(hues[digit], 255, 255);
+    }
+    tint = tints[digit];
+  }
   LoadImageIntoBuffer(filename);
   tint = -1;
   // }

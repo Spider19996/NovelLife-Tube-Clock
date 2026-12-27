@@ -116,6 +116,10 @@ static void startFaceTint(const struct tm &now) {
         tfts->startTint(0);
         return;
     }
+    if (mode == IPSClock::RANDOM) {
+        tfts->startRandomTint();
+        return;
+    }
 
     uint16_t colors[NUM_DIGITS];
     for (uint8_t digit = 0; digit < NUM_DIGITS; digit++) {

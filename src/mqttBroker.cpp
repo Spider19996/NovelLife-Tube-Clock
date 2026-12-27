@@ -49,7 +49,7 @@ static const char *const weatherDateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM
 // Values match Weather::TextStyle
 static const char *const weatherTexts[] = { "Weather Color", "Readable", "White", 0 };
 // Values match IPSClock::FaceTint
-static const char *const faceTints[] = { "Original", "One Color", "Rainbow", 0 };
+static const char *const faceTints[] = { "Original", "One Color", "Rainbow", "Random", 0 };
 // The web UI's choices
 static const char *const weatherUnits[] = { "Imperial", "Metric", 0 };
 

@@ -108,6 +108,7 @@ public:
   // The colors of the clock face's digits, one for each. They're drawn again if the colors have changed.
   // Used until stopTint(), so not for the weather, which draws one of the face's images too.
   void startTint(const uint16_t *colors);
+  void startRandomTint();   // A new color for each digit whenever it's drawn, so when it changes
   void stopTint() { tinting = false; }
 
 private:
@@ -131,7 +132,9 @@ private:
   uint8_t dimming = 255; // amount of dimming graphics
   int monochromeColor = -1;
   uint16_t tints[NUM_DIGITS] = {};  // White leaves a white face as it is
-  bool tinted = false;    // Whether the digits were last drawn in the tints
+  enum tint_t : uint8_t { NO_TINT, TINTS, RANDOM_TINT };
+  void setTintMode(tint_t mode, bool changed);
+  tint_t tintMode = NO_TINT;    // How the digits were last drawn
   bool tinting = false;
   int tint = -1;          // Of the image being drawn, -1 for none
 

@@ -52,8 +52,8 @@ public:
     static ByteConfigItem& getBrightnessConfig() { static ByteConfigItem brightness_config("brightness_config", 255); return brightness_config; }
     static StringConfigItem& getCustomData() { static StringConfigItem custom_data("custom_data", 10, ""); return custom_data; }	// Custom data for MQTT
     static ByteConfigItem& getDisplayCycle() { static ByteConfigItem display_cycle("display_cycle", 0); return display_cycle; }	// Seconds on each of time, date and weather, 0 to stay on one
-    // The clock face in one color, or a different one on each display. Not the weather or the slide show.
-    enum FaceTint { ORIGINAL, ONE_COLOR, RAINBOW };
+    // The clock face in one color, a different one on each display, or a random one for each new digit. Not the weather or the slide show.
+    enum FaceTint { ORIGINAL, ONE_COLOR, RAINBOW, RANDOM };
     static ByteConfigItem& getFaceTint() { static ByteConfigItem face_tint("face_tint", ORIGINAL); return face_tint; }
     static ByteConfigItem& getFaceHue() { static ByteConfigItem face_hue("face_hue", 20); return face_hue; }
     static ByteConfigItem& getFaceSaturation() { static ByteConfigItem face_saturation("face_saturation", 255); return face_saturation; }
