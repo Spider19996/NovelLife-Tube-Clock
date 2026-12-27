@@ -495,7 +495,7 @@ BaseConfigItem **homeAssistantItems() {
 CompositeConfigItem homeAssistantConfig("home_assistant", 0, homeAssistantItems());
 
 // Whether the Info page has a connection log, see ConnectionLog.h
-BooleanConfigItem logConnections("log_connections", true);
+BooleanConfigItem logConnections("log_connections", false);
 
 IRAMPtrArray<BaseConfigItem*> diagnosticsSet {
 	&logConnections,

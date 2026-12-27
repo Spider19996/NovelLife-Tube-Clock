@@ -375,7 +375,7 @@ var state = {
 		'web_password' : 'abcd2345',
 		'ap_password' : 'secretsauce',
 		'redact_passwords' : false,
-		'log_connections' : true
+		'log_connections' : false
 	},
 	"7": {
 		"weather_token":"some token",
