@@ -20,8 +20,14 @@ public:
 		return getScreenSaverDelay() * 60000;
 	}
 
-    void start() {
+    // With the matrix, even if the screen saver is blank otherwise
+    void start(bool withMatrix = false) {
+        forceMatrix = withMatrix;
         forceOn = true;
+    }
+
+    bool isMatrix() {
+        return forceMatrix || getScreenSaver() != BLANK;
     }
 
 	bool isOn() {
@@ -49,7 +55,8 @@ public:
         bool wasOn = isOn();
 
 		forceOn = false;
-		
+		forceMatrix = false;
+
 		resetTime = millis();	// Sensor will stay high while movement is detected
 
         return wasOn;
@@ -63,6 +70,7 @@ private:
 	bool wasOff = true;
 	unsigned long resetTime;
 	bool forceOn = false;
+	bool forceMatrix = false;
 };
 
 #endif /* _IPS_SCREEN_SAVER_H_ */

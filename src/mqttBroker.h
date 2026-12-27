@@ -78,6 +78,10 @@ private:
     const char* ledsStateTopic = "~/set/leds_state";
     const char* ledsHSTopic = "~/set/leds_hs";
 
+    // The matrix's color and brightness as one light, which is on while it shows
+    const char* matrixStateTopic = "~/set/matrix_state";
+    const char* matrixHSTopic = "~/set/matrix_hs";
+
     // A color for the LEDs behind the displays over the pattern, for clocks with others underneath
     const char* backlightHSTopic = "~/set/backlight_hs";
     const char* backlightStateTopic = "~/set/backlight_state";

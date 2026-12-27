@@ -77,7 +77,7 @@ There's no Save button. A change takes effect on the clock straight away, and th
 * **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY or YY-MM-DD.
 * **Display On** sets the hours the displays are on. Drag the two handles. In "7 - 23", the displays come on at 7:00 and go off at 23:00. If the two numbers are the same, the displays are always on.
 * **Off State** chooses what the displays do outside those hours: **Blank** turns them off, **Dim** carries on showing the same things more dimly, still cycling through the time, date and weather if Cycle Time, Date, Weather is set, and **Matrix** shows the digital rain animation, in the colors set on the [Screen Saver](#screen-saver) page.
-* **Brightness** sets how bright the displays are, from 10 to 255.
+* **Brightness** sets how bright the displays are, from 10 to 255. The LEDs have their own, on the [LEDs](#leds) page.
 * **Timezone Definition** tells the clock its offset from UTC and when daylight saving time starts and ends. Find your area in [this list](https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv) and copy the text from its second column, without the quotes, such as `EST5EDT,M3.2.0,M11.1.0` for America/New_York.
 
 ## LEDs
@@ -175,8 +175,9 @@ If Home Assistant's MQTT integration uses the same broker, the clock appears in 
 
 * **Clock Power** turns the whole clock off and on, displays and LEDs, whatever the Clock page's Off State is. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
 * **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. It's off while the clock is off.
+* **Matrix** is one light for the matrix animation. Turning it on shows the matrix right away, and turning it off shows the clock again. Its brightness and color are the animation's, and its effect is one color or cycling through them all. Changing any of them turns it on, so you see what it looks like. It stays off while the clock is off, and on while it's the Clock page's Off State outside the Display On hours.
 
-The pictures below are from before these two, and have the older names.
+The pictures below are from before these three, and have the older names.
 
 <img src="ha_controls.png" alt="The clock's Controls in Home Assistant" width="380"> <img src="ha_configuration.png" alt="The clock's Configuration in Home Assistant" width="380">
 
@@ -191,13 +192,16 @@ Topics start with `clock/<id>`, where `<id>` is the clock's **MQTT ID** from the
 | `clock/<id>/set/power` | `ON` or `OFF`, for the whole clock |
 | `clock/<id>/set/leds_state` | `ON` or `OFF` |
 | `clock/<id>/set/leds_hs` | Hue from 0 to 360 and saturation from 0 to 100, such as `240,100` |
+| `clock/<id>/set/matrix_state` | `ON` or `OFF` |
+| `clock/<id>/set/matrix_hs` | Hue and saturation, like `leds_hs` |
+| `clock/<id>/set/matrix_value` | The matrix's brightness, 0 to 255 |
 | `clock/<id>/set/led_value` | The LEDs' brightness, 0 to 255 |
 | `clock/<id>/set/led_pattern` | 0 for dark, 2 constant, 3 rainbow, 4 pulse, 5 breath, 6 aurora |
 | `clock/<id>/set/restart` | Anything. Restarts the clock. Don't set the retain flag. |
 
 IPSTube clocks also have Backlight and Underlight lights, whose colors show instead of the pattern while they're on. Their topics are `clock/<id>/set/backlight_state`, `backlight_hs` and `backlight_brightness`, and the same for `underlight`. They're turned on and off together. Every other setting has a topic too, which Home Assistant shows under the entity's **MQTT INFO**.
 
-The clock publishes its state on `clock/<id>/volatile/state` (power, LEDs, brightness, display, screen saver and custom text) and `clock/<id>/persistent/state` (the settings, without passwords or the API key), and `online` or `offline` on `clock/<id>/availability`.
+The clock publishes its state on `clock/<id>/volatile/state` (power, LEDs, matrix, brightness, display, screen saver and custom text) and `clock/<id>/persistent/state` (the settings, without passwords or the API key), and `online` or `offline` on `clock/<id>/availability`.
 
 ## Network
 

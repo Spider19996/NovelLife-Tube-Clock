@@ -8,6 +8,7 @@
 
 #include "ScreenSaver.h"
 #include "Backlights.h"
+#include "DigitalRainAnimation.h"
 #include "mqttBroker.h"
 #include "IPSClock.h"
 
@@ -16,6 +17,7 @@ extern CompositeConfigItem rootConfig;
 extern EEPROMConfig config;
 extern ScreenSaver *screenSaver;
 extern IPSClock *ipsClock;
+extern bool matrixShowing();
 extern void broadcastUpdate(const BaseConfigItem&);
 extern void broadcastUpdate(String msg);
 extern void filesChanged(const String &dir, const String &name, bool uploaded);
@@ -59,7 +61,7 @@ struct Setting {
     const char *item;       // Also the entity's object id
     const char *group;      // The config group the item is in, see configSetRoot in main.cpp
     const char *name;
-    const char *icon;       // 0 if it's part of the LEDs light rather than an entity of its own
+    const char *icon;       // 0 if it's part of the LEDs or Matrix light rather than an entity of its own
     bool config;            // Listed with the device's configuration rather than its controls
     int min;                // Numbers only, the same range as the web UI
     int max;
@@ -84,10 +86,10 @@ static const Setting settings[] = {
     { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", true, 0, 120 },
 
     // The matrix animation, shown by the screen saver and outside the display hours
-    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", "mdi:looks", true, 0, 255 },
-    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", "mdi:palette", true, 0, 255 },
-    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", "mdi:brightness-5", true, 0, 255 },
-    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", "mdi:sync", true },
+    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", 0, true, 0, 255 },
+    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, true, 0, 255 },
+    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, true, 0, 255 },
+    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, true },
     { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Hue Cycle Time", "mdi:timer-outline", true, 12, 1200, "s" },
     { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", true, 1, 50, "fps" },
 
@@ -286,6 +288,21 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
                 if (pattern != Backlights::pulse && pattern != Backlights::breath && pattern != Backlights::constant) {
                     setConfigItem(Backlights::getLEDPattern(), String((int)Backlights::constant).c_str());
                 }
+            }
+        } else if (strcmp(topic + topicIndex, matrixStateTopic + 1) == 0) {
+            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
+                screenSaver->reset();
+            } else if (!ipsClock->isPoweredOff() && ipsClock->clockOn()) {
+                screenSaver->start(true);
+            }
+        } else if (strcmp(topic + topicIndex, matrixHSTopic + 1) == 0) {
+            float hue, sat;
+
+            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
+                // Or it would go straight on to other colors
+                setConfigItem(DigitalRainAnimation::getMatrixHueCycling(), "false");
+                setConfigNumber(DigitalRainAnimation::getMatrixHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
+                setConfigNumber(DigitalRainAnimation::getMatrixSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
             }
         } else if (strcmp(topic + topicIndex, screenSaverTopic + 1) == 0) {
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) { 
@@ -669,6 +686,7 @@ bool MQTTBroker::publishState() {
 
             volatileState["power"] = ipsClock->isLit() ? "ON" : "OFF";
             volatileState["leds"] = ipsClock->ledsOn() && Backlights::getLEDPattern().value != Backlights::dark ? "ON" : "OFF";
+            volatileState["matrix"] = matrixShowing() ? "ON" : "OFF";
 
 #if (NUM_LEDS > 6)
             volatileState["backlight_state"] = Backlights::backlightState ? "ON" : "OFF";
@@ -793,6 +811,27 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     publishDiscovery("light", "leds", doc);
 
+    doc["name"] = "Matrix";
+    doc["icon"] = "mdi:matrix";
+    doc["cmd_t"] = matrixStateTopic;
+    doc["stat_t"] = volatileStateTopic;
+    doc["stat_val_tpl"] = "{{value_json.matrix}}";
+    doc["bri_stat_t"] = persistentStateTopic;
+    doc["bri_cmd_t"] = "~/set/matrix_value";
+    doc["bri_val_tpl"] = "{{value_json.matrix.matrix_value}}";
+    doc["hs_stat_t"] = persistentStateTopic;
+    doc["hs_cmd_t"] = matrixHSTopic;
+    doc["hs_val_tpl"] = "{{value_json.matrix.matrix_hue * 360 / 255}},{{value_json.matrix.matrix_saturation * 100 / 255}}";
+    doc["fx_stat_t"] = persistentStateTopic;
+    doc["fx_cmd_t"] = "~/set/matrix_hue_cycling";
+    doc["fx_val_tpl"] = "{{ 'Color Cycle' if value_json.matrix.matrix_hue_cycling else 'One Color' }}";
+    doc["fx_cmd_tpl"] = "{{ 'true' if value == 'Color Cycle' else 'false' }}";
+    JsonArray matrixArray = doc["fx_list"].to<JsonArray>();
+    matrixArray.add("One Color");
+    matrixArray.add("Color Cycle");
+
+    publishDiscovery("light", "matrix", doc);
+
     // Entities from older firmware, which Home Assistant keeps until they're removed. The text to show
     // still has its topic.
     removeEntity("text", "custom");
@@ -855,7 +894,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     for (const Setting &setting : settings) {
         if (setting.icon == 0) {
-            removeEntity(setting.type == SELECT ? "select" : "number", setting.item);
+            removeEntity(setting.type == SELECT ? "select" : setting.type == SWITCH ? "switch" : "number", setting.item);
         } else {
             sendSettingDiscovery(setting, doc);
         }

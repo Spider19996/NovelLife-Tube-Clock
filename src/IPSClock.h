@@ -72,6 +72,8 @@ public:
     bool isLit() { return !powerOff && (clockOn() || getDimming().value != BLANK); }
     bool ledsOn() { return !powerOff && (clockOn() || getDimming().value == DIM); }
     void setBrightness(byte brightness) { this->brightness = brightness; }
+    // The LEDs have a brightness of their own, so this only dims them when the clock is
+    uint8_t getLEDBrightness() { return getDimming() == DIM && !clockOn() ? (255 / 6) : 255; }
     uint8_t getBrightness() { return getDimming() == DIM && !clockOn() ? (brightness / 6) : brightness; }
 private:
     static IRAMPtrArray<const char*> digitToName;

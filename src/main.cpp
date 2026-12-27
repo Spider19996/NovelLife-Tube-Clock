@@ -964,6 +964,14 @@ void setDisplaysEnabled(bool enabled) {
 	}
 }
 
+// Whether the displays show the matrix, as the screen saver or outside the Display On hours
+bool matrixShowing() {
+	if (ipsClock->isPoweredOff()) {
+		return false;
+	}
+	return ipsClock->clockOn() ? screenSaver->isOn() && screenSaver->isMatrix() : ipsClock->getDimming() == IPSClock::MATRIX;
+}
+
 void runMatrixAnimation() {
 	setDisplaysEnabled(true);	// e.g. the screen saver was just switched from blank to matrix
 	tfts->setShowDigits(IPSClock::getTimeOrDate());
@@ -1020,13 +1028,10 @@ void updateDisplays() {
 	if ((ipsClock->getDimming() == IPSClock::MATRIX) && !ipsClock->clockOn()) {
 		runMatrixAnimation();
 	} else if (ipsClock->clockOn() && screenSaver->isOn()) {
-		switch(ScreenSaver::getScreenSaver()) {
-			case ScreenSaver::BLANK:
-				setDisplaysEnabled(false);
-				break;
-			default:
-				runMatrixAnimation();
-				break;
+		if (screenSaver->isMatrix()) {
+			runMatrixAnimation();
+		} else {
+			setDisplaysEnabled(false);
 		}
 	} else {
 		// Dim is still showing, so keeps cycling. Blank isn't, so waits for the displays to come on
@@ -1244,8 +1249,9 @@ void clockTaskFn(void *pArg) {
 		uptime.loop();
 		ipsClock->updateSchedule();
 
-		// So Home Assistant knows when a button or the Display On hours turn the clock on or off
-		uint8_t lit = ipsClock->isLit() | ipsClock->ledsOn() << 1;
+		// So Home Assistant knows when a button or the Display On hours turn the clock on or off, or a button
+		// starts or stops the screen saver
+		uint8_t lit = ipsClock->isLit() | ipsClock->ledsOn() << 1 | screenSaver->isOn() << 2 | matrixShowing() << 3;
 		if (lit != wasLit) {
 			wasLit = lit;
 			requestMqttPublish();
@@ -2402,7 +2408,7 @@ void ledTaskFn(void *pArg) {
 		if (ipsClock != NULL) {
 			backlights->setPowered(!ipsClock->isPoweredOff());
 			backlights->setOn(ipsClock->ledsOn());
-			backlights->setBrightness(ipsClock->getBrightness());
+			backlights->setBrightness(ipsClock->getLEDBrightness());
 			backlights->loop();
 		}
 		delay(16);
