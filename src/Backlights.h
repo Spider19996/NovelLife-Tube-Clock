@@ -54,12 +54,10 @@ public:
   void PowerOn()  { off = false; }
   void PowerOff()  { off = true; }
   void setOn(bool on) { off = !on; }
-  void setPowered(bool on) { powered = on; }	// Off goes before everything, even Home Assistant's color
   void setBrightness(byte brightness) { this->brightness = brightness; }
 
 private:
   bool off;
-  bool powered = true;
   byte brightness = 255;
   
 #if defined(CONFIG_IDF_TARGET_ESP32S3)

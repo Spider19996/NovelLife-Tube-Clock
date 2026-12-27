@@ -174,8 +174,8 @@ Connect the clock to an MQTT broker, such as Home Assistant's Mosquitto add-on, 
 
 If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with what you've chosen under Offer over MQTT. Home Assistant lists them by name, so those that belong together start with the same word, such as Clock, Display or Weather. The main ones are three lights:
 
-* **Clock** is the whole clock: on and off, the displays' brightness, and the clock face as its effect. The last effect, **Restart**, restarts the clock and keeps the face. Turning it off turns off the displays and the LEDs, whatever the Clock page's Off State is. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
-* **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. It's off while the clock is off.
+* **Clock** is the displays: on and off, their brightness, and the clock face as its effect. The last effect, **Restart**, restarts the clock and keeps the face. Turning it off turns off the displays, whatever the Clock page's Off State is, and leaves the LEDs as they are. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
+* **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. Turning the Clock light off doesn't change it. It's off outside the Display On hours, unless Off State is Dim.
 * **Matrix** is one light for the matrix animation. Turning it on shows the matrix right away, and turning it off shows the clock again. Its brightness and color are the animation's, and its effect is one color or cycling through them all. Changing any of them turns it on, so you see what it looks like. It also shows when the screen saver has started the matrix, and turning it off stops the screen saver. It stays off while the clock is off, and on while it's the Clock page's Off State outside the Display On hours.
 
 The pictures below are from before these three, and have the older entities.
@@ -190,7 +190,7 @@ Topics start with `clock/<id>`, where `<id>` is the clock's **MQTT ID** from the
 | `clock/<id>/set/display` | 0 for the time, 1 the date, 2 the weather, 3 the slide show |
 | `clock/<id>/set/screen_saver` | `ON` or `OFF` |
 | `clock/<id>/set/custom` | Up to six characters to show instead of the time, see [Showing your own text](#showing-your-own-text) |
-| `clock/<id>/set/power` | `ON` or `OFF`, for the whole clock |
+| `clock/<id>/set/power` | `ON` or `OFF`, for the displays |
 | `clock/<id>/set/leds_state` | `ON` or `OFF` |
 | `clock/<id>/set/leds_hs` | Hue from 0 to 360 and saturation from 0 to 100, such as `240,100` |
 | `clock/<id>/set/matrix_state` | `ON` or `OFF` |

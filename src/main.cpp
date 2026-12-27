@@ -872,7 +872,7 @@ void onButtonEvent(uint8_t button, Button::Event evt) {
 	bool screenSaverWasOn = screenSaver->reset();
 
 	if (ipsClock->isPoweredOff()) {
-		// Home Assistant turned the whole clock off. Any button turns it back on, and that is all.
+		// Home Assistant turned the displays off. Any button turns it back on, and that is all.
 		ipsClock->setPower(true);
 		return;
 	}
@@ -2463,7 +2463,6 @@ void ledTaskFn(void *pArg) {
 		}
 
 		if (ipsClock != NULL) {
-			backlights->setPowered(!ipsClock->isPoweredOff());
 			backlights->setOn(ipsClock->ledsOn());
 			backlights->setBrightness(ipsClock->getLEDBrightness());
 			backlights->loop();

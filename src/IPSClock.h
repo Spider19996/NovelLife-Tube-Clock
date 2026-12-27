@@ -65,12 +65,12 @@ public:
     bool clockOn();
     void setOnOverride() { onOverride = millis(); };
     void overrideUntilNextChange() { prevScheduleOn = clockOn(); temporaryOverride = true; }
-    // The whole clock, LEDs included, whatever Off State is. Stays off until it's turned on or restarts.
+    // All of the displays, whatever Off State is. The LEDs have a switch of their own. Stays off until it's turned on or restarts.
     void setPower(bool on);
     bool isPoweredOff() { return powerOff; }
     // Whether it's showing anything, apart from what the screen saver does
     bool isLit() { return !powerOff && (clockOn() || getDimming().value != BLANK); }
-    bool ledsOn() { return !powerOff && (clockOn() || getDimming().value == DIM); }
+    bool ledsOn() { return clockOn() || getDimming().value == DIM; }
     void setBrightness(byte brightness) { this->brightness = brightness; }
     // The LEDs have a brightness of their own, so this only dims them when the clock is
     uint8_t getLEDBrightness() { return getDimming() == DIM && !clockOn() ? (255 / 6) : 255; }

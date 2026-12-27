@@ -1043,7 +1043,7 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     }
 
     if (isClock) {
-        // The whole clock as one light: power, the displays' brightness, and the face or a restart
+        // The clock as one light: the displays' power and brightness, and the face or a restart
         optArray.add(restartEffect);
         doc["fx_cmd_t"] = faceTopic;
         doc["fx_stat_t"] = persistentStateTopic;

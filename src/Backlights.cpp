@@ -40,7 +40,7 @@ void Backlights::loop() {
     lastPattern = current_pattern;
   }
 
-  if (backlightState && powered) {
+  if (backlightState) {
     if (pixels->PixelCount() > 6) {
       fill(backlightHue, backlightSaturation, backlightBrightness, 0, 6);
       fill(underlightHue, underlightSaturation, underlightBrightness, 6, pixels->PixelCount());
@@ -48,7 +48,7 @@ void Backlights::loop() {
       fill(backlightHue, backlightSaturation, backlightBrightness, 0, pixels->PixelCount());
     }
     show();
-  } else if (off || !powered || current_pattern == dark) {
+  } else if (off || current_pattern == dark) {
     clear();
     show();
   }
