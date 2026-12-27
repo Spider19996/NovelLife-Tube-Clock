@@ -633,9 +633,9 @@ String MQTTBroker::statusJSON() {
     if (!configured) {
         status = "<b>Off</b>, as there's no broker IP address";
     } else if (client.connected()) {
-        status = "<b class=mqtt-on>Connected</b>";
+        status = "<b class=status-on>Connected</b>";
     } else if (problem != 0) {
-        status = String("<b class=mqtt-off>Not connected</b>, ") + problem;
+        status = String("<b class=status-off>Not connected</b>, ") + problem;
     } else {
         status = "<b>Connecting</b>";
     }

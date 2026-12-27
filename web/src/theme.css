@@ -1090,11 +1090,11 @@ html body #Backup .settings-buttons {
 	margin-top: 12px;
 }
 
-.mqtt-on {
+.status-on {
 	color: #2e9e5b;
 }
 
-.mqtt-off {
+.status-off {
 	color: #d9534f;
 }
 

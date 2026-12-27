@@ -112,6 +112,10 @@ bool OpenWeatherMapWeatherService::sendRequest(WiFiClientSecure &client, const c
     client.println("Connection: keep-alive");
     client.println();
 
+    char statusLine[16] = "";     // Such as HTTP/1.1 200 OK, up to the number
+    size_t statusLength = 0;
+    bool isStatusLine = true;
+
     uint32_t StartTime = millis();
     bool response_ok = false;
     uint8_t c;
@@ -127,6 +131,7 @@ bool OpenWeatherMapWeatherService::sendRequest(WiFiClientSecure &client, const c
             totalRead++;
 
             if (c == '\n') {
+                isStatusLine = false;
 #ifdef DEBUG_WEATHER_HTTP
                Serial.println();
 #endif
@@ -137,6 +142,10 @@ bool OpenWeatherMapWeatherService::sendRequest(WiFiClientSecure &client, const c
                 Serial.print((char)c);
 #endif
                 haveChar = true;    // a non-empty line
+                if (isStatusLine && statusLength < sizeof(statusLine) - 1) {
+                    statusLine[statusLength++] = c;
+                    statusLine[statusLength] = 0;
+                }
             }
         }
 
@@ -169,12 +178,26 @@ bool OpenWeatherMapWeatherService::sendRequest(WiFiClientSecure &client, const c
         Serial.println(totalRead);
         Serial.println("Error reading header data from server.");
 #endif
+        problem = "no answer from OpenWeather";
         return false;
     } else {
 #ifdef DEBUG_WEATHER_HTTP
         Serial.print("Total bytes read = ");
         Serial.println(totalRead);
 #endif
+    }
+
+    // Anything else comes with JSON that has no weather in it
+    const char *space = strchr(statusLine, ' ');
+    int status = space != NULL ? atoi(space + 1) : 0;
+    if (status != 200) {
+        switch (status) {
+            case 401: problem = "OpenWeather refused the API key"; break;
+            case 400: case 404: problem = "OpenWeather doesn't know that latitude and longitude"; break;
+            case 429: problem = "too many requests with this API key"; break;
+            default: problem = "OpenWeather has a problem"; break;
+        }
+        return false;
     }
 
     return true;
@@ -406,9 +429,11 @@ bool OpenWeatherMapWeatherService::getForecastWeatherInfo(WiFiClientSecure &clie
 
 bool OpenWeatherMapWeatherService::getWeatherInfo() {
     bool ret = false;
+    problem = "the answer couldn't be read";     // Unless it's something else
 
     // Don't bother connecting, which needs a lot of memory, if the request can't work
     if (getWeatherToken().value.length() == 0) {
+        problem = "there's no API key";
         return false;
     }
 
@@ -417,6 +442,7 @@ bool OpenWeatherMapWeatherService::getWeatherInfo() {
     // 220 bytes for a while.
     if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 8192) {
         Serial.println("Too little memory to get the weather");
+        problem = "the clock is short of memory right now";
         return false;
     }
 
@@ -440,6 +466,7 @@ bool OpenWeatherMapWeatherService::getWeatherInfo() {
     if (!client.connected())
     {
         Serial.println("Failed to connect");
+        problem = "no connection to OpenWeather";
     } else {
         // 40 3-hour periods is the whole 5 day forecast
         ret = getCurrentWeatherInfo(client) && getForecastWeatherInfo(client, 40);

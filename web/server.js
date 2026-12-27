@@ -351,7 +351,7 @@ var state = {
 		'ha_displays' : false,
 		'ha_animations' : false,
 		'ha_weather' : false,
-		'mqtt_status' : "<b class=mqtt-off>Not connected</b>, no answer from the broker"
+		'mqtt_status' : "<b class=status-off>Not connected</b>, no answer from the broker"
 	},
 	"5": {
 		'description' : "IPSTube Clock With Hardware Dimming, Replacement Firmware",
@@ -376,6 +376,7 @@ var state = {
 	},
 	"7": {
 		"weather_token":"some token",
+		"weather_status" : "<b class=status-on>Up to date</b>, fetched at 14:32",
 		"weather_latitude":"21.2",
 		"weather_longitude":"-37.1",
 		"units":"imperial",

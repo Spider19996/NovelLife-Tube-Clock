@@ -18,6 +18,7 @@ public:
     static StringConfigItem& getLatitude() { static StringConfigItem latitude("weather_latitude", 10, "37.9838"); return latitude; }
 
     virtual bool            getWeatherInfo() = 0;
+    virtual const char*     getProblem() = 0;   // Why getWeatherInfo() returned false
     virtual const String&   getIconName(int day) = 0;
     virtual float           getHigh(int day) = 0;
     virtual float           getLow(int day) = 0;

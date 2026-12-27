@@ -106,6 +106,7 @@ String clockFacesCallback();
 String clockCallback();
 String mqttCallback();
 String weatherCallback();
+void setWeatherStatus(bool fetching, const char *problem);
 void broadcastUpdate(String msg);
 void broadcastUpdate(const BaseConfigItem& item);
 void broadcastToWebUI(const BaseConfigItem& item);
@@ -1296,6 +1297,37 @@ void clockTaskFn(void *pArg) {
 #error "Wait for the last DMA transfer before lending the display buffer to TLS in weatherTaskFn()"
 #endif
 
+// How fetching the weather is going, for the web UI's Weather page
+static volatile bool weatherFetching = false;
+static const char *volatile weatherProblem = NULL;
+static volatile time_t weatherUpdated = 0;
+
+String weatherStatusJSON() {
+	String status;
+	if (weatherFetching) {
+		status = "<b>Fetching...</b>";
+	} else if (weatherProblem != NULL) {
+		status = String("<b class=status-off>Failed</b>, ") + weatherProblem;
+	} else if (weatherUpdated != 0) {
+		time_t updated = weatherUpdated;
+		struct tm local;
+		char text[8];
+		localtime_r(&updated, &local);
+		snprintf(text, sizeof(text), "%02u:%02u", (uint8_t)local.tm_hour, (uint8_t)local.tm_min);
+		status = String("<b class=status-on>Up to date</b>, fetched at ") + text;
+	} else {
+		status = "<b>Not fetched yet</b>";
+	}
+	status.replace("'", "&#39;");
+	return "\"weather_status\":\"" + status + "\"";
+}
+
+void setWeatherStatus(bool fetching, const char *problem) {
+	weatherProblem = problem;
+	weatherFetching = fetching;
+	broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + weatherStatusJSON() + "}}");
+}
+
 void weatherTaskFn(void *pArg) {
 	TickType_t toSleep = DEFAULT_WEATHER_SLEEP;
 	bool lendDisplayBuffer = true;
@@ -1305,6 +1337,7 @@ void weatherTaskFn(void *pArg) {
 		BaseType_t result = xQueueReceive(weatherQueue, &value, toSleep);
 
 		if (result == pdTRUE) {
+			setWeatherStatus(true, NULL);
 			if (value == COORDINATES_UPDATE) {	// Location coordinates changed
 				DEBUG("Weather task sleeping 30 seconds");
 				value = 0;
@@ -1324,6 +1357,7 @@ void weatherTaskFn(void *pArg) {
 		toSleep = DEFAULT_WEATHER_SLEEP;
 		if ((WiFi.status() == WL_CONNECTED) && !wifiManager->isAP()) {
 			if (WeatherService::getWeatherToken().value.length() == 0) {
+				setWeatherStatus(false, "there's no API key");
 				continue;	// Setting a key wakes this task, see onWeatherConfigChanged()
 			}
 
@@ -1337,9 +1371,12 @@ void weatherTaskFn(void *pArg) {
 
 			if (!WeatherService::timeIsSet()) {
 				// NTP usually answers within a few seconds of connecting
+				setWeatherStatus(false, "the clock doesn't know the date yet");
 				toSleep = pdMS_TO_TICKS(10000);
 				continue;
 			}
+
+			setWeatherStatus(true, NULL);
 
 			// Memory is an issue if the clock task decides to unpack a .gz.tar file
 			// and this task tries to retrieve the forecast at the same time.
@@ -1360,10 +1397,16 @@ void weatherTaskFn(void *pArg) {
 			}
 			xSemaphoreGive(memMutex);
 			weather->redraw();	// Even a failed update can have changed part of the forecast
+			if (gotWeather) {
+				weatherUpdated = time(nullptr);
+			}
+			setWeatherStatus(false, gotWeather ? NULL : weatherService->getProblem());
 			if (!gotWeather) {
 				DEBUG("Failed to get weather");
 				toSleep = pdMS_TO_TICKS(180000);	// Try again in 3 minutes
 			}
+		} else {
+			setWeatherStatus(false, wifiManager->isAP() ? "the clock's access point is on" : "the clock isn't connected to Wi-Fi");
 		}
 
 //		Serial.printf("Weather task going back to sleep for %d ticks\n", toSleep);
@@ -1685,6 +1728,7 @@ void updateValue(int screen, String pair) {
 		broadcastUpdate(*item);
 		item->notify();
 	} else if (_key == "get_weather") {
+		setWeatherStatus(true, NULL);	// Straight away, the task waits a few seconds first
 		uint32_t value = WEATHER_UPDATE;
 		xQueueSend(weatherQueue, &value, 0);
 	} else if (_key == "wifi_ap") {
@@ -2340,7 +2384,7 @@ String mqttCallback() {
 
 // The same for the weather page's API key
 String weatherCallback() {
-	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherTextConfig.toJSON(true);
+	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherStatusJSON() + "," + weatherTextConfig.toJSON(true);
 }
 
 String wifiCallback() {

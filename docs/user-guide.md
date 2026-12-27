@@ -129,7 +129,7 @@ The forecast comes from [OpenWeatherMap](https://openweathermap.org/), and a fre
 * **Units**: **Imperial** for °F, or **Metric** for °C.
 * **Date Format** is the format of the dates under the forecast, the clock's own or a different one, such as DD.MM.YY.
 * **Text** chooses the color of the temperatures and dates. **Easy to read** is the foreground color, lightened if it's too dark to read, with a dark edge. **Exact color** is just the foreground color, and **White** is white with a dark edge.
-* **Get Weather** fetches the forecast now. The displays take a few seconds to redraw.
+* **Get Weather** fetches the forecast now, which takes several seconds. **Status** below it is when the clock last fetched it, or why it couldn't, such as OpenWeather refusing the API key. After a failure it tries again every 3 minutes.
 * **Foreground Color** is the color of monochrome weather icons, such as the monochrome set, so you can match them to your clock face. Colored icon sets ignore it.
 
 <img src="weather_display.jpg" alt="A clock showing the weather forecast" width="400">
@@ -170,9 +170,9 @@ Connect the clock to an MQTT broker, such as Home Assistant's Mosquitto add-on, 
 * **Status** is whether the clock is connected to the broker, and if not, why.
 * **Broker IP Address** and **Broker Port**: the broker's address, and its port, usually 1883.
 * **User** and **Password**: the broker's login, if it has one. Once the password is set, the web UI shows dots instead of it. To change it, type the new one over them.
-* **Show in Home Assistant** chooses what appears in Home Assistant. To keep its list short, only Clock, Display content, LEDs and Matrix are on by default, with one entity each. **Settings** are the set-and-forget ones, which Home Assistant lists under Configuration. What isn't there can still be changed in the web UI and over MQTT.
+* **Offer over MQTT** chooses what appears by itself in Home Assistant, or anything else that uses its MQTT discovery, such as openHAB. To keep its list short, only Clock, Display content, LEDs and Matrix are on by default, with one entity each. **Settings** are the set-and-forget ones, which Home Assistant lists under Configuration. What isn't there can still be changed in the web UI and over MQTT.
 
-If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with what you've chosen under Show in Home Assistant. Home Assistant lists them by name, so those that belong together start with the same word, such as Clock, Display or Weather. The main ones are three lights:
+If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with what you've chosen under Offer over MQTT. Home Assistant lists them by name, so those that belong together start with the same word, such as Clock, Display or Weather. The main ones are three lights:
 
 * **Clock** is the whole clock: on and off, the displays' brightness, and the clock face as its effect. The last effect, **Restart**, restarts the clock and keeps the face. Turning it off turns off the displays and the LEDs, whatever the Clock page's Off State is. It stays off, even when Display On would turn it on, until you turn it on here, press any of the clock's buttons or the clock restarts. It also shows when the Display On hours or a button have turned the clock off. With Off State set to Dim or Matrix, it stays on, as the displays do.
 * **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. It's off while the clock is off.

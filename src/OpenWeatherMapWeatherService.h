@@ -20,6 +20,7 @@ public:
     virtual ~OpenWeatherMapWeatherService() {}
 
     virtual bool            getWeatherInfo();
+    virtual const char*     getProblem() { return problem; }
     virtual const String&   getIconName(int day);
     virtual float           getHigh(int day);
     virtual float           getLow(int day);
@@ -56,6 +57,8 @@ private:
     };
 
     float temp = NAN;
+
+    const char *problem = "";
 #ifndef USE_SYNC_CLIENT
 	AsyncHTTPClient httpClient;
 #endif
