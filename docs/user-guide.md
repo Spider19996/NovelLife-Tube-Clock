@@ -74,7 +74,7 @@ There's no Save button. A change takes effect on the clock straight away, and th
   * **Four + Weather** shows today's forecast on the last display instead.
   * **Four + Picture** shows a picture from the slide show on the last display instead, changing every 10 seconds.
   * **Leading Zero** shows a 0 before single-digit hours, such as 09:30 rather than 9:30.
-* **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY, YY-MM-DD or DD.MM.YY, which has a dot after the day and the month.
+* **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY or YY-MM-DD.
 * **Display On** sets the hours the displays are on. Drag the two handles. In "7 - 23", the displays come on at 7:00 and go off at 23:00. If the two numbers are the same, the displays are always on.
 * **Off State** chooses what the displays do outside those hours: **Blank** turns them off, **Dim** carries on showing the same things more dimly, still cycling through the time, date and weather if Cycle Time, Date, Weather is set, and **Matrix** shows the digital rain animation, in the colors set on the [Screen Saver](#screen-saver) page.
 * **Brightness** sets how bright the displays are, from 10 to 255.
@@ -123,7 +123,7 @@ The forecast comes from [OpenWeatherMap](https://openweathermap.org/), and a fre
 * **OpenWeatherMap API Key**: create an account and an API key, and paste it here. Once it's set, the web UI shows dots instead of the key. To change it, type the new one over them.
 * **Latitude** and **Longitude** are where the forecast is for, in degrees, such as 40.7128 and -74.0060 for New York. Map apps show them, for example when you right-click a place in Google Maps.
 * **Units**: **Imperial** for °F, or **Metric** for °C.
-* **Date Format** is the format of the dates under the forecast, the clock's own or a different one.
+* **Date Format** is the format of the dates under the forecast, the clock's own or a different one, such as DD.MM.YY.
 * **Text** chooses the color of the temperatures and dates. **Easy to read** is the foreground color, lightened if it's too dark to read, with a dark edge. **Exact color** is just the foreground color, and **White** is white with a dark edge.
 * **Get Weather** fetches the forecast now. The displays take a few seconds to redraw.
 * **Foreground Color** is the color of monochrome weather icons, such as the monochrome set, so you can match them to your clock face. Colored icon sets ignore it.

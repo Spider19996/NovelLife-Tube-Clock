@@ -41,7 +41,7 @@ static const char *const offHoursModes[] = { "Blank", "Dim", "Matrix", 0 };
 // Values match IPSClock::Display
 static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", "Four + Picture", 0 };
 // Values match IPSClock::DateFormat
-static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", 0 };
+static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", 0 };
 static const char *const weatherDateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", "Same as the clock", 0 };
 // Values match Weather::TextStyle
 static const char *const weatherTexts[] = { "Weather Color", "Readable", "White", 0 };

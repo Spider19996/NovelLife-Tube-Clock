@@ -26,8 +26,7 @@ public:
     enum DateFormat {
         EURO = 0,
         USA,
-        ISO,
-        EURO_DOTS   // DD.MM.YY
+        ISO
     };
 
     enum Display {

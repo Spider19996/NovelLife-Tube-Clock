@@ -141,13 +141,13 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
         uint8_t year = now.tm_year % 100;
 
         uint8_t format = getWeatherDateFormat();
-        if (format > IPSClock::EURO_DOTS) {
+        if (format >= SAME_AS_CLOCK) {
             format = IPSClock::getDateFormat();
         }
 
         switch (format) {
         case IPSClock::EURO:	// DD-MM-YY
-        case IPSClock::EURO_DOTS:	// DD.MM.YY
+        case DD_MM_YY_DOTS:	// DD.MM.YY
             break;
         case IPSClock::USA: // MM-DD-YY
             day = now.tm_mon;
@@ -159,7 +159,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
             break;
         }
 
-        sprintf(txt, format == IPSClock::EURO_DOTS ? "%02d.%02d.%02d" : "%02d-%02d-%02d", day, month, year);
+        sprintf(txt, format == DD_MM_YY_DOTS ? "%02d.%02d.%02d" : "%02d-%02d-%02d", day, month, year);
 
         sprite.setTextDatum(BC_DATUM);
 

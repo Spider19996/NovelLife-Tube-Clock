@@ -66,9 +66,6 @@ public:
   void setDigit(uint8_t digit, const char* name, show_t show=yes);
   const char* getDigitName(uint8_t index) { return icons[index]; }
 
-  // Which digits have a dot at the bottom right, a bit each. Draws those that change again.
-  void setDots(uint8_t digits);
-
   void invalidateAllDigits();
 
   void showAllDigits() { for (uint8_t digit=0; digit < NUM_DIGITS; digit++) showDigit(digit); }
@@ -119,12 +116,10 @@ private:
   DigitalRainAnimation& getMatrixAnimator();
 #endif
   void drawStatus(uint8_t digit);
-  void drawDot(TFT_eSprite &sprite);
   void drawStatusEverywhere();
   void pushRain(TFT_eSprite &sprite);
 
   byte showDigits = 0;
-  uint8_t dots = 0;
   image_justification_t imageJustification = MIDDLE_CENTER;
   uint16_t boxWidth = TFT_WIDTH;
   uint16_t boxHeight = TFT_HEIGHT;

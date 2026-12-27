@@ -711,7 +711,7 @@ static const SettingStep settingSteps[] = {
 	{ NEXT_DIGITS, true, IPSClock::SIX, IPSClock::FOUR_WITH_SLIDESHOW, 1, "four_digit_display" },
 	{ NEXT_HOUR_FORMAT, true, 0, 1, 1, "hour_format" },
 	{ NEXT_LEADING_ZERO, true, 0, 1, 1, "leading_zero" },
-	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::EURO_DOTS, 1, "date_format" },
+	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::ISO, 1, "date_format" },
 	{ NEXT_OFF_STATE, true, IPSClock::BLANK, IPSClock::MATRIX, 1, "dimming", "Off state: ", offStateNames },
 	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Screen saver: ", screenSaverNames },
 	{ NEXT_MATRIX_COLOR, true, 0, 255, 16, "matrix_hue" }
