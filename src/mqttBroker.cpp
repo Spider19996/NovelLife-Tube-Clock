@@ -267,11 +267,15 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
                 requestMqttDiscovery();
             }
         } else if (strcmp(topic + topicIndex, powerTopic + 1) == 0) {
-            bool on = strcmp((const char*)mqttMessageBuffer, "OFF") != 0;
-            if (on) {
+            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
+                ipsClock->setPower(false);
+            } else {
                 screenSaver->reset();
+                // Home Assistant also sends ON after a new brightness or face, which shouldn't end Dim or Matrix
+                if (!ipsClock->isLit()) {
+                    ipsClock->setPower(true);
+                }
             }
-            ipsClock->setPower(on);
         } else if (strcmp(topic + topicIndex, ledsStateTopic + 1) == 0) {
             bool on = strcmp((const char*)mqttMessageBuffer, "OFF") != 0;
             if (on != (Backlights::getLEDPattern().value != Backlights::dark)) {
@@ -740,22 +744,6 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     JsonDocument doc;
 
-    doc["name"] = "Clock Power";
-    doc["icon"] = "mdi:power";
-    doc["stat_t"] = volatileStateTopic;
-    doc["cmd_t"] = powerTopic;
-    doc["val_tpl"] = "{{value_json.power}}";
-
-    publishDiscovery("switch", "power", doc);
-
-    doc["name"] = "Screen Saver";
-    doc["icon"] = "mdi:sleep";
-    doc["stat_t"] = volatileStateTopic;
-    doc["cmd_t"] = screenSaverTopic;
-    doc["val_tpl"] = "{{value_json.screen_saver_on}}";
-
-    publishDiscovery("switch", "screen_saver", doc, "screen_saver_");
-
     doc["name"] = "Screen Saver Mode";
     doc["ent_cat"] = "config";
     doc["icon"] = "mdi:matrix";
@@ -770,16 +758,6 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     modeArray.add("Matrix");
 
     publishDiscovery("select", "screen_saver_mode", doc);
-
-    doc["name"] = "Display Brightness";
-    doc["icon"] = "mdi:brightness-6";
-    doc["stat_t"] = volatileStateTopic;
-    doc["cmd_t"] = brightnessTopic;
-    doc["min"] = 10;
-    doc["max"] = 255;
-    doc["val_tpl"] = "{{value_json.brightness}}";
-
-    publishDiscovery("number", "brightness", doc);
 
     doc["name"] = "LEDs";
     doc["icon"] = "mdi:television-ambient-light";
@@ -833,8 +811,12 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     publishDiscovery("light", "matrix", doc);
 
     // Entities from older firmware, which Home Assistant keeps until they're removed. The text to show
-    // still has its topic.
+    // and the screen saver still have their topics. The Clock and Matrix lights do what the others did.
     removeEntity("text", "custom");
+    removeEntity("switch", "power");
+    removeEntity("switch", "screen_saver");
+    removeEntity("number", "brightness");
+    removeEntity("select", "clock_face");
 #if (NUM_LEDS <= 6)
     removeEntity("light", "backlight");
 #else
@@ -985,8 +967,9 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
 }
 
 /*
- * Sends the discovery message for the select that picks a file from /ips/<dir>. Its options
- * are the files in that directory, so it is sent again whenever they change.
+ * Sends the discovery message for the select that picks a file from /ips/<dir>, or for the faces the
+ * Clock light, which has them as its effects. The options are the files in that directory, so it is
+ * sent again whenever they change.
  */
 void MQTTBroker::sendFileDiscovery(const String& dir) {
     const FileSet *fileSet = findFileSet(dir);
@@ -996,7 +979,8 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     }
 
     JsonDocument doc;
-    JsonArray optArray = doc["options"].to<JsonArray>();
+    bool isClock = dir == "faces";
+    JsonArray optArray = doc[isClock ? "fx_list" : "options"].to<JsonArray>();
 
     String dirName = "/ips/" + dir;
     fs::File dirFile = LittleFS.open(dirName);
@@ -1013,6 +997,29 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     dirFile.close();
     if (dir == "slides") {
         optArray.add("blank");
+    }
+
+    if (isClock) {
+        // The whole clock as one light: power, the displays' brightness and the face
+        if (optArray.size() > 0) {
+            doc["fx_cmd_t"] = String("~/set/") + fileSet->item;
+            doc["fx_stat_t"] = persistentStateTopic;
+            doc["fx_val_tpl"] = String("{{value_json.faces.") + fileSet->item + "}}";
+        } else {
+            doc.clear();
+        }
+        doc["name"] = "Clock";
+        doc["icon"] = fileSet->icon;
+        doc["cmd_t"] = powerTopic;
+        doc["stat_t"] = volatileStateTopic;
+        doc["stat_val_tpl"] = "{{value_json.power}}";
+        doc["bri_cmd_t"] = brightnessTopic;
+        doc["bri_cmd_tpl"] = "{{ [value, 10] | max }}";    // The clock refuses anything darker
+        doc["bri_stat_t"] = volatileStateTopic;
+        doc["bri_val_tpl"] = "{{value_json.brightness}}";
+
+        publishDiscovery("light", "clock", doc);
+        return;
     }
 
     if (optArray.size() > 0) {
