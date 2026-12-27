@@ -119,11 +119,12 @@ static void startFaceTint(const struct tm &now) {
 
     uint16_t colors[NUM_DIGITS];
     for (uint8_t digit = 0; digit < NUM_DIGITS; digit++) {
-        uint8_t hue = IPSClock::getFaceHue();
         if (mode == IPSClock::RAINBOW) {
-            hue += digit * 256 / NUM_DIGITS + (now.tm_hour * 60 + now.tm_min) * 16;
+            uint8_t hue = digit * 256 / NUM_DIGITS + (now.tm_hour * 60 + now.tm_min) * 16;
+            colors[digit] = hsv2rgb565(hue, 255, 255);
+        } else {
+            colors[digit] = hsv2rgb565(IPSClock::getFaceHue(), IPSClock::getFaceSaturation(), IPSClock::getFaceValue());
         }
-        colors[digit] = hsv2rgb565(hue, IPSClock::getFaceSaturation(), IPSClock::getFaceValue());
     }
     tfts->startTint(colors);
 }

@@ -1162,8 +1162,9 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
         }
 #endif
         if (tint >= 0) {
-          // As bright as it looks, 0 to 63, so shades and soft edges stay
-          uint32_t grey = (r * 154 + g * 150 + b * 58 + 128) >> 8;
+          // Its brightest part, 0 to 63, so shades and soft edges stay. How bright it looks would make red
+          // and blue faces dark.
+          uint32_t grey = std::max(g, (uint16_t)(std::max(r, b) * 63 / 31));
           r = grey * (tint >> 11) / 63;
           g = grey * ((tint >> 5) & 0x3f) / 63;
           b = grey * (tint & 0x1f) / 63;

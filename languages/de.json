@@ -86,7 +86,7 @@
 		"Clock Face Color": "Farbe des Ziffernblatts",
 		"Original": "Original",
 		"One Color": "Eine Farbe",
-		"Works best with white clock faces. In others, every color becomes a shade of the one chosen here. In a rainbow, each display has a color of its own, which changes every minute.": "Am besten mit weißen Ziffernblättern. Bei anderen wird jede Farbe zu einer Abstufung der hier gewählten. Beim Regenbogen hat jede Anzeige ihre eigene Farbe, die jede Minute wechselt.",
+		"Works best with white clock faces. In others, every color becomes a shade of the new one. In a rainbow, each display has a color of its own, which changes every minute.": "Am besten mit weißen Ziffernblättern. Bei anderen wird jede Farbe zu einer Abstufung der neuen. Beim Regenbogen hat jede Anzeige ihre eigene Farbe, die jede Minute wechselt.",
 		"Display On": "Anzeige an",
 		"Off State": "Wenn aus",
 		"Blank": "Schwarz",

@@ -103,11 +103,11 @@
 			</div>
 			<div class="dispInline">
 				<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="face_tint">
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_original" value="0">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_original" value="0">
 					<label for="face_tint_original">Original</label>
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_one" value="1">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_one" value="1">
 					<label for="face_tint_one">One Color</label>
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_rainbow" value="2">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2']);" type="radio" name="face_tint" id="face_tint_rainbow" value="2">
 					<label for="face_tint_rainbow">Rainbow</label>
 				</fieldset>
 			</div>
@@ -126,7 +126,9 @@
 						<input data-wrapper-class="spectrum" class="color_picker" maxlength="1" type='text' id="face_color_picker" />
 					</div>
 				</fieldset>
-				<p class="hint">Works best with white clock faces. In others, every color becomes a shade of the one chosen here. In a rainbow, each display has a color of its own, which changes every minute.</p>
+			</div>
+			<div id="face_color_hint" style="display: none;">
+				<p class="hint">Works best with white clock faces. In others, every color becomes a shade of the new one. In a rainbow, each display has a color of its own, which changes every minute.</p>
 			</div>
 			<div class="clearFloats"></div>
 			<div class="dispInlineLabel">
