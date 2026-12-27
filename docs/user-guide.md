@@ -186,7 +186,7 @@ The clock publishes its state on `clock/<id>/volatile/state` (brightness, displa
 
 Backs up the clock's settings to a file and restores them, for example after resetting the clock, or to set up a second clock like the first.
 
-* **Download settings** saves every setting to a file named after the clock, with the date and time, such as `elekstubeips-settings-2026-11-21-0837.json`. The web UI password, MQTT password and weather API key are left empty. So is the Wi-Fi password, though the file has the Wi-Fi network's name.
+* **Download settings** saves every setting to a file named after the clock, with the date and time, such as `elekstubeips-settings-2026-11-21-0837.json`. The web UI password, MQTT password, access point password and weather API key are left empty. So is the Wi-Fi password, though the file has the Wi-Fi network's name.
 * **Restore settings**: choose a settings file, and the page shows what restoring it would change. Nothing changes until you choose **Apply**. The page lists:
   * Warnings, if the file was saved by different firmware, from a different kind of clock, or from another clock.
   * The settings that are different, with what the clock has and what the file has.
@@ -198,7 +198,7 @@ Backs up the clock's settings to a file and restores them, for example after res
 
 **Editing a settings file.** It's a text file, so you can fill in passwords and keys before restoring it, such as `"mqtt_password": "my password"`. A `"` or `\` in one is written `\"` or `\\`. An empty one keeps what the clock has, so a restore can't clear a password; clear it on its page instead. One that's filled in is always restored, even if it's the one the clock has, as the clock doesn't say whether they match. Settings are found by name, wherever they are in the file, and the clock checks each value as the web UI would. A file saved by older or newer firmware restores the settings this clock has.
 
-**Restoring over the access point.** A new or reset clock opens its access point, see [Connecting to Wi-Fi](#connecting-to-wi-fi). Join it, choose **Configure Clock**, then **Configuration**, and restore your file. Over the access point, the page also asks for the Wi-Fi network's password, unless the file's `"wifi"` section has it. With it, **Apply** saves the network too, and the clock joins it as it restarts. If it can't, its access point comes back on, with a new password on the displays. Over your home network, a restore leaves the Wi-Fi network as it is. The window that opens by itself when you join the access point, on an iPhone or a Mac, may not let you choose a file. If so, open http://192.168.4.1/app.html in Safari or Chrome.
+**Restoring over the access point.** A new or reset clock opens its access point, see [Connecting to Wi-Fi](#connecting-to-wi-fi). Join it, choose **Configure Clock**, then **Configuration**, and restore your file. Over the access point, the page also asks for the Wi-Fi network's password, unless the file's `"wifi"` section has it. With it, **Apply** saves the network too, and the clock joins it as it restarts. If it can't, its access point comes back on, with its password on the displays. Over your home network, a restore leaves the Wi-Fi network as it is. The window that opens by itself when you join the access point, on an iPhone or a Mac, may not let you choose a file. If so, open http://192.168.4.1/app.html in Safari or Chrome.
 
 ## Info
 

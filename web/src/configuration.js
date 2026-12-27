@@ -138,7 +138,7 @@ function settingsSecretField(name, report) {
 	var labelElement = settingsElement('label', null, label);
 	labelElement.setAttribute('for', id);
 	field.appendChild(labelElement);
-	var input = settingsElement('input', 'secret');	// For secret.js's show button
+	var input = settingsElement('input');	// secrets.js gives it a show button
 	input.type = 'password';
 	input.id = id;
 	input.setAttribute('data-secret', name);
@@ -313,7 +313,7 @@ function settingsShowReport(report) {
 	box.appendChild(buttons);
 
 	$(box).enhanceWithin();
-	addSecretControls($(box));
+	addPasswordToggles();
 }
 
 // Finds a setting in the file, whatever group it's in
@@ -402,9 +402,9 @@ function settingsApply() {
 		var joinsWiFi = (result.changes || []).some(function (change) { return change.name == 'wifi'; });
 		var text = 'Restored ' + (changed == 1 ? '1 setting' : changed + ' settings') + '. The clock is restarting to use them.';
 		if (joinsWiFi) {
-			text += ' It joins ' + file.wifi.ssid + ' and shows its address on the displays. If it can\'t join, its access point comes back on, with a new password on the displays.';
+			text += ' It joins ' + file.wifi.ssid + ' and shows its address on the displays. If it can\'t join, its access point comes back on, with its password on the displays.';
 		} else if (result.on_ap) {
-			text += ' Its access point closes while it restarts. If it comes back on, it has a new password, on the displays.';
+			text += ' Its access point closes while it restarts. If it comes back on, its password is on the displays.';
 		} else if (moves) {
 			text += ' If its hostname or address changed, find it at the new one.';
 		}

@@ -55,7 +55,7 @@ app.post('/upload_face', uploadHandler);
 // The Configuration page's backup and restore, roughly as SettingsBackup.cpp does them. Groups here are the
 // pages, and values aren't checked. MOCK_AP=1 answers as if over the clock's access point.
 var settingsPages = { clock: '1', leds: '2', faces: '3', mqtt: '4', network: '6', weather: '7', matrix: '8' };
-var settingsSecrets = ['web_password', 'mqtt_password', 'weather_token'];
+var settingsSecrets = ['web_password', 'mqtt_password', 'weather_token', 'ap_password'];
 var settingsCareful = { hostname: 'hostname', web_user: 'login', web_password: 'login' };
 
 var isSetting = function(key) {
@@ -155,7 +155,7 @@ app.post('/settings.json', express.json({ limit: '8kb' }), function (req, res) {
 		if (toChange.some(function (change) { return change.name == name; })) {
 			return;
 		}
-		if ((name == 'web_password' && !resulting('web_user')) || (name == 'mqtt_password' && !resulting('mqtt_host'))) {
+		if (name == 'ap_password' || (name == 'web_password' && !resulting('web_user')) || (name == 'mqtt_password' && !resulting('mqtt_host'))) {
 			return;
 		}
 		report.blank.push(name);

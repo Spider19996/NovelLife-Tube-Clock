@@ -1,6 +1,5 @@
-$(document).on("pagecreate", function () {
-    console.log("pagecreate");
-
+// Also for fields added later, see configuration.js
+function addPasswordToggles() {
     $("input[type='password']").each(function() {
         var $input = $(this);
         var $wrapper = $input.parent(".ui-input-text");
@@ -61,4 +60,6 @@ $(document).on("pagecreate", function () {
             e.preventDefault();
         });
     });
-});
+}
+
+$(document).on("pagecreate", addPasswordToggles);

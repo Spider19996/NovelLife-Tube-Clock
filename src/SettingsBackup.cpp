@@ -48,7 +48,7 @@ static const int fileFormat = 1;
 
 // Never in a backup. A restore only changes them if the file has them: empty, or the web UI's placeholder,
 // leaves them as they are.
-static const char *const secrets[] = { "web_password", "mqtt_password", "weather_token", 0 };
+static const char *const secrets[] = { "web_password", "mqtt_password", "weather_token", "ap_password", 0 };
 
 // Settings that could lock someone out of the clock, or make it clash with the clock a file came from. The
 // Configuration page asks about each group, see configuration.js.
@@ -80,7 +80,8 @@ static const Range ranges[] = {
 	{ "time_or_date", IPSClock::TIME, IPSClock::SLIDE_SHOW },
 	{ "brightness_config", 10, 255 },
 	{ "screen_saver", 0, 1 },
-	{ "mqtt_port", 1, 65535 }
+	{ "mqtt_port", 1, 65535 },
+	{ "led_count", 6, 255 }
 };
 
 // The settings that choose a file, and the directory under /ips it has to be in
@@ -141,19 +142,44 @@ static void putValue(JsonVariant dest, ItemKind kind, const String &value) {
 	}
 }
 
-// A group, like "web_login", rather than a setting
+// A group, like "web_login", rather than a setting. Most of what's in rootConfig is a group, but led_count is
+// a setting on its own. A group is a JSON object, and a setting never is.
 static bool isGroup(const BaseConfigItem *item) {
-	if (item == &rootConfig) {
-		return true;
-	}
+	return item->toJSON().startsWith("{");
+}
 
-	for (int i = 0; rootConfig.value[i] != 0; i++) {
-		if (item == rootConfig.value[i]) {
-			return true;
+// Settings that aren't in a group are in this one in the file
+static const char *const otherGroup = "other";
+
+struct GroupedItem {
+	const char *group;
+	BaseConfigItem *item;
+};
+
+// Every setting once, as the clock face is in two groups
+static std::vector<GroupedItem> allSettings() {
+	std::vector<GroupedItem> items;
+	auto add = [&items](const char *group, BaseConfigItem *item) {
+		for (const GroupedItem &other : items) {
+			if (other.item == item) {
+				return;
+			}
+		}
+		items.push_back({ group, item });
+	};
+
+	for (int g = 0; rootConfig.value[g] != 0; g++) {
+		if (!isGroup(rootConfig.value[g])) {
+			add(otherGroup, rootConfig.value[g]);
+			continue;
+		}
+		const CompositeConfigItem *group = (const CompositeConfigItem*)rootConfig.value[g];
+		for (int i = 0; group->value[i] != 0; i++) {
+			add(group->name, group->value[i]);
 		}
 	}
 
-	return false;
+	return items;
 }
 
 static bool isSecret(const char *name) {
@@ -236,20 +262,11 @@ static String exportSettings() {
 	doc["clock_id"] = chipId;
 
 	JsonObject settings = doc["settings"].to<JsonObject>();
-	std::vector<const BaseConfigItem*> done;	// The clock face is in two groups
-	for (int g = 0; rootConfig.value[g] != 0; g++) {
-		const CompositeConfigItem *group = (const CompositeConfigItem*)rootConfig.value[g];
-		JsonObject values = settings[group->name].to<JsonObject>();
-		for (int i = 0; group->value[i] != 0; i++) {
-			const BaseConfigItem *item = group->value[i];
-			if (contains(done, item)) {
-				continue;
-			}
-			done.push_back(item);
-
-			ItemKind kind = kindOf(item);
-			putValue(values[item->name].to<JsonVariant>(), kind, isSecret(item->name) ? String() : currentValue(item, kind));
-		}
+	for (const GroupedItem &setting : allSettings()) {
+		const BaseConfigItem *item = setting.item;
+		JsonObject values = settings[setting.group].is<JsonObject>() ? settings[setting.group].as<JsonObject>() : settings[setting.group].to<JsonObject>();
+		ItemKind kind = kindOf(item);
+		putValue(values[item->name].to<JsonVariant>(), kind, isSecret(item->name) ? String() : currentValue(item, kind));
 	}
 
 	String ssid, password;
@@ -336,6 +353,9 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 	} else if (item == &webUser) {
 		why = "Only letters, digits and . _ - @";
 		return validLogin(webUser, value) ? RESTORE : REFUSE;
+	} else if (strcmp(name, "ap_password") == 0) {
+		why = "Must be 8 to 63 characters";
+		return value.length() >= 8 ? RESTORE : REFUSE;
 	} else if (group != 0 && strcmp(group, "address") == 0) {
 		// Like the Wi-Fi portal's Configure Static WiFi page, see setAddress() in main.cpp
 		IPAddress address;
@@ -521,15 +541,9 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 
 	// The clock's settings the file doesn't have
 	JsonArray kept = report["kept"].to<JsonArray>();
-	std::vector<const BaseConfigItem*> listed;
-	for (int g = 0; rootConfig.value[g] != 0; g++) {
-		const CompositeConfigItem *group = (const CompositeConfigItem*)rootConfig.value[g];
-		for (int i = 0; group->value[i] != 0; i++) {
-			const BaseConfigItem *item = group->value[i];
-			if (!isSecret(item->name) && !contains(seen, item) && !contains(listed, item)) {
-				kept.add(item->name);
-				listed.push_back(item);
-			}
+	for (const GroupedItem &setting : allSettings()) {
+		if (!isSecret(setting.item->name) && !contains(seen, setting.item)) {
+			kept.add(setting.item->name);
 		}
 	}
 
@@ -544,6 +558,9 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 		}
 		if (changing || rootConfig.get(name) == 0) {
 			continue;
+		}
+		if (strcmp(name, "ap_password") == 0) {
+			continue;	// The clock always has one, and the Network page shows it
 		}
 		if (strcmp(name, "web_password") == 0 && resultingValue("web_user", toChange).length() == 0) {
 			continue;
