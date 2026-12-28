@@ -6,9 +6,17 @@
 				var startReasons = { 1: "power on", 2: "reset", 3: "restarted by the clock", 4: "crashed", 5: "stopped responding", 6: "stopped responding", 7: "stopped responding", 9: "power supply too weak" };
 				var lostReasons = { 8: "disconnected by the clock", 200: "no signal from the router", 201: "network not found", 255: "the clock couldn't send" };
 
+				window.clearLog = function () {
+					safeSend("9:" + getPageId("Info") + ":clear_connection_log:");
+				};
+
 				// Each part is an element of its own, so language.js can translate it
 				function showLog($cell, log) {
 					$cell.empty();
+					if (!log) {
+						$cell.text("Empty");
+						return;
+					}
 					log.split(";").reverse().forEach(function (line) {
 						if (!line) {
 							return;
@@ -19,7 +27,11 @@
 						if (entry[1] == 0) {
 							parts.push("Started", ", " + (startReasons[reason] || "reason " + reason));
 						} else {
-							parts.push("Wi-Fi lost", ", " + (lostReasons[reason] || (reason < 10 ? "disconnected by the router" : "reason " + reason)));
+							if (entry[1] == 2) {
+								parts.push("MQTT connection lost");
+							} else {
+								parts.push("Wi-Fi lost", ", " + (lostReasons[reason] || (reason < 10 ? "disconnected by the router" : "reason " + reason)));
+							}
 							if (entry[3]) {
 								parts.push(", signal " + entry[3] + " dBm");
 							}
@@ -30,6 +42,7 @@
 							$("<span>").text(part).appendTo($line);
 						});
 					});
+					$("<button type='button' class='ui-btn ui-btn-inline ui-mini ui-corner-all'>").text("Clear log").click(clearLog).appendTo($cell);
 				}
 
 				if (typeof window.updateElements === "function" && !window.updateElements._infoPatched) {

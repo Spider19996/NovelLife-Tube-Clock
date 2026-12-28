@@ -94,7 +94,7 @@
 		"Dim": "Gedimmt",
 		"Matrix": "Matrix",
 		"Brightness": "Helligkeit",
-		"Timezone Definition": "Zeitzone",
+		"Timezone Definition": "Zeitzonen-Regel",
 		"Find your area in": "Suche deine Region in",
 		"this list": "dieser Liste",
 		"and copy the text from its second column, without the quotes, such as": "und kopiere den Text aus der zweiten Spalte ohne Anführungszeichen, zum Beispiel",
@@ -336,6 +336,11 @@
 		", signal * dBm": ", Signal * dBm",
 		", back after * s": ", nach * s wieder da",
 		", back after * min": ", nach * min wieder da",
-		", not back": ", nicht wiedergekommen"
+		", not back": ", nicht wiedergekommen",
+		"Time Zone": "Zeitzone",
+		"Other": "Andere",
+		"Empty": "Leer",
+		"Clear log": "Protokoll leeren",
+		"MQTT connection lost": "MQTT-Verbindung verloren"
 	}
 }

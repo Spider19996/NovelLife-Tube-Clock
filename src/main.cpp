@@ -1755,6 +1755,9 @@ void updateValue(int screen, String pair) {
 		setWeatherStatus(true, NULL);	// Straight away, the task waits a few seconds first
 		uint32_t value = WEATHER_UPDATE;
 		xQueueSend(weatherQueue, &value, 0);
+	} else if (_key == "clear_connection_log") {
+		ConnectionLog::clear();
+		broadcastUpdate("{\"type\":\"sv.update\",\"value\":{\"connection_log\":\"\"}}");
 	} else if (_key == "wifi_ap") {
 		setWiFiAP(value == "true" ? true : false);
 	}

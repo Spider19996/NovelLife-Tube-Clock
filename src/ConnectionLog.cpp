@@ -6,14 +6,14 @@
 #include <time.h>
 
 namespace {
-	enum Type : uint8_t { STARTED, WIFI_LOST };
+	enum Type : uint8_t { STARTED, WIFI_LOST, MQTT_LOST, NUM_TYPES };
 
 	struct Entry {
 		uint32_t time;		// UTC, 0 if the clock didn't know it
-		uint32_t seconds;	// Until Wi-Fi was back, 0 if it hasn't been
+		uint32_t seconds;	// Until the connection was back, 0 if it hasn't been
 		Type type;
-		uint8_t reason;		// esp_reset_reason_t or wifi_err_reason_t
-		int8_t signal;		// dBm, shortly before Wi-Fi was lost
+		uint8_t reason;		// esp_reset_reason_t, wifi_err_reason_t or MQTT's
+		int8_t signal;		// dBm, shortly before the connection was lost
 		uint8_t unused;
 	};
 
@@ -22,7 +22,7 @@ namespace {
 	const time_t validTime = 1700000000;	// Any earlier and the clock hasn't been set
 	const char *nvsName = "connections";
 
-	// Wi-Fi's events, saving and the web UI are on different tasks
+	// Wi-Fi's and MQTT's events, saving and the web UI are on different tasks
 	portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 	Entry entries[maxEntries];
 	uint8_t count = 0;
@@ -30,9 +30,9 @@ namespace {
 	bool startUntimed = false;
 
 	volatile bool enabled = true;
-	bool connected = false;
-	bool open = false;	// The last entry is waiting for Wi-Fi to be back
-	unsigned long lostAt = 0;
+	bool connected[NUM_TYPES] = {};
+	int8_t waiting[NUM_TYPES] = { -1, -1, -1 };	// The entry waiting for that connection to come back
+	unsigned long lostAt[NUM_TYPES] = {};
 	volatile bool stuck = false;
 	volatile int8_t lastSignal = 0;
 
@@ -43,40 +43,56 @@ namespace {
 
 	// With mux held
 	void add(uint32_t time, Type type, uint8_t reason, int8_t signal) {
-		open = enabled && type == WIFI_LOST;
+		waiting[type] = -1;
 		if (!enabled) {
 			return;
 		}
 		if (count == maxEntries) {
 			memmove(entries, entries + 1, sizeof(Entry) * --count);
+			for (int8_t &i : waiting) {
+				i = max(i - 1, -1);
+			}
+		}
+		if (type != STARTED) {
+			waiting[type] = count;
 		}
 		entries[count++] = { time, 0, type, reason, signal, 0 };
 		changed = true;
+	}
+
+	// With mux held
+	void lost(uint32_t time, Type type, uint8_t reason) {
+		if (connected[type]) {	// Each failed try to connect again comes here too
+			connected[type] = false;
+			lostAt[type] = millis();
+			add(time, type, reason, lastSignal);
+		}
+	}
+
+	// With mux held
+	void back(Type type) {
+		if (!connected[type]) {
+			connected[type] = true;
+			if (waiting[type] >= 0) {
+				entries[waiting[type]].seconds = max(1UL, (millis() - lostAt[type]) / 1000);
+				waiting[type] = -1;
+				changed = true;
+			}
+		}
 	}
 
 	void onLost(WiFiEvent_t event, WiFiEventInfo_t info) {
 		uint32_t time = now();
 
 		portENTER_CRITICAL(&mux);
-		if (connected) {	// Each failed try to connect again comes here too
-			connected = false;
-			lostAt = millis();
-			add(time, WIFI_LOST, stuck ? cantSendReason : info.wifi_sta_disconnected.reason, lastSignal);
-		}
+		lost(time, WIFI_LOST, stuck ? cantSendReason : info.wifi_sta_disconnected.reason);
 		stuck = false;
 		portEXIT_CRITICAL(&mux);
 	}
 
 	void onConnected(WiFiEvent_t event, WiFiEventInfo_t info) {
 		portENTER_CRITICAL(&mux);
-		if (!connected) {
-			connected = true;
-			if (open) {
-				open = false;
-				entries[count - 1].seconds = max(1UL, (millis() - lostAt) / 1000);
-				changed = true;
-			}
-		}
+		back(WIFI_LOST);
 		portEXIT_CRITICAL(&mux);
 	}
 }
@@ -109,7 +125,7 @@ void ConnectionLog::begin() {
 void ConnectionLog::loop() {
 	static unsigned long lastRead = 0;
 
-	if (enabled && connected && millis() - lastRead >= 5000) {
+	if (enabled && connected[WIFI_LOST] && millis() - lastRead >= 5000) {
 		lastRead = millis();
 		int8_t rssi = WiFi.RSSI();
 		if (rssi != 0) {
@@ -141,7 +157,11 @@ void ConnectionLog::save() {
 
 	nvs_handle_t nvs;
 	if (save && nvs_open(nvsName, NVS_READWRITE, &nvs) == ESP_OK) {
-		nvs_set_blob(nvs, "log", copy, size);
+		if (size > 0) {
+			nvs_set_blob(nvs, "log", copy, size);
+		} else {
+			nvs_erase_key(nvs, "log");
+		}
 		nvs_commit(nvs);
 		nvs_close(nvs);
 	}
@@ -149,6 +169,42 @@ void ConnectionLog::save() {
 
 void ConnectionLog::cantSend() {
 	stuck = true;
+}
+
+void ConnectionLog::mqttLost(uint8_t reason) {
+	uint32_t time = now();
+	bool wifi = WiFi.isConnected();
+
+	portENTER_CRITICAL(&mux);
+	if (wifi) {
+		lost(time, MQTT_LOST, reason);
+	} else {
+		connected[MQTT_LOST] = false;	// Of course, and Wi-Fi has an entry already
+	}
+	portEXIT_CRITICAL(&mux);
+}
+
+void ConnectionLog::mqttConnected() {
+	portENTER_CRITICAL(&mux);
+	back(MQTT_LOST);
+	portEXIT_CRITICAL(&mux);
+}
+
+void ConnectionLog::mqttStopped() {
+	portENTER_CRITICAL(&mux);
+	connected[MQTT_LOST] = false;
+	portEXIT_CRITICAL(&mux);
+}
+
+void ConnectionLog::clear() {
+	portENTER_CRITICAL(&mux);
+	count = 0;
+	for (int8_t &i : waiting) {
+		i = -1;
+	}
+	startUntimed = false;
+	changed = true;
+	portEXIT_CRITICAL(&mux);
 }
 
 String ConnectionLog::toString() {

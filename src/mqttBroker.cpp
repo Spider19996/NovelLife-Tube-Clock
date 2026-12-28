@@ -6,6 +6,7 @@
 #include <EEPROMConfig.h>
 #include <LittleFS.h>
 
+#include "ConnectionLog.h"
 #include "ScreenSaver.h"
 #include "Backlights.h"
 #include "DigitalRainAnimation.h"
@@ -104,7 +105,7 @@ static const Setting settings[] = {
     { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
     { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, digitCounts },
     { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, dateFormats },
-    { SELECT, "face_tint", "face_color", "Clock Face Color", "mdi:palette", MQTTBroker::CLOCK_LIGHT, 0, 0, 0, faceTints },
+    { SELECT, "face_tint", "face_color", "Clock Face Color", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, faceTints },
     { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_value", "face_color", "Clock Face Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
@@ -143,7 +144,7 @@ static const FileSet fileSets[] = {
 // Uploads are written here first so a failed upload doesn't destroy the file it was replacing
 static const char *const uploadTempFile = "/ips/upload.tmp";
 
-// The last of the Clock light's effects, which are the faces otherwise. A light has no button to put it on.
+// The last of the Clock light's effects, which are the face's colors otherwise. A light has no button to put it on.
 static const char *const restartEffect = "Restart";
 
 static const FileSet *findFileSet(const String &dir) {
@@ -202,6 +203,7 @@ void MQTTBroker::onConnect(bool sessionPresent)
 {
 	reconnect = false;
 	problem = 0;
+	ConnectionLog::mqttConnected();
 	broadcastStatus();
 //	Serial.println("Connected to MQTT");
     char topic[64];
@@ -230,6 +232,7 @@ void MQTTBroker::onDisconnect(espMqttClientTypes::DisconnectReason reason)
 
     reconnect = true;
     lastReconnect = millis();
+    ConnectionLog::mqttLost(static_cast<uint8_t>(reason));
 
     // The numbers are the MQTT standard's, whichever client it is
     const char *why = "no answer from the broker";
@@ -389,7 +392,7 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
             Backlights::underlightBrightness = atoi((const char*)mqttMessageBuffer);
 #endif
         } else if (strcmp(topic + topicIndex, restartTopic + 1) == 0
-                || (strcmp(topic + topicIndex, faceTopic + 1) == 0 && strcmp((const char*)mqttMessageBuffer, restartEffect) == 0)) {
+                || (strcmp(topic + topicIndex, faceTintTopic + 1) == 0 && strcmp((const char*)mqttMessageBuffer, restartEffect) == 0)) {
             // A retained restart message would be redelivered on every connect, causing a reboot loop
             if (!properties.retain) {
                 config.commit();
@@ -668,6 +671,7 @@ void MQTTBroker::broadcastStatus() {
 bool MQTTBroker::init(const String& id) {
     this->id = id;
 
+    ConnectionLog::mqttStopped();
     client.disconnect();
     configured = false;
     problem = 0;
@@ -678,6 +682,7 @@ bool MQTTBroker::init(const String& id) {
         sprintf(volatileStateTopic, "clock/%s/volatile/state", id.c_str());
         sprintf(persistentStateTopic, "clock/%s/persistent/state", id.c_str());
         sprintf(availabilityTopic, "clock/%s/availability", id.c_str());
+        sprintf(connectedTopic, "clock/%s/connected", id.c_str());
         sprintf(fileStatusTopic, "clock/%s/files/status", id.c_str());
 
         client.setServer(getHost().value.c_str(), getPort());
@@ -705,6 +710,17 @@ void MQTTBroker::checkConnection() {
         lastReconnect = millis();
         connect();
     }
+
+    // AsyncMqttClient aborts if it can't allocate a packet
+    if (millis() - lastHeartbeat >= 30000 && client.connected() && ESP.getMaxAllocHeap() >= 4096) {
+        sendHeartbeat();
+    }
+}
+
+// For the Connection entity, which is off once these have stopped for a while
+void MQTTBroker::sendHeartbeat() {
+    lastHeartbeat = millis();
+    client.publish(connectedTopic, 0, false, "ON");
 }
 
 // Returns false if the state couldn't be published right now and should be tried again later
@@ -868,7 +884,6 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     removeEntity("switch", "power");
     removeEntity("switch", "screen_saver");
     removeEntity("number", "brightness");
-    removeEntity("select", "clock_face");
     removeEntity("button", "restart");
 #if (NUM_LEDS <= 6)
     removeEntity("light", "backlight");
@@ -936,6 +951,8 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     }
     publishDiscovery("select", "display", doc);
 
+    sendClockDiscovery(doc);
+
     for (const Setting &setting : settings) {
         sendSettingDiscovery(setting, doc);
     }
@@ -944,7 +961,18 @@ bool MQTTBroker::sendHADiscoveryMessage() {
         sendFileDiscovery(fileSet.dir);
     }
 
+    // The entities don't use the availability topic. The broker says the clock is offline as soon as it loses
+    // the connection, often just for a few seconds, and everything would be unavailable, setting off
+    // automations. Instead they keep their last state, and this one says whether the clock is connected.
+    doc["name"] = "Connection";
+    doc["ent_cat"] = "diagnostic";
+    doc["dev_cla"] = "connectivity";
+    doc["stat_t"] = connectedTopic;
+    doc["off_dly"] = 120;   // Seconds, several heartbeats
+    publishDiscovery("binary_sensor", "connected", doc);
+
     client.publish(availabilityTopic, 2, true, "online");
+    sendHeartbeat();
 
     xSemaphoreGive(memMutex);
 
@@ -1021,10 +1049,44 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
     publishDiscovery(component, setting.item, doc);
 }
 
+void MQTTBroker::sendClockDiscovery(JsonDocument &doc) {
+    // The clock as one light: the displays' power and brightness, and the face's color, whose choices are its effects
+    String names;
+    String values;
+    JsonArray fxArray = doc["fx_list"].to<JsonArray>();
+    for (int i = 0; faceTints[i] != 0; i++) {
+        names += String(i > 0 ? "," : "") + "'" + faceTints[i] + "'";
+        values += String("'") + faceTints[i] + "':" + i + ",";
+        fxArray.add(faceTints[i]);
+    }
+    fxArray.add(restartEffect);
+    doc["fx_cmd_t"] = faceTintTopic;
+    doc["fx_cmd_tpl"] = String("{{ {") + values + "'" + restartEffect + "':'" + restartEffect + "'}[value] }}";
+    doc["fx_stat_t"] = persistentStateTopic;
+    doc["fx_val_tpl"] = String("{{ [") + names + "][value_json.face_color.face_tint] }}";
+    doc["name"] = "Clock";
+    doc["icon"] = "mdi:clock-digital";
+    doc["cmd_t"] = powerTopic;
+    doc["stat_t"] = volatileStateTopic;
+    doc["stat_val_tpl"] = "{{value_json.power}}";
+    doc["bri_cmd_t"] = brightnessTopic;
+    doc["bri_cmd_tpl"] = "{{ [value, 10] | max }}";    // The clock refuses anything darker
+    doc["bri_stat_t"] = volatileStateTopic;
+    doc["bri_val_tpl"] = "{{value_json.brightness}}";
+    doc["hs_cmd_t"] = faceHSTopic;
+    doc["hs_stat_t"] = persistentStateTopic;
+    // White unless it's in one color, see onMessage()
+    doc["hs_val_tpl"] = "{% set c = value_json.face_color %}{% if c.face_tint == 1 %}{{c.face_hue * 360 / 255}},{{c.face_saturation * 100 / 255}}{% else %}0,0{% endif %}";
+
+    if (!isShown(CLOCK_LIGHT)) {
+        doc.clear();
+    }
+    publishDiscovery("light", "clock", doc);
+}
+
 /*
- * Sends the discovery message for the select that picks a file from /ips/<dir>, or for the faces the
- * Clock light, which has them as its effects. The options are the files in that directory, so it is
- * sent again whenever they change.
+ * Sends the discovery message for the select that picks a file from /ips/<dir>. The options are
+ * the files in that directory, so it is sent again whenever they change.
  */
 void MQTTBroker::sendFileDiscovery(const String& dir) {
     const FileSet *fileSet = findFileSet(dir);
@@ -1034,14 +1096,13 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     }
 
     JsonDocument doc;
-    bool isClock = dir == "faces";
 
     if (!isShown(fileSet->entity)) {
-        removeEntity(isClock ? "light" : "select", isClock ? "clock" : fileSet->item);
+        removeEntity("select", fileSet->item);
         return;
     }
 
-    JsonArray optArray = doc[isClock ? "fx_list" : "options"].to<JsonArray>();
+    JsonArray optArray = doc["options"].to<JsonArray>();
 
     String dirName = "/ips/" + dir;
     fs::File dirFile = LittleFS.open(dirName);
@@ -1058,30 +1119,6 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     dirFile.close();
     if (dir == "slides") {
         optArray.add("blank");
-    }
-
-    if (isClock) {
-        // The clock as one light: the displays' power and brightness, the face's color, and the face or a restart
-        optArray.add(restartEffect);
-        doc["fx_cmd_t"] = faceTopic;
-        doc["fx_stat_t"] = persistentStateTopic;
-        doc["fx_val_tpl"] = String("{{value_json.faces.") + fileSet->item + "}}";
-        doc["name"] = "Clock";
-        doc["icon"] = fileSet->icon;
-        doc["cmd_t"] = powerTopic;
-        doc["stat_t"] = volatileStateTopic;
-        doc["stat_val_tpl"] = "{{value_json.power}}";
-        doc["bri_cmd_t"] = brightnessTopic;
-        doc["bri_cmd_tpl"] = "{{ [value, 10] | max }}";    // The clock refuses anything darker
-        doc["bri_stat_t"] = volatileStateTopic;
-        doc["bri_val_tpl"] = "{{value_json.brightness}}";
-        doc["hs_cmd_t"] = faceHSTopic;
-        doc["hs_stat_t"] = persistentStateTopic;
-        // White unless it's in one color, see onMessage()
-        doc["hs_val_tpl"] = "{% set c = value_json.face_color %}{% if c.face_tint == 1 %}{{c.face_hue * 360 / 255}},{{c.face_saturation * 100 / 255}}{% else %}0,0{% endif %}";
-
-        publishDiscovery("light", "clock", doc);
-        return;
     }
 
     if (optArray.size() > 0) {
@@ -1110,7 +1147,6 @@ void MQTTBroker::publishDiscovery(const char *component, const char *objectId, J
     if (doc.size() > 0) {
         doc["~"] = home;
         doc["unique_id"] = String(uniqueId != 0 ? uniqueId : objectId) + id;
-        doc["avty_t"] = availabilityTopic;
         doc["dev"]["identifiers"][0] = WiFi.macAddress();
         // Home Assistant only needs the device details once, the rest just say which device they belong to
         if (!deviceDescribed) {

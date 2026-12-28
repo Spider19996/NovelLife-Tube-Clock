@@ -313,6 +313,7 @@ var state = {
 		'four_digit_display': 2,
 		'brightness_config': 200,
 		'display_cycle': 30,
+		'time_zone': 'CET-1CEST,M3.5.0,M10.5.0/3',
 		'face_tint': 1,
 		'face_hue': 20,
 		'face_saturation': 255,
@@ -370,7 +371,7 @@ var state = {
 		'wifi_mac_address' : "0E:12:34:56:78",
 		'wifi_ssid' : "STC-Wonderful",
 		'wifi_signal' : "-67 dBm",
-		'connection_log' : "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255,-55,3;1798330000,0,4,0,0;1798340000,1,201,-80,900;0,1,15,0,0;"
+		'connection_log' : "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255,-55,3;1798330000,0,4,0,0;1798340000,1,201,-80,900;1798345000,2,0,-60,13;0,1,15,0,0;"
 	},
 	"6": {
 		'hostname' : 'localhost',
@@ -518,7 +519,10 @@ wss.on('connection', function(conn) {
     		message = message.substring(message.indexOf(':')+1);
     		var screen = message.substring(0, message.indexOf(':'));
     		var pair = message.substring(message.indexOf(':')+1);
-    		if (pair.indexOf('get_weather:') === 0) {
+    		if (pair.indexOf('clear_connection_log:') === 0) {
+    			state[5].connection_log = '';
+    			sendValues(conn, 'sv.update', { connection_log: '' });
+    		} else if (pair.indexOf('get_weather:') === 0) {
     			// The clock takes several seconds too
     			state[7].weather_status = '<b class=status-busy>Fetching...</b>';
     			sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });

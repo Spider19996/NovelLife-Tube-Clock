@@ -41,6 +41,7 @@ public:
     bool init(const String& id);
     void connect();
     void checkConnection();
+    void sendHeartbeat();
     bool publishState();
     bool sendHADiscoveryMessage();
     void sendFileDiscovery(const String& dir);
@@ -58,6 +59,7 @@ private:
 
     void publishDiscovery(const char *component, const char *objectId, JsonDocument &doc, const char *uniqueId = 0);
     void sendSettingDiscovery(const Setting &setting, JsonDocument &doc);
+    void sendClockDiscovery(JsonDocument &doc);
     void setSetting(const char *topic, const char *value);
     void setConfigItem(BaseConfigItem &item, const char *value);
     void setConfigNumber(BaseConfigItem &item, const char *value, int min, int max);
@@ -73,6 +75,7 @@ private:
     char persistentStateTopic[64];
     char volatileStateTopic[64];
     char availabilityTopic[64];
+    char connectedTopic[64];
     char fileStatusTopic[64];
 
     bool deviceDescribed = false;   // Whether this round of discovery messages has described the device yet
@@ -104,7 +107,7 @@ private:
     const char* underlightBrightnessTopic = "~/set/underlight_brightness";
 
     const char* restartTopic = "~/set/restart";
-    const char* faceTopic = "~/set/clock_face";
+    const char* faceTintTopic = "~/set/face_tint";
     const char* faceHSTopic = "~/set/face_hs";
 
     // ~/files/<upload|delete>/<faces|weather|slides>/<name>
@@ -126,6 +129,7 @@ private:
     const char *problem = 0;        // Why it couldn't connect
     bool reconnect = false;
     uint32_t lastReconnect = 0;
+    uint32_t lastHeartbeat = 0;
 
 #ifdef ASYNC_MQTT_HA_CLIENT
     AsyncMqttClient client;

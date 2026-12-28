@@ -9,6 +9,159 @@
 			$('#display_slides, #four_digits_plus_picture').checkboxradio(available ? 'enable' : 'disable');
 			$('#no_slides').toggle(!available);
 		}
+
+		// The countries that use each rule for the time. Those with several have one place for each. Made
+		// from the tz database's zone.tab, and the last line of each of its zones.
+		var zoneRules = {
+			'<+00>0': 'MA',
+			'<+0330>-3:30': 'IR',
+			'<+03>-3': 'BH BY IQ JO KW QA SA SY TR YE',
+			'<+0430>-4:30': 'AF',
+			'<+04>-4': 'AE AM AZ GE MU OM RE RU:Astrakhan SC',
+			'<+0530>-5:30': 'LK',
+			'<+0545>-5:45': 'NP',
+			'<+05>-5': 'KZ MV RU:Yekaterinburg TF TJ TM UZ',
+			'<+0630>-6:30': 'CC MM',
+			'<+06>-6': 'BD BT CN:Urumqi IO KG RU:Omsk',
+			'<+07>-7': 'CX KH LA MN:Hovd RU:Novosibirsk TH VN',
+			'<+0845>-8:45': 'AU:Eucla',
+			'<+08>-8': 'BN MN:Ulaanbaatar MY RU:Irkutsk SG',
+			'<+09>-9': 'PW RU:Chita TL',
+			'<+1030>-10:30<+11>-11,M10.1.0,M4.1.0': 'AU:Lord_Howe',
+			'<+10>-10': 'FM:Chuuk PG:Port_Moresby RU:Vladivostok',
+			'<+11>-11': 'FM:Pohnpei NC PG:Bougainville RU:Magadan SB VU',
+			'<+11>-11<+12>,M10.1.0,M4.1.0/3': 'NF',
+			'<+1245>-12:45<+1345>,M9.5.0/2:45,M4.1.0/3:45': 'NZ:Chatham',
+			'<+12>-12': 'FJ KI:Tarawa MH NR RU:Kamchatka TV WF',
+			'<+13>-13': 'KI:Kanton TK TO WS',
+			'<+14>-14': 'KI:Kiritimati',
+			'<-01>1': 'CV',
+			'<-01>1<+00>,M3.5.0/0,M10.5.0/1': 'PT:Azores',
+			'<-02>2': 'BR:Noronha GS',
+			'<-02>2<-01>,M3.5.0/-1,M10.5.0/0': 'GL:Nuuk',
+			'<-03>3': 'AR BR:Sao_Paulo CL:Punta_Arenas FK GF PY SR UY',
+			'<-03>3<-02>,M3.2.0,M11.1.0': 'PM',
+			'<-04>4': 'BO BR:Manaus GY VE',
+			'<-04>4<-03>,M9.1.6/24,M4.1.6/24': 'CL:Santiago',
+			'<-05>5': 'BR:Rio_Branco CO EC:Guayaquil PE',
+			'<-06>6': 'EC:Galapagos',
+			'<-06>6<-05>,M9.1.6/22,M4.1.6/22': 'CL:Easter',
+			'<-08>8': 'PN',
+			'<-0930>9:30': 'PF:Marquesas',
+			'<-09>9': 'PF:Gambier',
+			'<-10>10': 'CK PF:Tahiti',
+			'<-11>11': 'NU',
+			'ACST-9:30': 'AU:Darwin',
+			'ACST-9:30ACDT,M10.1.0,M4.1.0/3': 'AU:Adelaide',
+			'AEST-10': 'AU:Brisbane',
+			'AEST-10AEDT,M10.1.0,M4.1.0/3': 'AU:Sydney',
+			'AKST9AKDT,M3.2.0,M11.1.0': 'US:Anchorage',
+			'AST4': 'AG AI AW BB BL BQ CA:Blanc-Sablon CW DM DO GD GP KN LC MF MQ MS PR SX TT VC VG VI',
+			'AST4ADT,M3.2.0,M11.1.0': 'BM CA:Halifax GL:Thule',
+			'AWST-8': 'AU:Perth',
+			'CAT-2': 'BI BW CD:Lubumbashi MW MZ NA RW SD SS ZM ZW',
+			'CET-1': 'DZ TN',
+			'CET-1CEST,M3.5.0,M10.5.0/3': 'AD AL AT BA BE CH CZ DE DK ES:Madrid FR GI HR HU IT LI LU MC ME MK MT NL NO PL RS SE SI SJ SK SM VA',
+			'CST-8': 'CN:Shanghai MO TW',
+			'CST5CDT,M3.2.0/0,M11.1.0/1': 'CU',
+			'CST6': 'BZ CA:Edmonton CR GT HN MX:Mexico_City NI SV',
+			'CST6CDT,M3.2.0,M11.1.0': 'CA:Resolute MX:Matamoros US:Chicago',
+			'ChST-10': 'GU MP',
+			'EAT-3': 'DJ ER ET KE KM MG SO TZ UG YT',
+			'EET-2': 'LY RU:Kaliningrad',
+			'EET-2EEST,M3.4.4/50,M10.4.4/50': 'PS',
+			'EET-2EEST,M3.5.0/0,M10.5.0/0': 'LB',
+			'EET-2EEST,M3.5.0/3,M10.5.0/4': 'AX BG CY EE FI GR LT LV MD RO UA:Kyiv',
+			'EET-2EEST,M4.5.5/0,M10.5.4/24': 'EG',
+			'EST5': 'CA:Winnipeg JM KY MX:Cancun PA',
+			'EST5EDT,M3.2.0,M11.1.0': 'BS CA:Toronto HT TC US:New_York',
+			'GMT0': 'BF CI GH GL:Danmarkshavn GM GN GW IS LR ML MR SH SL SN ST TG',
+			'GMT0BST,M3.5.0/1,M10.5.0': 'GB GG IM JE',
+			'GMT0IST,M3.5.0/1,M10.5.0': 'IE',
+			'HKT-8': 'HK',
+			'HST10': 'US:Honolulu',
+			'HST10HDT,M3.2.0,M11.1.0': 'US:Adak',
+			'IST-2IDT,M3.4.4/26,M10.5.0': 'IL',
+			'IST-5:30': 'IN',
+			'JST-9': 'JP',
+			'KST-9': 'KP KR',
+			'MSK-3': 'RU:Moscow UA:Simferopol',
+			'MST7': 'CA:Vancouver MX:Mazatlan US:Phoenix',
+			'MST7MDT,M3.2.0,M11.1.0': 'CA:Cambridge_Bay MX:Ciudad_Juarez US:Denver',
+			'NST3:30NDT,M3.2.0,M11.1.0': 'CA:St_Johns',
+			'NZST-12NZDT,M9.5.0,M4.1.0/3': 'NZ:Auckland',
+			'PKT-5': 'PK',
+			'PST-8': 'PH',
+			'PST8PDT,M3.2.0,M11.1.0': 'MX:Tijuana US:Los_Angeles',
+			'SAST-2': 'LS SZ ZA',
+			'SST11': 'AS',
+			'WAT-1': 'AO BJ CD:Kinshasa CF CG CM GA GQ NE NG TD',
+			'WET0WEST,M3.5.0/1,M10.5.0': 'ES:Canary FO PT:Lisbon',
+			'WIB-7': 'ID:Jakarta',
+			'WIT-9': 'ID:Jayapura',
+			'WITA-8': 'ID:Makassar'
+		};
+
+		// The option for the rule the clock has. Many countries share one, so preferably the country chosen
+		// here before, or else the browser's.
+		function showZonePlace() {
+			var rule = $('#time_zone').val();
+			var $same = $('#time_zone_place option').filter(function () { return $(this).data('rule') === rule; });
+			var home = '';
+			try {
+				home = localStorage.getItem('time_zone_place') || new Intl.Locale(navigator.language).maximize().region;
+			} catch (e) { }
+			var $place = $same.filter(function () { return this.value == home; });
+			$place = $place.length ? $place : $same.first();
+			$('#time_zone_place').val($place.length ? $place.val() : '').selectmenu('refresh');
+			$('#time_zone_manual').toggle(!$place.length);
+		}
+
+		function zonePlaceChosen(select) {
+			var rule = $(select).find('option:selected').data('rule');
+			$('#time_zone_manual').toggle(!rule);
+			if (rule) {
+				try {
+					localStorage.setItem('time_zone_place', select.value);
+				} catch (e) { }
+				$('#time_zone').val(rule);
+				elementBlur(document.getElementById('time_zone'));
+			}
+		}
+
+		$(document).off('pagecreate.zones').on('pagecreate.zones', '#Clock', function () {
+			var names = null;
+			try {
+				names = new Intl.DisplayNames([navigator.language], { type: 'region' });
+			} catch (e) { }
+			var places = [];
+			Object.keys(zoneRules).forEach(function (rule) {
+				zoneRules[rule].split(' ').forEach(function (place) {
+					var parts = place.split(':');
+					var name = (names ? names.of(parts[0]) : parts[0]) + (parts[1] ? ', ' + parts[1].replace(/_/g, ' ') : '');
+					places.push({ id: place, name: name, rule: rule });
+				});
+			});
+			places.sort(function (a, b) { return a.name.localeCompare(b.name); });
+			places.forEach(function (place) {
+				$('<option>').val(place.id).text(place.name).data('rule', place.rule).appendTo('#time_zone_place');
+			});
+			$('#time_zone_place').selectmenu('refresh');
+		});
+
+		// app.html doesn't say when it has changed a text field
+		if (!window.zonePlacePatched) {
+			window.zonePlacePatched = true;
+			var updateBeforeZones = window.updateElements;
+			window.updateElements = function (values) {
+				var changed = values && typeof values.time_zone != 'undefined' && $('#time_zone_place').length;
+				updateBeforeZones.call(this, values);
+				if (changed) {
+					showZonePlace();
+				}
+			};
+			window.updateElements._infoPatched = updateBeforeZones._infoPatched;
+		}
 	</script>
 	<div data-role="header" data-position="fixed">
 		<h1>Clock</h1>
@@ -158,6 +311,13 @@
 				<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="brightness_config" id="brightness_config" min="10" max="255" value="255">
 			</div>
 			<div data-role="fieldcontain">
+				<label for="time_zone_place">Time Zone</label>
+				<select onchange="zonePlaceChosen(this)" id="time_zone_place" data-mini="true">
+					<option value="">Other</option>
+				</select>
+			</div>
+			<div id="time_zone_manual" style="display: none;">
+			<div data-role="fieldcontain">
 				<label for="time_zone">Timezone Definition</label> <input maxlength="80"
 					onblur="elementBlur(this);return false;" type="text" id="time_zone"
 					data-mini="true" />
@@ -166,6 +326,7 @@
 			<p class="hint">Find your area in <a target="_blank" rel="noopener noreferrer" href="https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv">this list</a>
 			and copy the text from its second column, without the quotes, such as <code>EST5EDT,M3.2.0,M11.1.0</code>
 			for America/New_York. It tells the clock its offset from UTC and when daylight saving time starts and ends.</p>
+			</div>
 		</form>
 	</div>
 </div>

@@ -336,6 +336,11 @@
 		", signal * dBm": ", signal * dBm",
 		", back after * s": ", back after * s",
 		", back after * min": ", back after * min",
-		", not back": ", not back"
+		", not back": ", not back",
+		"Time Zone": "Time Zone",
+		"Other": "Other",
+		"Empty": "Empty",
+		"Clear log": "Clear log",
+		"MQTT connection lost": "MQTT connection lost"
 	}
 }
