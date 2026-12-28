@@ -74,7 +74,7 @@ There's no Save button. A change takes effect on the clock straight away, and th
   * **Four + Weather** shows today's forecast on the last display instead.
   * **Four + Picture** shows a picture from the slide show on the last display instead, changing every 10 seconds.
   * **Leading Zero** shows a 0 before single-digit hours, such as 09:30 rather than 9:30.
-* **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY or YY-MM-DD.
+* **Date Format** is shown when Display is Date: DD-MM-YY, MM-DD-YY, YY-MM-DD or DD.MM.YY. The displays show only the digits, so DD.MM.YY looks like DD-MM-YY there. The weather uses the same format for the dates under the forecast, and shows the dots.
 * **Clock Face Color** colors the clock face, so one white face is enough for every color. **Original** shows it as it is, **One Color** shows it in the color you choose below, and **Rainbow** gives each display a color of its own, which moves on every minute. **Random** gives a digit a new color whenever it changes. It works best with white faces. In others, every color becomes a shade of the new one. The weather and the slide show keep their colors. The clock remembers the choice for each clock face and goes back to it when you change to that face. A new face starts with Original. A backup only has the choice for the face in use.
 * **Display On** sets the hours the displays are on. Drag the two handles. In "7 - 23", the displays come on at 7:00 and go off at 23:00. If the two numbers are the same, the displays are always on.
 * **Off State** chooses what the displays do outside those hours: **Blank** turns them off, **Dim** carries on showing the same things more dimly, still cycling through the time, date and weather if Cycle Time, Date, Weather is set, and **Matrix** shows the digital rain animation, in the colors set on the [Screen Saver](#screen-saver) page.
@@ -129,7 +129,6 @@ The forecast comes from [OpenWeatherMap](https://openweathermap.org/), and a fre
 * **OpenWeatherMap API Key**: create an account and an API key, and paste it here. Once it's set, the web UI shows dots instead of the key. To change it, type the new one over them.
 * **Latitude** and **Longitude** are where the forecast is for, in degrees, such as 40.7128 and -74.0060 for New York. Map apps show them, for example when you right-click a place in Google Maps.
 * **Units**: **Imperial** for °F, or **Metric** for °C.
-* **Date Format** is the format of the dates under the forecast, the clock's own or a different one, such as DD.MM.YY.
 * **Text** chooses the color of the temperatures and dates. **Easy to read** is the foreground color, lightened if it's too dark to read, with a dark edge. **Exact color** is just the foreground color, and **White** is white with a dark edge.
 * **Get Weather** fetches the forecast now, which takes several seconds. The button is grey until it's done. **Status** above it is when the clock last fetched it, or why it couldn't, such as OpenWeather refusing the API key. After a failure it tries again every 3 minutes.
 * **Foreground Color** is the color of monochrome weather icons, such as the monochrome set, so you can match them to your clock face. Colored icon sets ignore it.
@@ -172,6 +171,7 @@ Connect the clock to an MQTT broker, such as Home Assistant's Mosquitto add-on, 
 * **Status** is whether the clock is connected to the broker, and if not, why.
 * **Broker IP Address** and **Broker Port**: the broker's address, and its port, usually 1883.
 * **User** and **Password**: the broker's login, if it has one. Once the password is set, the web UI shows dots instead of it. To change it, type the new one over them.
+* **Report as Disconnected After** is how many seconds the connection can be gone before the **Connection** entity in Home Assistant says so, from 30 to 3600. It starts at 120.
 * **Offer over MQTT** chooses what appears by itself in Home Assistant, or anything else that uses its MQTT discovery, such as openHAB. To keep its list short, only Clock, Display content, LEDs and Matrix are on by default, with one entity each, and a second for Clock, along with Connection. **Settings** are the set-and-forget ones, which Home Assistant lists under Configuration. What isn't there can still be changed in the web UI and over MQTT.
 
 If Home Assistant's MQTT integration uses the same broker, the clock appears in Home Assistant by itself, with what you've chosen under Offer over MQTT. Home Assistant lists them by name, so those that belong together start with the same word, such as Clock, Display or Weather. The main ones are three lights:
@@ -180,7 +180,7 @@ If Home Assistant's MQTT integration uses the same broker, the clock appears in 
 * **LEDs** is one light for the LEDs: on and off, brightness, color, and the pattern as its effect. Choosing a color while Rainbow or Aurora is on changes the pattern to Constant, as those two go through every color. Turning the Clock light off doesn't change it. It's off outside the Display On hours, unless Off State is Dim.
 * **Matrix** is one light for the matrix animation. Turning it on shows the matrix right away, and turning it off shows the clock again. Its brightness and color are the animation's, and its effect is one color or cycling through them all. Changing any of them turns it on, so you see what it looks like. It also shows when the screen saver has started the matrix, and turning it off stops the screen saver. It stays off while the clock is off, and on while it's the Clock page's Off State outside the Display On hours.
 
-**Connection** says whether the clock is connected. It's off once nothing has come from the clock for two minutes. When the connection drops, the other entities keep their last state instead of becoming unavailable, so a drop of a few seconds doesn't set off automations. What you change in Home Assistant during one doesn't reach the clock.
+**Connection** says whether the clock is connected. It's off once the clock has been gone for as long as **Report as Disconnected After** says, or up to half a minute longer. When the connection drops, the other entities keep their last state instead of becoming unavailable, so a drop of a few seconds doesn't set off automations. What you change in Home Assistant during one doesn't reach the clock.
 
 The pictures below are from before these, and have the older entities.
 

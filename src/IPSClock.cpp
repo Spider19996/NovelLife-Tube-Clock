@@ -348,6 +348,7 @@ void IPSClock::loop() {
 
                 switch (getDateFormat().value) {
                 case EURO:	// DD-MM-YY
+                case EURO_DOTS:	// DD.MM.YY, the same here as the digits have nothing between them
                     break;
                 case USA: // MM-DD-YY
                     day = now.tm_mon;

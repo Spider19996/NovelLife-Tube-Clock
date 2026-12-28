@@ -475,7 +475,6 @@ CompositeConfigItem buttonConfig("buttons", 0, buttonItems());
 #endif
 
 IRAMPtrArray<BaseConfigItem*> weatherTextSet {
-	&Weather::getWeatherDateFormat(),
 	&Weather::getWeatherText(),
 	0
 };
@@ -514,6 +513,14 @@ IRAMPtrArray<BaseConfigItem*> faceColorSet {
 
 CompositeConfigItem faceColorConfig("face_color", 0, faceColorSet);
 
+// Not in mqttSet or homeAssistantItems(), as settings have to be added after all those already stored
+IRAMPtrArray<BaseConfigItem*> connectionSet {
+	&MQTTBroker::getConnectionTimeout(),
+	0
+};
+
+CompositeConfigItem connectionConfig("connection", 0, connectionSet);
+
 // All configurations
 IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&globalConfig,
@@ -536,6 +543,7 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&homeAssistantConfig,
 	&diagnosticsConfig,
 	&faceColorConfig,
+	&connectionConfig,
 	0
 };
 
@@ -754,7 +762,7 @@ static const SettingStep settingSteps[] = {
 	{ NEXT_DIGITS, true, IPSClock::SIX, IPSClock::FOUR_WITH_SLIDESHOW, 1, "four_digit_display" },
 	{ NEXT_HOUR_FORMAT, true, 0, 1, 1, "hour_format" },
 	{ NEXT_LEADING_ZERO, true, 0, 1, 1, "leading_zero" },
-	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::ISO, 1, "date_format" },
+	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::ISO, 1, "date_format" },	// Not EURO_DOTS, which looks like EURO
 	{ NEXT_OFF_STATE, true, IPSClock::BLANK, IPSClock::MATRIX, 1, "dimming", "Off state", offStateNames },
 	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Screen saver", screenSaverNames },
 	{ NEXT_MATRIX_COLOR, true, 0, 255, 16, "matrix_hue" }
@@ -1217,7 +1225,6 @@ void clockTaskFn(void *pArg) {
 	Weather::getWeatherHue().setCallback(onWeatherColorChanged);
 	Weather::getWeatherSaturation().setCallback(onWeatherColorChanged);
 	Weather::getWeatherValue().setCallback(onWeatherColorChanged);
-	Weather::getWeatherDateFormat().setCallback(onWeatherColorChanged);
 	Weather::getWeatherText().setCallback(onWeatherColorChanged);
 	IPSClock::getDateFormat().setCallback(onWeatherColorChanged);	// The weather shows it too
 
@@ -2409,12 +2416,12 @@ String clockCallback() {
 
 // The MQTT page is sent everything but the password, and only whether there is one
 String mqttCallback() {
-	return passwordJSON(MQTTBroker::getPassword()) + "," + mqttBroker->statusJSON() + "," + homeAssistantConfig.toJSON(true);
+	return passwordJSON(MQTTBroker::getPassword()) + "," + mqttBroker->statusJSON() + "," + homeAssistantConfig.toJSON(true) + "," + connectionConfig.toJSON(true);
 }
 
 // The same for the weather page's API key
 String weatherCallback() {
-	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherStatusJSON() + "," + weatherTextConfig.toJSON(true);
+	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherStatusJSON() + ",\"weather_text\":" + Weather::getWeatherText().toJSON();
 }
 
 String wifiCallback() {
@@ -2897,6 +2904,14 @@ void setup() {
 	for (int i = 0; i < MQTTBroker::NUM_ENTITY_GROUPS; i++) {
 		MQTTBroker::getEntityGroups()[i].setCallback([](ConfigItem<boolean> &) { requestMqttDiscovery(); });
 	}
+	MQTTBroker::getConnectionTimeout().setCallback([](ConfigItem<int> &item) {
+		if (item.value < 30 || item.value > 3600) {	// Cleared on the web page, for example
+			item.value = 120;
+			item.put();
+			broadcastToWebUI(item);
+		}
+		requestMqttDiscovery();
+	});
 
 	IPSClock::getTimeZone().setCallback(onTimezoneChanged);
 

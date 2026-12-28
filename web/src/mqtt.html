@@ -55,6 +55,17 @@
 						type="password" id="mqtt_password" autocomplete="new-password"
 						data-mini="true" />
 				</div>
+				<div class="clearFloats"></div>
+				<div class="dispInlineLabel">
+					<label for="connection_timeout">Report as Disconnected After <span class="unit">(seconds)</span></label>
+				</div>
+				<div class="dispInline">
+					<!-- onchange, because each time it's set Home Assistant is sent everything again -->
+					<input maxlength="4"
+						onchange="elementBlur(this, 'Value must be from 30 to 3600')" type="text" inputmode="numeric" id="connection_timeout"
+						pattern="[3-9]\d|[1-9]\d\d|[12]\d\d\d|3[0-5]\d\d|3600"
+						data-mini="true" />
+				</div>
 			</div>
 			<fieldset data-role="collapsible" data-collapsed="false" data-iconpos="right" data-collapsed-icon="carat-d" data-expanded-icon="carat-u">
 				<legend>Offer over MQTT</legend>

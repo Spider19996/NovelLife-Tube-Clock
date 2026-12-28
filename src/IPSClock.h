@@ -26,7 +26,8 @@ public:
     enum DateFormat {
         EURO = 0,
         USA,
-        ISO
+        ISO,
+        EURO_DOTS
     };
 
     enum Display {
@@ -39,7 +40,7 @@ public:
     IPSClock();
 
     static IntConfigItem& getTimeOrDate() { static IntConfigItem time_or_date("time_or_date", TIME); return time_or_date; }	// time
-    static ByteConfigItem& getDateFormat() { static ByteConfigItem date_format("date_format", USA); return date_format; }			// mm-dd-yy, dd-mm-yy, yy-mm-dd
+    static ByteConfigItem& getDateFormat() { static ByteConfigItem date_format("date_format", USA); return date_format; }			// A DateFormat
     static ByteConfigItem& getSlideTransition() { static ByteConfigItem slide_transition("slide_transition", 0); return slide_transition; }	// 0 == random
     static BooleanConfigItem& getHourFormat() { static BooleanConfigItem hour_format("hour_format", true); return hour_format; }	// 12/24 hour
     static ByteConfigItem& getFourDigitDisplay() { static ByteConfigItem four_digit_display("four_digit_display", FOUR_WITH_WEATHER); return four_digit_display; }	// 6 or 4 digit clock or 4 digits + weather

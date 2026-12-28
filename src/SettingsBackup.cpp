@@ -82,6 +82,7 @@ static const Range ranges[] = {
 	{ "brightness_config", 10, 255 },
 	{ "screen_saver", 0, 1 },
 	{ "mqtt_port", 1, 65535 },
+	{ "connection_timeout", 30, 3600 },
 	{ "led_count", 6, 255 }
 };
 

@@ -45,8 +45,7 @@ static const char *const offHoursModes[] = { "Blank", "Dim", "Matrix", 0 };
 // Values match IPSClock::Display
 static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", "Four + Picture", 0 };
 // Values match IPSClock::DateFormat
-static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", 0 };
-static const char *const weatherDateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", "Same as the clock", 0 };
+static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", 0 };
 // Values match Weather::TextStyle
 static const char *const weatherTexts[] = { "Weather Color", "Readable", "White", 0 };
 // Values match IPSClock::FaceTint
@@ -117,7 +116,6 @@ static const Setting settings[] = {
     { NUMBER, "weather_saturation", "weather", "Weather Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "weather_value", "weather", "Weather Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
 
-    { SELECT, "weather_date_format", "weather_style", "Weather Date Format", "mdi:calendar", MQTTBroker::WEATHER, 0, 0, 0, weatherDateFormats },
     { SELECT, "weather_text", "weather_style", "Weather Text", "mdi:format-color-text", MQTTBroker::WEATHER, 0, 0, 0, weatherTexts },
 
     // Changing these fetches the weather again. The API key has no entity because it would have to be published.
@@ -968,7 +966,8 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     doc["ent_cat"] = "diagnostic";
     doc["dev_cla"] = "connectivity";
     doc["stat_t"] = connectedTopic;
-    doc["off_dly"] = 120;   // Seconds, several heartbeats
+    // Counts from the last heartbeat, which can be 30 s before the connection was lost
+    doc["off_dly"] = constrain(getConnectionTimeout().value, 30, 3600) + 30;
     publishDiscovery("binary_sensor", "connected", doc);
 
     client.publish(availabilityTopic, 2, true, "online");
