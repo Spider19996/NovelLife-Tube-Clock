@@ -3,6 +3,83 @@
             <script src="/theme.js"></script>
             <link rel="stylesheet" href="/secrets.css">
             <script src="/secrets.js"></script>
+            <script>
+			(function () {
+				var startReasons = { 1: "power on", 2: "reset", 3: "restarted by the clock", 4: "crashed", 5: "stopped responding", 6: "stopped responding", 7: "stopped responding", 9: "power supply too weak" };
+				var lostReasons = { 8: "disconnected by the clock", 200: "no signal from the router", 201: "network not found", 255: "the clock couldn't send" };
+
+				// Each part is an element of its own, so language.js can translate it
+				function showLog($cell, log) {
+					$cell.empty();
+					if (!log) {
+						$cell.text("Empty");
+						return;
+					}
+					log.split(";").reverse().forEach(function (line) {
+						if (!line) {
+							return;
+						}
+						var entry = line.split(",").map(Number);
+						var reason = entry[2];
+						var parts = [entry[0] ? new Date(entry[0] * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + " " : ""];
+						if (entry[1] == 0) {
+							parts.push("Started", ", " + (startReasons[reason] || "reason " + reason));
+						} else {
+							if (entry[1] == 2) {
+								parts.push("MQTT connection lost");
+							} else {
+								parts.push("Wi-Fi lost", ", " + (lostReasons[reason] || (reason < 10 ? "disconnected by the router" : "reason " + reason)));
+							}
+							if (entry[3]) {
+								parts.push(", signal " + entry[3] + " dBm");
+							}
+							parts.push(entry[4] == 0 ? ", not back" : entry[4] < 120 ? ", back after " + entry[4] + " s" : ", back after " + Math.round(entry[4] / 60) + " min");
+						}
+						var $line = $("<div>").appendTo($cell);
+						parts.forEach(function (part) {
+							$("<span>").text(part).appendTo($line);
+						});
+					});
+				}
+
+				// Asks for it each time, so it's up to date. The answer opens the popup, once it has its size.
+				var wanted = false;
+				window.askForLog = function (key) {
+					wanted = true;
+					safeSend("9:" + getPageId("Network") + ":" + key + ":");
+				};
+
+				// app.html would take the log for HTML
+				window.connectionLogReceived = function (log) {
+					showLog($("#connection_log"), log);
+					$("#clear_log").toggle(log != "");
+					if (wanted) {
+						wanted = false;
+						// In the middle of the page rather than the window, as the page cuts off what's beside it
+						var $page = $("#Network");
+						$("#connection_log_popup").popup("open", {
+							x: $page.offset().left + $page.width() / 2,
+							y: $(window).scrollTop() + $(window).height() / 2
+						});
+					}
+				};
+
+				if (!window.connectionLogPatched) {
+					window.connectionLogPatched = true;
+					var updateBeforeLog = window.updateElements;
+					window.updateElements = function (values) {
+						if (values && typeof values.connection_log == "string") {
+							if ($("#connection_log").length) {
+								connectionLogReceived(values.connection_log);
+							}
+							delete values.connection_log;
+						}
+						updateBeforeLog.call(this, values);
+					};
+					window.updateElements._infoPatched = updateBeforeLog._infoPatched;
+				}
+			})();
+            </script>
             <div data-role="header" data-position="fixed">
                 <h1>Network</h1>
 				<a href="#mainMenu" data-rel="main-menu-panel" class="ui-btn ui-btn-left ui-btn-icon-notext ui-icon-bars ui-corner-all"></a>
@@ -60,8 +137,15 @@
 							data-role="flipswitch" name="log_connections" id="log_connections"
 							data-on-text="On" data-off-text="Off"
 							data-wrapper-class="custom-label-flipswitch">
+						<a href="#" onclick="askForLog('get_connection_log');return false;" id="show_log" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Show log</a>
 					</div>
 					<input type="text" id="__hidden__" style="display:none"/>
                 </form>
+				<div data-role="popup" id="connection_log_popup" class="ui-content" data-overlay-theme="b" style="max-width:480px;">
+					<h3>Connection Log</h3>
+					<div id="connection_log" style="max-height:60vh; overflow-y:auto; margin-bottom:1em;"></div>
+					<a href="#" data-rel="back" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Close</a>
+					<a href="#" onclick="askForLog('clear_connection_log');return false;" id="clear_log" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Clear log</a>
+				</div>
             </div>
         </div>

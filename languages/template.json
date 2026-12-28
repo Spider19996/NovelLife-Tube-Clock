@@ -341,6 +341,7 @@
 		"Other": "Other",
 		"Empty": "Empty",
 		"Clear log": "Clear log",
+		"Show log": "Show log",
 		"MQTT connection lost": "MQTT connection lost"
 	}
 }

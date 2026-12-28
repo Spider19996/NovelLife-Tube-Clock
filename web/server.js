@@ -301,6 +301,8 @@ var sendMatrix = function(conn) {
 	sendValues(conn, 'sv.init.matrix', state[8]);
 }
 
+var connectionLog = "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255,-55,3;1798330000,0,4,0,0;1798340000,1,201,-80,900;1798345000,2,0,-60,13;0,1,15,0,0;";
+
 var state = {
 	"1": {
 		'time_or_date':  1,
@@ -370,8 +372,7 @@ var state = {
 		'wifi_ip_address' : "192.168.1.1",
 		'wifi_mac_address' : "0E:12:34:56:78",
 		'wifi_ssid' : "STC-Wonderful",
-		'wifi_signal' : "-67 dBm",
-		'connection_log' : "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255,-55,3;1798330000,0,4,0,0;1798340000,1,201,-80,900;1798345000,2,0,-60,13;0,1,15,0,0;"
+		'wifi_signal' : "-67 dBm"
 	},
 	"6": {
 		'hostname' : 'localhost',
@@ -519,9 +520,9 @@ wss.on('connection', function(conn) {
     		message = message.substring(message.indexOf(':')+1);
     		var screen = message.substring(0, message.indexOf(':'));
     		var pair = message.substring(message.indexOf(':')+1);
-    		if (pair.indexOf('clear_connection_log:') === 0) {
-    			state[5].connection_log = '';
-    			sendValues(conn, 'sv.update', { connection_log: '' });
+    		if (/^(get|clear)_connection_log:/.test(pair)) {
+    			connectionLog = pair.indexOf('clear') === 0 ? '' : connectionLog;
+    			sendValues(conn, 'sv.update', { connection_log: connectionLog });
     		} else if (pair.indexOf('get_weather:') === 0) {
     			// The clock takes several seconds too
     			state[7].weather_status = '<b class=status-busy>Fetching...</b>';

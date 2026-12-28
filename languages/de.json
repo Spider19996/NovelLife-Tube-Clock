@@ -341,6 +341,7 @@
 		"Other": "Andere",
 		"Empty": "Leer",
 		"Clear log": "Protokoll leeren",
+		"Show log": "Protokoll anzeigen",
 		"MQTT connection lost": "MQTT-Verbindung verloren"
 	}
 }

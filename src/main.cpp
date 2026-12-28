@@ -494,7 +494,7 @@ BaseConfigItem **homeAssistantItems() {
 
 CompositeConfigItem homeAssistantConfig("home_assistant", 0, homeAssistantItems());
 
-// Whether the Info page has a connection log, see ConnectionLog.h
+// Whether the clock keeps a connection log, see ConnectionLog.h
 BooleanConfigItem logConnections("log_connections", false);
 
 IRAMPtrArray<BaseConfigItem*> diagnosticsSet {
@@ -1520,7 +1520,6 @@ void infoCallback() {
 	wsInfoHandler.setDescription(manifest[0]);
 	wsInfoHandler.setRevision(manifest[1]);
 	wsInfoHandler.setUptime(uptime.uptime());
-	wsInfoHandler.setConnectionLog(logConnections ? ConnectionLog::toString() : String());
 
 #ifndef NO_RTC
 	const char* rtcState = rtcTimeSync->lostPower() ? "Check battery" : rtcTimeSync->getStats().lastFailedMessage.c_str();
@@ -1755,9 +1754,11 @@ void updateValue(int screen, String pair) {
 		setWeatherStatus(true, NULL);	// Straight away, the task waits a few seconds first
 		uint32_t value = WEATHER_UPDATE;
 		xQueueSend(weatherQueue, &value, 0);
-	} else if (_key == "clear_connection_log") {
-		ConnectionLog::clear();
-		broadcastUpdate("{\"type\":\"sv.update\",\"value\":{\"connection_log\":\"\"}}");
+	} else if (_key == "get_connection_log" || _key == "clear_connection_log") {
+		if (_key == "clear_connection_log") {
+			ConnectionLog::clear();
+		}
+		broadcastUpdate("{\"type\":\"sv.update\",\"value\":{\"connection_log\":\"" + ConnectionLog::toString() + "\"}}");
 	} else if (_key == "wifi_ap") {
 		setWiFiAP(value == "true" ? true : false);
 	}

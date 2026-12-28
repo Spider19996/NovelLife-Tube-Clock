@@ -4,7 +4,7 @@
 #include <Arduino.h>
 
 /*
- * Remembers the last times the clock started or lost Wi-Fi or the MQTT broker, and why, for the web UI's Info page.
+ * Remembers the last times the clock started or lost Wi-Fi or the MQTT broker, and why, for the web UI's Network page.
  * It's kept in flash, so it's still there after the clock has been unplugged.
  */
 namespace ConnectionLog {
@@ -17,7 +17,7 @@ namespace ConnectionLog {
 	void mqttConnected();
 	void mqttStopped();	// It's about to disconnect on purpose, which isn't worth an entry
 	void clear();		// For good, once save() has run
-	String toString();	// Oldest first: "time,type,reason,signal,seconds;", see info.html
+	String toString();	// Oldest first: "time,type,reason,signal,seconds;", see network.html
 }
 
 #endif /* CONNECTIONLOG_H_ */
