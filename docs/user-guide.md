@@ -56,7 +56,7 @@ At the top of every page:
 
 * The menu button, on the left, goes to the other pages. On a wide enough screen, the menu is always there on the left instead.
 * The **i** button opens the part of this guide for that page.
-* The theme button goes through light, dark, OLED, which is dark with a black background, and following your phone's or computer's light or dark setting. The browser remembers your choice.
+* The theme button goes through light, dark, OLED, which is dark with a black background, and following your phone's or computer's light or dark setting. It starts with OLED, and the browser remembers your choice.
 
 <img src="ui/menu.webp" alt="The menu" width="360">
 

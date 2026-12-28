@@ -1,5 +1,5 @@
-// The theme picked with the header's button, kept in the browser. Without one, theme.css follows the
-// browser's light or dark setting. The build inlines this into every settings page, so a
+// The theme picked with the header's button, kept in the browser. Without one, it's
+// OLED. The build inlines this into every settings page, so a
 // clock whose app.html is older than its firmware gets it too, and the new icon. It's a class on <html> rather than
 // data-theme, which jQuery Mobile would take for one of its own themes.
 
@@ -134,6 +134,7 @@ function applyTheme(theme, root, storage) {
 			// keeps the page dark until this script runs
 			storage.setItem('theme', theme === 'oled' ? 'dark' : theme);
 			storage.setItem('theme_oled', theme === 'oled' ? 'yes' : 'no');
+			storage.setItem('theme_auto', theme === 'auto' ? 'yes' : 'no');
 		} catch (e) {
 		}
 	}
@@ -158,11 +159,15 @@ function applyTheme(theme, root, storage) {
 		if (theme === 'dark' && localStorage.getItem('theme_oled') === 'yes') {
 			theme = 'oled';
 		}
+		// An app.html from before OLED was the default saves this without anyone choosing it
+		if (theme === 'auto' && localStorage.getItem('theme_auto') !== 'yes') {
+			theme = null;
+		}
 	} catch (e) {
 	}
 
 	if (theme !== 'light' && theme !== 'dark' && theme !== 'oled' && theme !== 'auto') {
-		theme = 'auto';
+		theme = 'oled';
 	}
 	applyTheme(theme, root);
 
