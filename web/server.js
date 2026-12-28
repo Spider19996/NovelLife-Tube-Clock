@@ -56,7 +56,7 @@ app.post('/upload_face', uploadHandler);
 // pages, and values aren't checked. MOCK_AP=1 answers as if over the clock's access point.
 var settingsPages = { clock: '1', leds: '2', faces: '3', mqtt: '4', network: '6', weather: '7', matrix: '8', buttons: '11' };
 var settingsSecrets = ['web_password', 'mqtt_password', 'weather_token', 'ap_password'];
-var settingsCareful = { hostname: 'hostname', web_user: 'login', web_password: 'login' };
+var settingsCareful = { hostname: 'hostname', web_password: 'login' };
 
 var isSetting = function(key) {
 	return !key.startsWith('set_icon_') && key != 'face_files';
@@ -155,7 +155,7 @@ app.post('/settings.json', express.json({ limit: '8kb' }), function (req, res) {
 		if (toChange.some(function (change) { return change.name == name; })) {
 			return;
 		}
-		if (name == 'ap_password' || (name == 'web_password' && !resulting('web_user')) || (name == 'mqtt_password' && !resulting('mqtt_host'))) {
+		if (name == 'ap_password' || (name == 'mqtt_password' && !resulting('mqtt_host'))) {
 			return;
 		}
 		report.blank.push(name);
@@ -205,38 +205,10 @@ app.use('/delete_face/', function (req, res) {
 	}
 });
 
-var secrets = ['web_password', 'ap_password', 'mqtt_password', 'weather_token'];
-var redactSecrets = false;
-
-var redactSecretValues = function(values) {
-	if (!redactSecrets) {
-		return values;
-	}
-
-	if (Array.isArray(values)) {
-		return values.map(redactSecretValues);
-	}
-
-	if (values !== null && typeof values === 'object') {
-		var redacted = {};
-		Object.keys(values).forEach(function(key) {
-			var value = values[key];
-			var isSecret = secrets.indexOf(key) !== -1;
-			var hasValue = typeof value === 'string' ? value.length > 0 : value !== null && typeof value !== 'undefined';
-			redacted[key] = isSecret && hasValue
-				? '*******'
-				: redactSecretValues(value);
-		});
-		return redacted;
-	}
-
-	return values;
-}
-
 var sendValues = function(conn, type, values) {
 	var json = JSON.stringify({
 		type: type,
-		value: redactSecretValues(values)
+		value: values
 	});
 	console.log(json);
 	conn.send(json);
@@ -279,7 +251,6 @@ var connectionLog = "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255
 var state = {
 	"1": {
 		'time_or_date':  1,
-		'date_format':  1,
 		'time_format':  true,
 		'leading_zero': false,
 		'four_digit_display': 2,
@@ -326,7 +297,6 @@ var state = {
 		'ha_clock_format' : false,
 		'ha_displays' : false,
 		'ha_animations' : false,
-		'ha_weather' : false,
 		'mqtt_status' : "<b class=status-off>Nicht verbunden</b>, der Broker antwortet nicht"
 	},
 	"5": {
@@ -346,10 +316,8 @@ var state = {
 	"6": {
 		'hostname' : 'localhost',
 		'time_server' : 'pool.ntp.org',
-		'web_user' : '',
 		'web_password' : 'abcd2345',
 		'ap_password' : 'secretsauce',
-		'redact_passwords' : false,
 		'log_connections' : false
 	},
 	"7": {
@@ -357,16 +325,16 @@ var state = {
 		"weather_status" : "<b class=status-on>Aktuell</b>, abgerufen um 14:32 Uhr",
 		"weather_latitude":"21.2",
 		"weather_longitude":"-37.1",
-		"units":"imperial",
-		'weather_text': 1,
 		'weather_hue': 255,
 		'weather_saturation': 200,
 		'weather_value': 210,
 		'set_icon_weather': 'To'
 	},
 	"8": {
-		'screen_saver' : '1',
 		'screen_saver_delay' : '53',
+		'matrix_hue_cycling': false,
+		'matrix_hue_cycle_time': 139,
+		'matrix_speed': 40,
 		'matrix_hue': 255,
 		'matrix_saturation': 200,
 		'matrix_value': 210,
@@ -383,10 +351,9 @@ var state = {
 }
 
 var broadcastUpdate = function(conn, field, value) {
-	var redactedValue = redactSecretValues({[field]: value})[field];
 	var json = JSON.stringify({
 		type: 'sv.update',
-		value: {[field]: redactedValue}
+		value: {[field]: value}
 	});
 	console.log(json);
 	try {
@@ -407,18 +374,6 @@ var updateValue = function(conn, screen, pair) {
 		value = JSON.parse(value);
 	} catch (e) {
 
-	}
-
-	if (key === 'redact_passwords') {
-		redactSecrets = value === true || value === 'true';
-		state[screen][key] = redactSecrets;
-		broadcastUpdate(conn, key, redactSecrets);
-		return;
-	}
-
-	if (redactSecrets && secrets.indexOf(key) !== -1 && value === '*******') {
-		broadcastUpdate(conn, key, state[screen][key]);
-		return;
 	}
 
 	state[screen][key] = value;

@@ -100,7 +100,7 @@ bool OpenWeatherMapWeatherService::sendRequest(WiFiClientSecure &client, const c
     }
 
     char url[255];
-    sprintf(url, "GET /data/2.5/%s?lat=%s&lon=%s&appid=%s&units=%s&cnt=%d HTTP/1.1", request, getLatitude().value.c_str(), getLongitude().value.c_str(), token, getUnits().value.c_str(), count);
+    sprintf(url, "GET /data/2.5/%s?lat=%s&lon=%s&appid=%s&units=metric&cnt=%d HTTP/1.1", request, getLatitude().value.c_str(), getLongitude().value.c_str(), token, count);
 
 #ifdef DEBUG_WEATHER_HTTP
     Serial.print("requesting URL: ");

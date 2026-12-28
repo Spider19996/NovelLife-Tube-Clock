@@ -41,18 +41,10 @@ IRAMPtrArray<const char*> MQTTBroker::displayStates {
 static const char *const ledPatterns[] = { "Dark", "", "Constant", "Rainbow", "Pulse", "Breath", "Aurora", 0 };
 // Values match IPSClock::Display
 static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", 0 };
-// Values match IPSClock::DateFormat
-static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", 0 };
-// Values match Weather::TextStyle
-static const char *const weatherTexts[] = { "Weather Color", "Readable", "White", 0 };
 // Values match IPSClock::FaceTint
 static const char *const faceTints[] = { "Original", "One Color", "Rainbow", "Random", 0 };
-// The web UI's choices
-static const char *const weatherUnits[] = { "Imperial", "Metric", 0 };
-
-// A TEXT_SELECT item holds the option in lower case rather than its index, e.g. "metric" for "Metric".
 // A COORDINATE item holds degrees as text.
-enum SettingType { NUMBER, SELECT, SWITCH, TEXT_SELECT, COORDINATE };
+enum SettingType { NUMBER, SELECT, SWITCH, COORDINATE };
 
 // A config item that Home Assistant shows as an entity, and that can be set with ~/set/<item name>
 struct Setting {
@@ -89,13 +81,12 @@ static const Setting settings[] = {
     { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, MQTTBroker::NO_ENTITY },
-    { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::ANIMATIONS, 12, 1200, "s" },
+    { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::ANIMATIONS, 1, 1200, "s" },
     { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::ANIMATIONS, 1, 50, "fps" },
 
     { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", MQTTBroker::CLOCK_FORMAT },
     { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
     { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, digitCounts },
-    { SELECT, "date_format", "clock", "Clock Date Format", "mdi:calendar", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, dateFormats },
     { SELECT, "face_tint", "face_color", "Clock Face Color", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, faceTints },
     { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
@@ -108,10 +99,7 @@ static const Setting settings[] = {
     { NUMBER, "weather_saturation", "weather", "Weather Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "weather_value", "weather", "Weather Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
 
-    { SELECT, "weather_text", "weather_style", "Weather Text", "mdi:format-color-text", MQTTBroker::WEATHER, 0, 0, 0, weatherTexts },
-
     // Changing these fetches the weather again. The API key has no entity because it would have to be published.
-    { TEXT_SELECT, "units", "weather", "Weather Units", "mdi:thermometer", MQTTBroker::WEATHER, 0, 0, 0, weatherUnits },
     { COORDINATE, "weather_latitude", "weather", "Weather Latitude", 0, MQTTBroker::NO_ENTITY, -90, 90, "°" },
     { COORDINATE, "weather_longitude", "weather", "Weather Longitude", 0, MQTTBroker::NO_ENTITY, -180, 180, "°" }
 };
@@ -164,7 +152,7 @@ BooleanConfigItem *MQTTBroker::getEntityGroups() {
     // In the order of EntityGroup. Few are on by default, to keep Home Assistant's list short.
     static BooleanConfigItem *const groups = new BooleanConfigItem[NUM_ENTITY_GROUPS] {
         { "ha_clock", true }, { "ha_content", true }, { "ha_leds", true }, { "ha_matrix", true }, { "ha_pictures", false },
-        { "ha_clock_format", false }, { "ha_displays", false }, { "ha_animations", false }, { "ha_weather", false }
+        { "ha_clock_format", false }, { "ha_displays", false }, { "ha_animations", false }
     };
 
     return groups;
@@ -311,7 +299,7 @@ void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessagePro
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
                 screenSaver->reset();
             } else if (!ipsClock->isPoweredOff()) {
-                screenSaver->start(true);
+                screenSaver->start();
             }
         } else if (strcmp(topic + topicIndex, matrixHSTopic + 1) == 0) {
             float hue, sat;
@@ -341,8 +329,6 @@ void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessagePro
                 config.commit();
                 ESP.restart();
             }
-        } else if (strcmp(topic + topicIndex, screenSaverModeTopic + 1) == 0) {
-            setConfigItem(ScreenSaver::getScreenSaver(), (const char*)mqttMessageBuffer);
         } else {
             setSetting(topic + topicIndex, (const char*)mqttMessageBuffer);
         }
@@ -362,18 +348,6 @@ void MQTTBroker::setConfigItem(BaseConfigItem &item, const char *value) {
 // Keeps the number in range like the web UI does, the rest of the clock assumes it is
 void MQTTBroker::setConfigNumber(BaseConfigItem &item, const char *value, int min, int max) {
     setConfigItem(item, String(constrain(atoi(value), min, max)).c_str());
-}
-
-// Ignores anything that isn't one of the options in lower case
-void MQTTBroker::setConfigOption(BaseConfigItem &item, const char *value, const char *const *options) {
-    for (int i = 0; options[i] != 0; i++) {
-        String option(options[i]);
-        option.toLowerCase();
-        if (option == value) {
-            setConfigItem(item, value);
-            return;
-        }
-    }
 }
 
 // Ignores anything that isn't a number in range. The weather service puts it straight into the request URL.
@@ -407,7 +381,7 @@ bool MQTTBroker::checkSetting(const char *item, const String &value, String &why
         if (setting.type == SWITCH) {
             why = "Muss true oder false sein";
             return value == "true" || value == "false";
-        } else if (setting.type == TEXT_SELECT || setting.type == SELECT) {
+        } else if (setting.type == SELECT) {
             why = "Muss eins davon sein: ";
             const char *separator = "";
             for (int i = 0; setting.options[i] != 0; i++) {
@@ -415,20 +389,11 @@ bool MQTTBroker::checkSetting(const char *item, const String &value, String &why
                 if (option.length() == 0) {
                     continue;   // Can't be selected
                 }
-                if (setting.type == TEXT_SELECT) {
-                    option.toLowerCase();
-                    if (option == value) {
-                        return true;
-                    }
-                    why += separator;
-                    why += option;
-                } else {
-                    if (toWholeNumber(value, number) && number == i) {
-                        return true;
-                    }
-                    why += separator;
-                    why += String(i) + " (" + option + ")";
+                if (toWholeNumber(value, number) && number == i) {
+                    return true;
                 }
+                why += separator;
+                why += String(i) + " (" + option + ")";
                 separator = ", ";
             }
             return false;
@@ -472,8 +437,6 @@ void MQTTBroker::setSetting(const char *topic, const char *value) {
         if (strcmp(name, setting.item) == 0) {
             if (setting.type == SWITCH) {
                 setConfigItem(*item, value);    // "true", anything else is false
-            } else if (setting.type == TEXT_SELECT) {
-                setConfigOption(*item, value, setting.options);
             } else if (setting.type == COORDINATE) {
                 setConfigCoordinate(*item, value, setting.min, setting.max);
             } else {
@@ -731,25 +694,6 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     JsonDocument doc;
 
-    if (isShown(DISPLAYS)) {
-        doc["name"] = "Screen Saver Mode";
-        doc["ent_cat"] = "config";
-        doc["icon"] = "mdi:matrix";
-        doc["stat_t"] = "~/persistent/state";
-        doc["cmd_t"] = screenSaverModeTopic;
-        // The clock task treats anything other than 0 (ScreenSaver::BLANK) as Matrix
-        doc["val_tpl"] = "{{ 'Blank' if value_json.matrix.screen_saver == 0 else 'Matrix' }}";
-        doc["command_template"] = "{{ 0 if value == 'Blank' else 1 }}";
-
-        JsonArray modeArray = doc["options"].to<JsonArray>();
-        modeArray.add("Blank");
-        modeArray.add("Matrix");
-
-        publishDiscovery("select", "screen_saver_mode", doc);
-    } else {
-        removeEntity("select", "screen_saver_mode");
-    }
-
     doc["name"] = "LEDs";
     doc["icon"] = "mdi:television-ambient-light";
     doc["cmd_t"] = ledsStateTopic;
@@ -890,15 +834,6 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
         doc["pl_on"] = "true";
         doc["pl_off"] = "false";
         doc["val_tpl"] = String("{{ 'true' if ") + value + " else 'false' }}";
-    } else if (setting.type == TEXT_SELECT) {
-        // The options are single capitalized words, so capitalize turns "metric" back into "Metric"
-        component = "select";
-        JsonArray optArray = doc["options"].to<JsonArray>();
-        for (int i = 0; setting.options[i] != 0; i++) {
-            optArray.add(setting.options[i]);
-        }
-        doc["val_tpl"] = String("{{ ") + value + " | capitalize }}";
-        doc["command_template"] = "{{ value | lower }}";
     } else {
         // e.g. {{ ['Six','Four AM/PM'][value_json.clock.four_digit_display] }} and {{ {'Six':0,'Four AM/PM':1}[value] }}
         component = "select";

@@ -5,29 +5,17 @@
 
 class ScreenSaver {
 public:
-	enum Mode {
-		BLANK = 0,
-		MATRIX = 1
-	};
-
 	ScreenSaver() : resetTime(0), changeCallback([](bool) {}) {
 	}
 
-    static ByteConfigItem& getScreenSaver() { static ByteConfigItem screen_saver("screen_saver", 1); return screen_saver; }
     static IntConfigItem& getScreenSaverDelay() { static IntConfigItem screen_saver_delay("screen_saver_delay", 20); return screen_saver_delay; }
 
 	unsigned long getDelayMs() {
 		return getScreenSaverDelay() * 60000;
 	}
 
-    // With the matrix, even if the screen saver is blank otherwise
-    void start(bool withMatrix = false) {
-        forceMatrix = withMatrix;
+    void start() {
         forceOn = true;
-    }
-
-    bool isMatrix() {
-        return forceMatrix || getScreenSaver() != BLANK;
     }
 
 	bool isOn() {
@@ -55,7 +43,6 @@ public:
         bool wasOn = isOn();
 
 		forceOn = false;
-		forceMatrix = false;
 
 		resetTime = millis();	// Sensor will stay high while movement is detected
 
@@ -70,7 +57,6 @@ private:
 	bool wasOff = true;
 	unsigned long resetTime;
 	bool forceOn = false;
-	bool forceMatrix = false;
 };
 
 #endif /* _IPS_SCREEN_SAVER_H_ */

@@ -1,4 +1,48 @@
 <div data-role="page" id="Weather">
+	<script>
+	// The browser asks OpenWeatherMap for places. The clock only gets and stores the coordinates.
+	function searchPlace() {
+		var place = $("#weather_place").val().trim();
+		var key = $("#weather_token").val();
+		var $results = $("#place_results").empty();
+		function say(text) {
+			$results.empty().append($("<p>").text(text));
+		}
+		if (!place) {
+			return;
+		}
+		if (!key) {
+			say("Dafür braucht es zuerst den API-Schlüssel");
+			return;
+		}
+		say("Suche ...");
+		fetch("https://api.openweathermap.org/geo/1.0/direct?limit=5&q=" + encodeURIComponent(place.replace(/\s*,\s*/g, ",")) + "&appid=" + encodeURIComponent(key)).then(function (response) {
+			if (!response.ok) {
+				say(response.status == 401 ? "Der API-Schlüssel ist ungültig" : "Suche fehlgeschlagen (Fehler " + response.status + ")");
+				return;
+			}
+			return response.json().then(function (places) {
+				if (!places.length) {
+					say("Nichts gefunden");
+					return;
+				}
+				$results.empty();
+				places.forEach(function (found) {
+					var name = [found.local_names && found.local_names.de || found.name, found.state, found.country].filter(Boolean).join(", ");
+					$('<a href="#" class="ui-btn ui-mini ui-corner-all">').text(name).on("click", function () {
+						safeSend("9:" + getPageId("Weather") + ":weather_latitude:" + found.lat.toFixed(4));
+						safeSend("9:" + getPageId("Weather") + ":weather_longitude:" + found.lon.toFixed(4));
+						$("#place_name").text(name);
+						$results.empty();
+						return false;
+					}).appendTo($results);
+				});
+			});
+		}).catch(function () {
+			say("OpenWeatherMap ist nicht erreichbar");
+		});
+	}
+	</script>
 	<div data-role="header" data-position="fixed">
 		<h1>Wetter</h1>
 		<a href="#mainMenu" data-rel="main-menu-panel" class="ui-btn ui-btn-left ui-btn-icon-notext ui-icon-bars ui-corner-all"></a>
@@ -7,7 +51,6 @@
 		<form action="/set_weather" method="POST" id="weather_form">
 			<div data-role="fieldcontain">
 				<label for="weather_token">OpenWeatherMap-API-Schlüssel</label>
-				<!-- onchange, because the clock only sends a placeholder for the key -->
 				<input maxlength="63"
 					onchange="elementBlur(this, 'Nur Buchstaben und Ziffern')" pattern="[A-Za-z0-9]*"
 					type="password" id="weather_token" autocomplete="new-password"
@@ -17,46 +60,13 @@
 			<p class="hint">Einen API-Schlüssel gibt es <a target="_blank" rel="noopener noreferrer" href="https://openweathermap.org/">hier</a>
 			kostenlos</p>
 			<div data-role="fieldcontain">
-				<div class="clearFloats"></div>
-				<div class="dispInlineLabel">
-					<label for="weather_latitude">Breitengrad</label>
-				</div>
-				<div class="dispInline">
-					<input maxlength="10"
-						onblur="elementBlur(this)" type="number" id="weather_latitude" step="0.01"
-						data-mini="true" />
-				</div>
-				<div class="clearFloats"></div>
-				<div class="dispInlineLabel">
-					<label for="weather_longitude">Längengrad</label>
-				</div>
-				<div class="dispInline">
-					<input maxlength="10"
-						onblur="elementBlur(this)" type="number" id="weather_longitude" step="0.01"
-						data-mini="true" />
-				</div>
-				<div class="clearFloats"></div>
-				<div class="dispInlineLabel">
-					<label for="units">Einheiten</label>
-				</div>
-				<div class="dispInline">
-					<select onchange="elementChange(this)" type="picklist" id="units" data-mini="true" data-native-menu="false">
-						<option value="imperial">Imperial (°F)</option>
-						<option value="metric">Metrisch (°C)</option>
-					</select>
-				</div>
-				<div class="clearFloats"></div>
-				<div class="dispInlineLabel">
-					<label for="weather_text">Text</label>
-				</div>
-				<div class="dispInline">
-					<select onchange="elementChange(this)" type="picklist" id="weather_text" data-mini="true" data-native-menu="false">
-						<option value="1">Gut lesbar</option>
-						<option value="0">Genaue Farbe</option>
-						<option value="2">Weiß</option>
-					</select>
-				</div>
+				<label for="weather_place">Ort suchen</label>
+				<input type="text" id="weather_place" maxlength="60" placeholder="z. B. Bremen oder Bremen, DE" autocomplete="off" data-mini="true"
+					onkeydown="if (event.key == 'Enter') { event.preventDefault(); searchPlace(); }" />
 			</div>
+			<input onclick="searchPlace()" data-mini="true" id="search_place" type="button" value="Suchen"/>
+			<div id="place_results"></div>
+			<p>Standort: <span id="place_name"></span> <span class="hint">(<span id="weather_latitude">...</span>, <span id="weather_longitude">...</span>)</span></p>
 			<div data-role="fieldcontain">
 				<p>Status: <span id="weather_status">...</span></p>
 				<input onclick="elementChange(this, true)" data-mini="true" id="get_weather" type="button" value="Wetter abrufen"/>

@@ -23,7 +23,7 @@ public:
         // Listed with the device's controls
         CLOCK_LIGHT, CONTENT, LEDS, MATRIX_LIGHT, PICTURES,
         // Listed with its configuration
-        CLOCK_FORMAT, DISPLAYS, ANIMATIONS, WEATHER,
+        CLOCK_FORMAT, DISPLAYS, ANIMATIONS,
         NUM_ENTITY_GROUPS,
         NO_ENTITY   // Part of a light, or set once in the web UI. It still has its topic.
     };
@@ -56,7 +56,6 @@ private:
     void setSetting(const char *topic, const char *value);
     void setConfigItem(BaseConfigItem &item, const char *value);
     void setConfigNumber(BaseConfigItem &item, const char *value, int min, int max);
-    void setConfigOption(BaseConfigItem &item, const char *value, const char *const *options);
     void setConfigCoordinate(BaseConfigItem &item, const char *value, int min, int max);
 
     void onFileMessage(const char *path, const uint8_t *payload, size_t length, size_t index, size_t total_length);
@@ -76,8 +75,6 @@ private:
     const char* powerTopic = "~/set/power";
     const char* screenSaverTopic = "~/set/screen_saver";
     const char* brightnessTopic = "~/set/brightness";
-    // Not ~/set/screen_saver, the config item's name, because the screen saver switch already uses that
-    const char* screenSaverModeTopic = "~/set/screen_saver_mode";
     const char* displayTopic = "~/set/display";
 
     const char* customDataTopic = "~/set/custom";

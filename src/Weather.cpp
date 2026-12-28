@@ -35,17 +35,14 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
 
     uint16_t rgb565 = hsv2rgb565(getWeatherHue(), getWeatherSaturation(), getWeatherValue());
 
-    // Dark or strongly colored text is hard to read, above all the date, so unless it's to be exactly the
-    // weather color, it's lighter and has a dark edge
-    uint8_t textStyle = getWeatherText();
-    uint16_t TEMP_COLOR = tfts->dimColor(textStyle == WHITE ? TFT_WHITE : textStyle == WEATHER_COLOR ? rgb565 : readable565(rgb565));
-    auto drawText = [&sprite, textStyle, TEMP_COLOR](const char *text, int x, int y) {
-        if (textStyle != WEATHER_COLOR) {
-            sprite.setTextColor(TFT_BLACK);
-            for (int dx = -2; dx <= 2; dx += 2) {
-                for (int dy = -2; dy <= 2; dy += 2) {
-                    sprite.drawString(text, x + dx, y + dy);
-                }
+    // Dark or strongly colored text is hard to read, above all the date, so it's
+    // lighter than the weather color and has a dark edge
+    uint16_t TEMP_COLOR = tfts->dimColor(readable565(rgb565));
+    auto drawText = [&sprite, TEMP_COLOR](const char *text, int x, int y) {
+        sprite.setTextColor(TFT_BLACK);
+        for (int dx = -2; dx <= 2; dx += 2) {
+            for (int dy = -2; dy <= 2; dy += 2) {
+                sprite.drawString(text, x + dx, y + dy);
             }
         }
         sprite.setTextColor(TEMP_COLOR);
@@ -136,26 +133,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
         suseconds_t uSec;
         pTimeSync->getLocalTime(&now, &uSec);
 
-        uint8_t day = now.tm_mday;
-        uint8_t month = now.tm_mon;
-        uint8_t year = now.tm_year % 100;
-
-        uint8_t format = IPSClock::getDateFormat();
-        switch (format) {
-        case IPSClock::EURO:	// DD-MM-YY
-        case IPSClock::EURO_DOTS:	// DD.MM.YY
-            break;
-        case IPSClock::USA: // MM-DD-YY
-            day = now.tm_mon;
-            month = now.tm_mday;
-            break;
-        default: // YY-MM-DD
-            day = now.tm_year;
-            year = now.tm_mday;
-            break;
-        }
-
-        sprintf(txt, format == IPSClock::EURO_DOTS ? "%02d.%02d.%02d" : "%02d-%02d-%02d", day, month, year);
+        sprintf(txt, "%02d.%02d.%02d", now.tm_mday, now.tm_mon, now.tm_year % 100);
 
         sprite.setTextDatum(BC_DATUM);
 

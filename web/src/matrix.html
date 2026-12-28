@@ -7,54 +7,40 @@
                 <form action="/set_matrix" method="POST" id="matrix_form">
 					<label for="screen_saver_delay">Verzögerung <span class="unit">(Minuten, 0 = nie)</span></label>
 					<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="screen_saver_delay" id="screen_saver_delay" min="0" max="120" value="20">
-					<div class="clearFloats"></div>
-					<div class="dispInlineLabel">
-						<label>Modus</label>
-					</div>
-					<div class="dispInline">
-						<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="screen_saver">
-							<input onchange="elementChange(this);setVisibility('matrix_container', this, ['1']);" type="radio" name="screen_saver" id="screen_saver_off" value="0">
-							<label for="screen_saver_off">Schwarz</label>
-							<input onchange="elementChange(this);setVisibility('matrix_container', this, ['1']);" type="radio" name="screen_saver" id="screen_saver_matrix" value="1">
-							<label for="screen_saver_matrix">Matrix</label>
-						</fieldset>
-					</div>
-					<div id="matrix_container" style="display: none;">
-						<div data-role="fieldcontain">
-							<label for="matrix_speed">Tempo der Animation <span class="unit">(Bilder pro Sekunde)</span></label>
-							<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="matrix_speed" id="matrix_speed" min="1" max="50" value="40">
-							<div class="clearFloats"></div>
-							<div class="dispInlineLabel">
-								<label for="matrix_hue_cycling">Farbwechsel</label>
-							</div>
-							<div class="dispInline">
-								<input onchange="setVisibility('mct_container', this, [true]);elementChange(this)" type="checkbox"
-									data-role="flipswitch" name="matrix_hue_cycling" id="matrix_hue_cycling"
-									data-on-text="Ja" data-off-text="Nein"
-									data-wrapper-class="custom-label-flipswitch">
-							</div>
-							<div id="mct_container" style="display: block;">
-								<div class="clearFloats"></div>
-								<label for="matrix_hue_cycle_time">Dauer des Farbwechsels <span class="unit">(Sekunden)</span></label>
-								<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="matrix_hue_cycle_time" id="matrix_hue_cycle_time" min="12" max="1200" value="139">
-							</div>
-						</div>
+					<div data-role="fieldcontain">
+						<label for="matrix_speed">Tempo der Animation <span class="unit">(Bilder pro Sekunde)</span></label>
+						<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="matrix_speed" id="matrix_speed" min="1" max="50" value="40">
 						<div class="clearFloats"></div>
-						<fieldset id="matrix_colors" data-collapsed="false" data-role="collapsible" data-iconpos="right" data-collapsed-icon="carat-d" data-expanded-icon="carat-u">
-							<legend>Farben</legend>
-							<label for="matrix_hue">Farbton</label>
-							<input data-wrapper-class="hue" onchange="throttleElementChange(this, 100)" type="range" name="matrix_hue" id="matrix_hue" min="0" max="255" value="85">
+						<div class="dispInlineLabel">
+							<label for="matrix_hue_cycling">Farbwechsel</label>
+						</div>
+						<div class="dispInline">
+							<input onchange="setVisibility('mct_container', this, [true]);elementChange(this)" type="checkbox"
+								data-role="flipswitch" name="matrix_hue_cycling" id="matrix_hue_cycling"
+								data-on-text="Ja" data-off-text="Nein"
+								data-wrapper-class="custom-label-flipswitch">
+						</div>
+						<div id="mct_container" style="display: block;">
 							<div class="clearFloats"></div>
-							<label for="matrix_saturation">Sättigung</label>
-							<input data-wrapper-class="saturation" onchange="throttleElementChange(this, 100)" type="range" name="matrix_saturation" id="matrix_saturation" min="0" max="255" value="255">
-							<div class="clearFloats"></div>
-							<label for="matrix_value">Helligkeit</label>
-							<input data-wrapper-class="value" onchange="throttleElementChange(this, 100)" type="range" name="matrix_value" id="matrix_value" min="0" max="255" value="255">
-							<div class="dispInline">
-								<input data-wrapper-class="spectrum" class="color_picker" maxlength="1" type='text' id="matrix_color_picker" />
-							</div>
-						</fieldset>
+							<label for="matrix_hue_cycle_time">Dauer des Farbwechsels <span class="unit">(Sekunden)</span></label>
+							<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="matrix_hue_cycle_time" id="matrix_hue_cycle_time" min="1" max="1200" value="139">
+						</div>
 					</div>
+					<div class="clearFloats"></div>
+					<fieldset id="matrix_colors" data-collapsed="false" data-role="collapsible" data-iconpos="right" data-collapsed-icon="carat-d" data-expanded-icon="carat-u">
+						<legend>Farben</legend>
+						<label for="matrix_hue">Farbton</label>
+						<input data-wrapper-class="hue" onchange="throttleElementChange(this, 100)" type="range" name="matrix_hue" id="matrix_hue" min="0" max="255" value="85">
+						<div class="clearFloats"></div>
+						<label for="matrix_saturation">Sättigung</label>
+						<input data-wrapper-class="saturation" onchange="throttleElementChange(this, 100)" type="range" name="matrix_saturation" id="matrix_saturation" min="0" max="255" value="255">
+						<div class="clearFloats"></div>
+						<label for="matrix_value">Helligkeit</label>
+						<input data-wrapper-class="value" onchange="throttleElementChange(this, 100)" type="range" name="matrix_value" id="matrix_value" min="0" max="255" value="255">
+						<div class="dispInline">
+							<input data-wrapper-class="spectrum" class="color_picker" maxlength="1" type='text' id="matrix_color_picker" />
+						</div>
+					</fieldset>
 	   			</form>
     		</div>
         </div>

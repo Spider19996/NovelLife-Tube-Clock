@@ -191,11 +191,14 @@ boolean DigitalRainAnimation::loop()
   uint32_t currentTime = millis();
 
   if (getMatrixHueCycling()) {
-    cycleMs = getMatrixHueCycleTime() * 1000UL / 255;
-    if (currentTime - lastCycleTime >= cycleMs) {
-      lastCycleTime = currentTime;
+    // Fast cycling skips hues, as this isn't called often enough to show each one
+    uint32_t cycleMs = max((int)getMatrixHueCycleTime(), 1) * 1000UL;
+    uint32_t elapsed = currentTime - lastCycleTime;
+    uint32_t hues = elapsed < cycleMs ? elapsed * 256 / cycleMs : 1;  // Longer if it wasn't showing
+    if (hues > 0) {
+      lastCycleTime = elapsed < cycleMs ? lastCycleTime + hues * cycleMs / 256 : currentTime;
       IntConfigItem& hue = getMatrixHue();
-      hue = (hue + 1) % 256;
+      hue = (hue + hues) % 256;
       // Each notify is sent to the web UI and MQTT, which can't keep up with fast cycling
       if (currentTime - lastNotifyTime >= 1000) {
         lastNotifyTime = currentTime;

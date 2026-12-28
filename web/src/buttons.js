@@ -6,9 +6,9 @@ var buttonActions = {
 		[6, 'Vorherige Anzeige'], [7, 'Wechsel an/aus'], [12, 'Displays an/aus'], [13, 'Heller'], [14, 'Dunkler']],
 	'Dateien': [[8, 'Menü öffnen'], [9, 'Nächstes Ziffernblatt'], [10, 'Vorheriges Ziffernblatt']],
 	'LEDs': [[15, 'LEDs an/aus'], [16, 'Nächstes Muster'], [17, 'Nächste Farbe'], [18, 'LEDs heller'], [19, 'LEDs dunkler']],
-	'Uhrzeit und Datum': [[20, 'Nächste Ziffernanzahl'], [21, '12/24 Stunden'], [22, 'Führende Null an/aus'], [23, 'Nächstes Datumsformat']],
-	'Wetter': [[28, 'Wetter jetzt abrufen'], [27, 'Imperial/metrisch']],
-	'Bildschirmschoner': [[11, 'Bildschirmschoner starten'], [25, 'Nächster Bildschirmschoner'], [26, 'Nächste Matrix-Farbe']],
+	'Uhrzeit': [[20, 'Nächste Ziffernanzahl'], [21, '12/24 Stunden'], [22, 'Führende Null an/aus']],
+	'Wetter': [[28, 'Wetter jetzt abrufen']],
+	'Bildschirmschoner': [[11, 'Bildschirmschoner starten'], [26, 'Nächste Matrix-Farbe']],
 	'Uhr': [[29, 'IP-Adresse zeigen']]
 };
 

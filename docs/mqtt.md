@@ -39,7 +39,7 @@ curl -d value=12:34 http://<clock>/custom
 curl -d value=clear http://<clock>/custom
 ```
 
-`curl http://<clock>/custom` replies with the text being shown. If the web UI has a login, add it with `-u <user>:<password>`. Over MQTT, publish the text to `clock/<id>/set/custom`, for example with Home Assistant's `mqtt.publish` action, as it has no entity.
+`curl http://<clock>/custom` replies with the text being shown. If the web UI has a login, add it with `--digest -u x:<password>`, where the user can be anything. Over MQTT, publish the text to `clock/<id>/set/custom`, for example with Home Assistant's `mqtt.publish` action, as it has no entity.
 
 ## Uploading files over MQTT
 

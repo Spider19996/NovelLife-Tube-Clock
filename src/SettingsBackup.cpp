@@ -36,19 +36,16 @@ extern CompositeConfigItem rootConfig;
 extern EEPROMConfig config;
 extern String chipId;
 extern StringConfigItem hostName;
-extern StringConfigItem webUser;
 extern SemaphoreHandle_t wsMutex;
 extern SemaphoreHandle_t memMutex;
-extern const char *passwordPlaceholder;
 bool validHostname(const String &name);
-bool validLogin(const StringConfigItem &item, const String &value);
 
 // So a file can be recognised, and told apart from one a later version writes differently
 static const char *const fileType = "EleksTubeIPS settings";
 static const int fileFormat = 1;
 
-// Never in a backup. A restore only changes them if the file has them: empty, or the web UI's placeholder,
-// leaves them as they are.
+// Never in a backup. A restore only changes them if the file has them: empty leaves
+// them as they are.
 static const char *const secrets[] = { "web_password", "mqtt_password", "weather_token", "ap_password", 0 };
 
 // Settings that could lock someone out of the clock, or make it clash with the clock a file came from. The
@@ -65,7 +62,6 @@ static const CarefulSetting carefulSettings[] = {
 	{ "static_subnet", "address" },
 	{ "static_dns1", "address" },
 	{ "static_dns2", "address" },
-	{ "web_user", "login" },
 	{ "web_password", "login" }
 };
 
@@ -80,7 +76,6 @@ struct Range {
 static const Range ranges[] = {
 	{ "time_or_date", IPSClock::TIME, IPSClock::WEATHER },
 	{ "brightness_config", 10, 255 },
-	{ "screen_saver", 0, 1 },
 	{ "mqtt_port", 1, 65535 },
 	{ "connection_timeout", 30, 3600 }
 };
@@ -328,7 +323,7 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 		return MQTTBroker::checkSetting(name, value, why) ? RESTORE : REFUSE;
 	}
 
-	// Text. A stored setting stops at the first character that isn't ASCII, see validLogin() in main.cpp.
+	// Text. A stored setting stops at the first character that isn't ASCII, see validPassword() in main.cpp.
 	if (value.length() > item->maxSize) {
 		why = String("Höchstens ") + item->maxSize + " Zeichen";
 		return REFUSE;
@@ -345,9 +340,6 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 	if (item == &hostName) {
 		why = "Nur Buchstaben, Ziffern und Bindestriche, kein Bindestrich am Anfang oder Ende";
 		return validHostname(value) ? RESTORE : REFUSE;
-	} else if (item == &webUser) {
-		why = "Nur Buchstaben, Ziffern und . _ - @";
-		return validLogin(webUser, value) ? RESTORE : REFUSE;
 	} else if (strcmp(name, "ap_password") == 0) {
 		why = "Muss 8 bis 63 Zeichen haben";
 		return value.length() >= 8 ? RESTORE : REFUSE;
@@ -499,7 +491,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 			}
 
 			bool secret = isSecret(name);
-			if (secret && (value.length() == 0 || value == passwordPlaceholder)) {
+			if (secret && value.length() == 0) {
 				continue;	// Stays as it is
 			}
 
@@ -543,7 +535,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	}
 
 	// Secrets the file left empty, which the page can ask for: those it has are all in toChange. Not a password
-	// for a login or broker that won't be used.
+	// for a broker that won't be used.
 	JsonArray blank = report["blank"].to<JsonArray>();
 	for (int i = 0; secrets[i] != 0; i++) {
 		const char *name = secrets[i];
@@ -556,9 +548,6 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 		}
 		if (strcmp(name, "ap_password") == 0) {
 			continue;	// The clock always has one, and the Network page shows it
-		}
-		if (strcmp(name, "web_password") == 0 && resultingValue("web_user", toChange).length() == 0) {
-			continue;
 		}
 		if (strcmp(name, "mqtt_password") == 0 && resultingValue("mqtt_host", toChange).length() == 0) {
 			continue;
@@ -574,7 +563,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	String password = wifi["password"] | "";
 	if (!wifi.isNull()) {
 		report["wifi_ssid"] = ssid;
-		if (password.length() == 0 || password == passwordPlaceholder) {
+		if (password.length() == 0) {
 			if (onAP && ssid.length() > 0) {
 				blank.add("wifi");
 			}

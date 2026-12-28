@@ -276,25 +276,11 @@ void IPSClock::loop() {
                 tfts->setDigit(HOURS_TENS, digitToName[hour / 10], TFTs::yes);
             }
         } 
-        // Display Date: 
+        // Display Date, DD.MM.YY
         else if (getTimeOrDate().value == DATE) {
             uint8_t day = now.tm_mday;
             uint8_t month = now.tm_mon;
             uint8_t year = now.tm_year;
-
-            switch (getDateFormat().value) {
-            case EURO:	// DD-MM-YY
-            case EURO_DOTS:	// DD.MM.YY, the same here as the digits have nothing between them
-                break;
-            case USA: // MM-DD-YY
-                day = now.tm_mon;
-                month = now.tm_mday;
-                break;
-            default: // YY-MM-DD
-                day = now.tm_year;
-                year = now.tm_mday;
-                break;
-            }
 
             // refresh starting on 'seconds'
             tfts->setDigit(SECONDS_ONES, digitToName[year % 10], TFTs::yes);

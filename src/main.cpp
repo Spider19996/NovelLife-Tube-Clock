@@ -146,14 +146,11 @@ bool staticAddressChanged = false;
 
 StringConfigItem timeServer("time_server", 63, "pool.ntp.org");	// A name or an IP address
 
-// The web UI login, see WebLoginHandler. The clock only asks for it when both are set.
-StringConfigItem webUser("web_user", 31, "");
+// The web UI login, see WebLoginHandler. The clock only asks for it when it is set.
 StringConfigItem webPassword("web_password", 63, "");
 
 // Each clock makes up its own, see initFromEEPROM(). Upstream used "secretsauce" on every clock.
 StringConfigItem apPassword("ap_password", 63, "");
-
-BooleanConfigItem redactPasswords("redact_passwords", false);
 
 enum WEATHER_MESSAGE {
 	WEATHER_UPDATE = 1,
@@ -216,7 +213,6 @@ size_t fsFreeBytes() {
 // Clock config
 IRAMPtrArray<BaseConfigItem*> clockSet {
 	// Clock
-	&IPSClock::getDateFormat(),
 	&IPSClock::getTimeOrDate(),
 	&IPSClock::getHourFormat(),
 	&IPSClock::getLeadingZero(),
@@ -257,7 +253,6 @@ IRAMPtrArray<BaseConfigItem*> weatherSet {
     &WeatherService::getWeatherToken(),
     &WeatherService::getLatitude(),
     &WeatherService::getLongitude(),
-    &WeatherService::getUnits(),
 	&Weather::getWeatherHue(),
 	&Weather::getWeatherSaturation(),
 	&Weather::getWeatherValue(),
@@ -273,7 +268,6 @@ IRAMPtrArray<BaseConfigItem*> matrixSet {
 	&DigitalRainAnimation::getMatrixValue(),
 	&DigitalRainAnimation::getMatrixHueCycling(),
 	&DigitalRainAnimation::getMatrixHueCycleTime(),
-	&ScreenSaver::getScreenSaver(),
 	&ScreenSaver::getScreenSaverDelay(),
 	0
 };
@@ -318,9 +312,8 @@ IRAMPtrArray<BaseConfigItem*> cycleSet {
 
 CompositeConfigItem cycleConfig("cycle", 0, cycleSet);
 
-// Settings added after 2.0.5, stored after all of those. The web UI and MQTT are never sent the password.
+// Settings added after 2.0.5, stored after all of those. MQTT is never sent the password.
 IRAMPtrArray<BaseConfigItem*> webLoginSet {
-	&webUser,
 	&webPassword,
 	0
 };
@@ -334,14 +327,6 @@ IRAMPtrArray<BaseConfigItem*> accessPointSet {
 };
 
 CompositeConfigItem accessPointConfig("access_point", 0, accessPointSet);
-
-// Settings added after 2.1.13. Redact passwords.
-IRAMPtrArray<BaseConfigItem*> passwordSet {
-	&redactPasswords,
-	0
-};
-
-CompositeConfigItem passwordConfig("passwords", 0, passwordSet);
 
 // What pressing each button, holding it and pressing it twice do, a ButtonAction each
 #define BUTTON_SETTINGS(name, press, hold, twice) { "button_" name, press }, { "button_" name "_hold", hold }, { "button_" name "_twice", twice }
@@ -366,13 +351,6 @@ BaseConfigItem **buttonItems() {
 }
 
 CompositeConfigItem buttonConfig("buttons", 0, buttonItems());
-
-IRAMPtrArray<BaseConfigItem*> weatherTextSet {
-	&Weather::getWeatherText(),
-	0
-};
-
-CompositeConfigItem weatherTextConfig("weather_style", 0, weatherTextSet);
 
 // Which groups of entities Home Assistant gets, see MQTTBroker::EntityGroup
 BaseConfigItem **homeAssistantItems() {
@@ -427,8 +405,6 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&cycleConfig,
 	&webLoginConfig,
 	&accessPointConfig,
-	&passwordConfig,
-	&weatherTextConfig,
 	&buttonConfig,
 	&homeAssistantConfig,
 	&diagnosticsConfig,
@@ -594,8 +570,6 @@ void changeSetting(const char *name, const String &value) {
 
 String currentFiles(String &current);
 
-static const char *const screenSaverNames[] = { "Schwarz", "Matrix" };
-
 // The actions that move a setting on to its next value
 struct SettingStep {
 	uint8_t action;
@@ -604,8 +578,6 @@ struct SettingStep {
 	int16_t max;
 	int16_t step;
 	const char *item;
-	const char *label;	// Shows the new value, for what can't be seen straight away
-	const char *const *names;
 };
 
 static const SettingStep settingSteps[] = {
@@ -620,8 +592,6 @@ static const SettingStep settingSteps[] = {
 	{ NEXT_DIGITS, true, IPSClock::SIX, IPSClock::FOUR_WITH_WEATHER, 1, "four_digit_display" },
 	{ NEXT_HOUR_FORMAT, true, 0, 1, 1, "hour_format" },
 	{ NEXT_LEADING_ZERO, true, 0, 1, 1, "leading_zero" },
-	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::ISO, 1, "date_format" },	// Not EURO_DOTS, which looks like EURO
-	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Schoner", screenSaverNames },
 	{ NEXT_MATRIX_COLOR, true, 0, 255, 16, "matrix_hue" }
 };
 
@@ -642,9 +612,6 @@ void stepSetting(const SettingStep &step) {
 	} while (item == &Backlights::getLEDPattern() && value == Backlights::test);
 
 	changeSetting(step.item, isSwitch ? String(value ? "true" : "false") : String(value));
-	if (step.label != 0) {
-		tfts->setStatus(String(step.label) + ": " + step.names[value]);
-	}
 }
 
 // Switches a setting between off and what it was before, or usual if that isn't known
@@ -721,9 +688,6 @@ void doButtonAction(uint8_t action) {
 			break;
 		case LEDS_ON_OFF:
 			switchSetting(Backlights::getLEDPattern(), Backlights::dark, Backlights::rainbow, Backlights::lastPattern);
-			break;
-		case NEXT_UNITS:
-			changeSetting("units", WeatherService::getUnits().value == "metric" ? "imperial" : "metric");
 			break;
 		case FETCH_WEATHER:
 			changeSetting("get_weather", "");
@@ -837,11 +801,11 @@ void setDisplaysEnabled(bool enabled) {
 
 // Whether the displays show the matrix, as the screen saver
 bool matrixShowing() {
-	return !ipsClock->isPoweredOff() && screenSaver->isOn() && screenSaver->isMatrix();
+	return !ipsClock->isPoweredOff() && screenSaver->isOn();
 }
 
 void runMatrixAnimation() {
-	setDisplaysEnabled(true);	// e.g. the screen saver was just switched from blank to matrix
+	setDisplaysEnabled(true);
 	tfts->setShowDigits(IPSClock::getTimeOrDate());
 	tfts->setDimming(IPSClock::getBrightnessConfig());
 	tfts->animateRain();
@@ -888,11 +852,7 @@ void updateDisplays() {
 	}
 
 	if (screenSaver->isOn()) {
-		if (screenSaver->isMatrix()) {
-			runMatrixAnimation();
-		} else {
-			setDisplaysEnabled(false);
-		}
+		runMatrixAnimation();
 	} else {
 		cycleDisplays();
 
@@ -996,7 +956,6 @@ void clockTaskFn(void *pArg) {
 	WeatherService::getLatitude().setCallback(onWeatherConfigChanged);
 	WeatherService::getLongitude().setCallback(onWeatherConfigChanged);
 	WeatherService::getWeatherToken().setCallback(onWeatherConfigChanged);
-	WeatherService::getUnits().setCallback(onWeatherConfigChanged);
 
 	weather = new Weather(weatherService);
 	weather->setImageUnpacker(imageUnpacker);
@@ -1004,8 +963,6 @@ void clockTaskFn(void *pArg) {
 	Weather::getWeatherHue().setCallback(onWeatherColorChanged);
 	Weather::getWeatherSaturation().setCallback(onWeatherColorChanged);
 	Weather::getWeatherValue().setCallback(onWeatherColorChanged);
-	Weather::getWeatherText().setCallback(onWeatherColorChanged);
-	IPSClock::getDateFormat().setCallback(onWeatherColorChanged);	// The weather shows it too
 
 	fileSet->setCallback(onFileSetChanged);
 
@@ -1338,32 +1295,21 @@ void broadcastToWebUI(const BaseConfigItem& item) {
 	broadcastUpdate(json);
 }
 
-// The web UI is only told whether there's a password, never what it is
-const char *passwordPlaceholder = "********";
-
+// The web UI hides it until the eye beside it is pressed
 String passwordJSON(const StringConfigItem &password) {
-	if (redactPasswords.value) {
-		return String("\"") + password.name + "\":\"" + (password.value.length() > 0 ? passwordPlaceholder : "") + "\"";
-	} else {
-		return String("\"") + password.name + "\":\"" + password.value + "\"";
-	}
-}
-
-String webLoginJSON() {
-	return "\"web_user\":" + webUser.toJSON() + "," + passwordJSON(webPassword);
+	return String("\"") + password.name + "\":" + password.toJSON();
 }
 
 // Refuses anything a login couldn't match. Stored settings stop at the first character that isn't
-// ASCII, so a password would stop matching after a restart, and the web UI's user goes in the
-// browser's login header, which can't carry every character.
-bool validLogin(const StringConfigItem &item, const String &value) {
+// ASCII, so a password would stop matching after a restart.
+bool validPassword(const StringConfigItem &item, const String &value) {
 	if (value.length() > item.maxSize) {
 		return false;
 	}
 
 	for (int i = 0; i < value.length(); i++) {
 		char c = value[i];
-		if (&item == &webUser ? !isalnum((unsigned char)c) && strchr("._-@", c) == NULL : c < ' ' || c > '~') {
+		if (c < ' ' || c > '~') {
 			return false;
 		}
 	}
@@ -1371,28 +1317,27 @@ bool validLogin(const StringConfigItem &item, const String &value) {
 	return true;
 }
 
-void setWebLogin(StringConfigItem &item, const String &value) {
-	bool changed = validLogin(item, value) && value != item.value;
+void setWebPassword(const String &value) {
+	bool changed = validPassword(webPassword, value) && value != webPassword.value;
 	if (changed) {
-		item = value;
-		item.put();
+		webPassword = value;
+		webPassword.put();
 	}
 
-	broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + webLoginJSON() + "}}");	// Also puts back anything refused
+	broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + passwordJSON(webPassword) + "}}");	// Also puts back anything refused
 
 	// Web sockets are only checked when they connect, so ones opened before the login was set or
 	// changed must connect again with it
-	if (changed && webUser.value.length() > 0 && webPassword.value.length() > 0) {
+	if (changed && webPassword.value.length() > 0) {
 		xSemaphoreTake(wsMutex, portMAX_DELAY);
 		ws->closeAll();
 		xSemaphoreGive(wsMutex);
 	}
 }
 
-// For the MQTT password and the weather API key, which the web UI is only told are set. A page
-// loaded before they were hidden sends the placeholder back when it loses focus, so that's ignored.
+// For the MQTT password and the weather API key
 void setSecret(StringConfigItem &item, const String &value) {
-	if (validLogin(item, value) && value != item.value && value != passwordPlaceholder) {
+	if (validPassword(item, value) && value != item.value) {
 		item = value;
 		item.put();
 		item.notify();	// Connects to the broker again, or fetches the weather, with it
@@ -1408,7 +1353,7 @@ String randomAPPassword();
 // used the next time the access point starts.
 void setAPPassword(const String &value) {
 	String password = value.length() > 0 ? value : randomAPPassword();
-	if (password.length() >= 8 && validLogin(apPassword, password) && password != apPassword.value) {
+	if (password.length() >= 8 && validPassword(apPassword, password) && password != apPassword.value) {
 		apPassword = password;
 		apPassword.put();
 		xSemaphoreTake(wsMutex, portMAX_DELAY);	// Held while the Wi-Fi manager runs, see wifiManagerTaskFn()
@@ -1481,16 +1426,12 @@ void updateValue(int screen, String pair) {
 	const char* key = _key.c_str();
 	String value = pair.substring(index+1);
 	BaseConfigItem *item = rootConfig.get(key);
-	if (item == &webUser || item == &webPassword) {
-		setWebLogin(*(StringConfigItem*)item, value);
+	if (item == &webPassword) {
+		setWebPassword(value);
 	} else if (item == &MQTTBroker::getPassword() || item == &WeatherService::getWeatherToken()) {
 		setSecret(*(StringConfigItem*)item, value);
 	} else if (item == &apPassword) {
 		setAPPassword(value);
-	} else if (item == &redactPasswords) {
-		redactPasswords = value == "true" ? true : false;
-		redactPasswords.put();
-		broadcastUpdate(redactPasswords);
 	} else if (item == &hostName && !validHostname(value)) {
 		broadcastToWebUI(hostName);	// Puts back what was refused
 	} else if (item != 0 && !isSettingsGroup(item)) {
@@ -1747,13 +1688,13 @@ static const char *const webLoginRealm = "IPS Clock";
 // Never through the clock's own access point, which has a password of its own. That's how a forgotten
 // login can be changed: the access point comes on when the clock can't join Wi-Fi at startup.
 bool webLoginRequired(AsyncWebServerRequest *request) {
-	return webUser.value.length() > 0 && webPassword.value.length() > 0 && !ON_AP_FILTER(request);
+	return webPassword.value.length() > 0 && !ON_AP_FILTER(request);
 }
 
 // Not every browser sends the login with the web socket's handshake, so the pages set this cookie
 // and the web socket checks it instead. It changes when the login does.
 String webLoginCookie() {
-	String login = chipId + ":" + webUser.value + ":" + webPassword.value;
+	String login = chipId + ":" + webPassword.value;
 	uint8_t hash[32];
 	mbedtls_sha256_ret((const unsigned char*)login.c_str(), login.length(), hash, 0);
 
@@ -1785,7 +1726,13 @@ public:
 			return cookies == NULL || ("; " + cookies->value() + ";").indexOf("; " + webLoginCookie() + ";") < 0;
 		}
 
-		return !request->authenticate(webUser.value.c_str(), webPassword.value.c_str(), webLoginRealm);
+		// Only the password counts, so whatever user name the browser was given is fine
+		AsyncWebHeader *login = request->getHeader("Authorization");
+		String user = login != NULL ? login->value() : String();
+		int start = user.indexOf("username=\"");
+		user = start < 0 ? String() : user.substring(start + 10, user.indexOf('"', start + 10));
+
+		return !request->authenticate(user.c_str(), webPassword.value.c_str(), webLoginRealm);
 	}
 
 	void handleRequest(AsyncWebServerRequest *request) override {
@@ -2041,7 +1988,7 @@ String mqttCallback() {
 
 // The same for the weather page's API key
 String weatherCallback() {
-	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherStatusJSON() + ",\"weather_text\":" + Weather::getWeatherText().toJSON();
+	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherStatusJSON();
 }
 
 String wifiCallback() {
@@ -2058,11 +2005,9 @@ String wifiCallback() {
 	wifiStatus += ",\"hostname\":";
 	wifiStatus += hostName.toJSON();	// Escaped, as one saved before names were checked could have anything in it
 	wifiStatus += ",";
-	wifiStatus += webLoginJSON();
+	wifiStatus += passwordJSON(webPassword);
 	wifiStatus += ",";
 	wifiStatus += passwordJSON(apPassword);
-	wifiStatus += ",\"redact_passwords\":";
-	wifiStatus += redactPasswords.toJSON();
 
 	return wifiStatus;
 }
