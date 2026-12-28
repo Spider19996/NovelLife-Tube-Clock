@@ -654,9 +654,9 @@ const tabs = {
 			color("led", "Farbe", "", ledPattern(2, 3, 4, 5, 6), ledPattern(2, 4, 5))
 		]
 	}],
-	"Schoner": [[8], {
-		"Bildschirmschoner": () => [
-			slider("screen_saver_delay", "Startet nach", 0, 120, "Minuten, 0 = nie"),
+	"Matrix": [[8], {
+		"Matrix": () => [
+			slider("screen_saver_delay", "Startet nach", 0, 120, "Minuten ohne Bedienung, 0 = nie"),
 			slider("matrix_speed", "Tempo", 1, 50),
 			toggle("matrix_hue_cycling", "Farbwechsel"),
 			slider("matrix_hue_cycle_time", "Dauer", 1, 1200, "Sekunden", () => values.matrix_hue_cycling),
