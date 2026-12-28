@@ -121,14 +121,20 @@ function toggle(name, label, help, control) {
 }
 
 function slider(name, label, min, max, help, when) {
-	const output = make("output");
-	const input = make("input", { type: "range", min, max, oninput: () => setSoon(name, output.value = input.value) });
-	updaters.push(() => {
-		if (!(name in waiting)) {	// Not while it's being moved
-			output.value = input.value = values[name];
+	const input = make("input", { type: "range", min, max, oninput: () => setSoon(name, number.value = input.value) });
+	const number = make("input", {
+		type: "number", min, max,
+		onchange: () => {
+			input.value = number.value || values[name];	// Which keeps it in the range
+			setSoon(name, number.value = input.value);
 		}
 	});
-	return row(label, [input, output], help, when);
+	updaters.push(() => {
+		if (!(name in waiting) && number != document.activeElement) {	// Not while it's being changed
+			number.value = input.value = values[name];
+		}
+	});
+	return row(label, [input, number], help, when);
 }
 
 // A few options side by side, given as { value: text }
@@ -733,9 +739,11 @@ const tabs = {
 
 // ---- Start
 
-const currentTab = () => tabs[decodeURI(location.hash.slice(1))] ? decodeURI(location.hash.slice(1)) : "Uhr";
+// The one in the address, or else the last one used here
+const currentTab = () => [decodeURI(location.hash.slice(1)), localStorage.tab].find((name) => tabs[name]) || "Uhr";
 
 function showTab() {
+	localStorage.tab = currentTab();
 	document.querySelectorAll(".tab").forEach((tab) => tab.hidden = tab.id != "tab-" + currentTab());
 	document.querySelectorAll("nav a").forEach((tab) => tab.className = tab.textContent == currentTab() ? "on" : "");
 	tabs[currentTab()][0].forEach((number) => send(number + ":"));
