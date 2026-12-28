@@ -378,13 +378,55 @@ const actions = {
 	"Sonstiges": { 28: "Wetter jetzt abrufen", 11: "Bildschirmschoner starten", 26: "Nächste Matrix-Farbe", 29: "IP-Adresse zeigen" }
 };
 
-const actionOptions = () => [option(0, "Nichts"), ...Object.entries(actions).map(([label, group]) =>
-	make("optgroup", { label }, Object.entries(group).map(([value, text]) => option(value, text))))];
+const actionOptions = () => Object.entries(actions).map(([label, group]) =>
+	make("optgroup", { label }, Object.entries(group).map(([value, text]) => option(value, text))));
 
 // From left to right. They have no names on them, so they're numbered.
-const buttonRows = () => ["time", "date", "left", "mode", "right", "power"].flatMap((name, i) =>
-	Object.entries({ "": "drücken", _hold: "halten", _twice: "zweimal drücken" }).map(([gesture, text]) =>
-		row(`Taste ${i + 1} ${text}`, list(`button_${name}${gesture}`, actionOptions))));
+const keys = ["time", "date", "left", "mode", "right", "power"];
+const gestures = { "": "drücken", _hold: "halten", _twice: "zweimal drücken" };
+
+// What's assigned, and a form to assign more
+function buttonRows() {
+	const isFree = (key, gesture) => !+values[`button_${key}${gesture}`];
+	const assigned = keys.flatMap((key, i) => Object.entries(gestures).map(([gesture, text]) => {
+		const name = `button_${key}${gesture}`;
+		return row(`Taste ${i + 1} ${text}`, make("div", { className: "buttons" }, list(name, actionOptions), button("Löschen", () => set(name, 0))),
+			"", () => !isFree(key, gesture));
+	}));
+
+	let adding = false;
+	const show = (on) => {
+		adding = on;
+		update();
+	};
+	const key = make("select", { onchange: update }, keys.map((name, i) => option(name, `Taste ${i + 1}`)));
+	const gesture = make("select", {}, Object.entries(gestures).map(([value, text]) => option(value, text)));
+	const action = make("select", {}, actionOptions());
+	const isOpen = () => adding;
+	const firstFree = (select) => {
+		if (select.selectedIndex < 0 || select.selectedOptions[0].disabled) {
+			select.selectedIndex = [...select.options].findIndex((choice) => !choice.disabled);
+		}
+	};
+	updaters.push(() => {	// Only what's free can be chosen
+		[...key.options].forEach((choice) => choice.disabled = !Object.keys(gestures).some((name) => isFree(choice.value, name)));
+		firstFree(key);
+		[...gesture.options].forEach((choice) => choice.disabled = !isFree(key.value, choice.value));
+		firstFree(gesture);
+	});
+
+	return [
+		...assigned,
+		row("Neue Tastenbelegung", button("Hinzufügen", () => show(true), "main"), "", () => !adding && [...key.options].some((choice) => !choice.disabled)),
+		row("Taste", key, "Von links gezählt", isOpen),
+		row("Art", gesture, "", isOpen),
+		row("Aktion", action, "", isOpen),
+		row("", make("div", { className: "buttons" }, button("Abbrechen", () => show(false)), button("Speichern", () => {
+			adding = false;
+			set(`button_${key.value}${gesture.value}`, action.value);
+		}, "main")), "", isOpen)
+	];
+}
 
 // ---- Time zone
 
@@ -711,7 +753,7 @@ const tabs = {
 		],
 		"Tasten": () => [
 			row("Im Menü", null, "Links daneben = hoch, rechts = runter, dieselbe = auswählen, halten = schließen"),
-			buttonRows()
+			...buttonRows()
 		],
 		"Backup": () => [
 			row("Sichern", make("a", { className: "button", href: "/settings.json", download: "" }, "Herunterladen"), "Ohne Passwörter und API-Schlüssel"),
