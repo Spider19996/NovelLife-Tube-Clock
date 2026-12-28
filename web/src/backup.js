@@ -280,7 +280,7 @@ function settingsShowReport(report) {
 		box.appendChild(secrets);
 	}
 	if (blank.length > 0) {
-		box.appendChild(settingsElement('p', 'hint', 'Dafür enthält die Datei kein Passwort und keinen Schlüssel. Gib es ein, um es auch wiederherzustellen, oder lass es leer, um das der Uhr zu behalten.'));
+		box.appendChild(settingsElement('p', 'hint', 'Leer lassen = bleibt wie es ist'));
 	}
 
 	if (report.refused && report.refused.length > 0) {

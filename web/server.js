@@ -24,6 +24,18 @@ app.use(function(req, res, next) {
     next();
 });
 
+// MOCK_LOGIN=<password> asks for it as the clock does
+app.use(express.urlencoded({ extended: false }), function(req, res, next) {
+	var password = process.env.MOCK_LOGIN;
+	if (!password || (req.headers.cookie || '').indexOf('ips_login=mock') >= 0) {
+		next();
+	} else if (req.path == '/login' && req.body.password == password) {
+		res.set('Set-Cookie', 'ips_login=mock; Path=/; HttpOnly; SameSite=Lax').status(204).end();
+	} else {
+		res.status(401).set('Cache-Control', 'no-store').sendFile(__dirname + '/src/login.html');
+	}
+});
+
 app.use(expressStaticGzip("src"));
 
 var uploadHandler = function (req, res) {
@@ -316,7 +328,7 @@ var state = {
 	"6": {
 		'hostname' : 'localhost',
 		'time_server' : 'pool.ntp.org',
-		'web_password' : 'abcd2345',
+		'web_password' : '',
 		'ap_password' : 'secretsauce',
 		'log_connections' : false
 	},

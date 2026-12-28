@@ -575,6 +575,13 @@
 			// connection closed, discard old websocket and create a new one in 5s
 				console.log('websocket closed, ', evt);
 
+				// The password was set or changed, so this shows the login page
+				fetch("/favicon.svg", { cache: "no-store" }).then(function (response) {
+					if (response.status == 401) {
+						location.reload();
+					}
+				}).catch(function () { });
+
 				ws = null;
 				setTimeout(startWebsocket, timeout);
 				if (timeout < 4000) {

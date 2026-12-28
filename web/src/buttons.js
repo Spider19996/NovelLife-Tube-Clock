@@ -34,8 +34,6 @@ var buttonActions = {
 		});
 		html += '<div class="clearFloats"></div>';
 	});
-	html += '<p class="hint">Eine Taste, die beim zweimaligen Drücken etwas tut, wartet nach dem ersten Drücken kurz. ' +
-		'Im Menü wählt die Taste aus, mit der du es geöffnet hast. Die links daneben geht hoch, die rechts daneben runter. ' +
-		'Halten einer beliebigen Taste schließt es. „Nächstes Ziffernblatt“ wechselt stattdessen die Wettersymbole, wenn das Wetter zu sehen ist.</p>';
+	html += '<p class="hint">Im Menü: links daneben = hoch, rechts daneben = runter, dieselbe = auswählen, Halten = schließen</p>';
 	$('#button_list').html(html);
 })();

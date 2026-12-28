@@ -205,13 +205,13 @@
 			</div>
 			<div class="dispInline">
 				<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="face_tint">
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_original" value="0">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);" type="radio" name="face_tint" id="face_tint_original" value="0">
 					<label for="face_tint_original">Original</label>
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_one" value="1">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);" type="radio" name="face_tint" id="face_tint_one" value="1">
 					<label for="face_tint_one">Eine Farbe</label>
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_rainbow" value="2">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);" type="radio" name="face_tint" id="face_tint_rainbow" value="2">
 					<label for="face_tint_rainbow">Regenbogen</label>
-					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_random" value="3">
+					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);" type="radio" name="face_tint" id="face_tint_random" value="3">
 					<label for="face_tint_random">Zufällig</label>
 				</fieldset>
 			</div>
@@ -231,9 +231,6 @@
 					</div>
 				</fieldset>
 			</div>
-			<div id="face_color_hint" style="display: none;">
-				<p class="hint">Am besten mit weißen Ziffernblättern. Bei anderen wird jede Farbe zu einer Abstufung der neuen. Beim Regenbogen hat jede Anzeige ihre eigene Farbe, die jede Minute wechselt. Bei „Zufällig“ bekommt eine Ziffer bei jedem Wechsel eine neue Farbe.</p>
-			</div>
 			<div data-role="fieldcontain">
 				<label for="brightness_config">Helligkeit</label>
 				<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="brightness_config" id="brightness_config" min="10" max="255" value="255">
@@ -251,9 +248,7 @@
 					data-mini="true" />
 			</div>
 			<div class="clearFloats"></div>
-			<p class="hint">Suche deine Region in <a target="_blank" rel="noopener noreferrer" href="https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv">dieser Liste</a>
-			und kopiere den Text aus der zweiten Spalte ohne Anführungszeichen, zum Beispiel <code>EST5EDT,M3.2.0,M11.1.0</code>
-			für America/New_York. Daran erkennt die Uhr den Abstand zur UTC und wann die Sommerzeit beginnt und endet.</p>
+			<p class="hint">Regeln stehen in <a target="_blank" rel="noopener noreferrer" href="https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv">dieser Liste</a></p>
 			</div>
 		</form>
 	</div>

@@ -1683,16 +1683,13 @@ void customHandler(AsyncWebServerRequest *request) {
 	request->send(200, "text/plain", IPSClock::getCustomData().value + "\n");
 }
 
-static const char *const webLoginRealm = "IPS Clock";
-
 // Never through the clock's own access point, which has a password of its own. That's how a forgotten
 // login can be changed: the access point comes on when the clock can't join Wi-Fi at startup.
 bool webLoginRequired(AsyncWebServerRequest *request) {
 	return webPassword.value.length() > 0 && !ON_AP_FILTER(request);
 }
 
-// Not every browser sends the login with the web socket's handshake, so the pages set this cookie
-// and the web socket checks it instead. It changes when the login does.
+// What the login page gives a browser that has the password. It changes when the password does.
 String webLoginCookie() {
 	String login = chipId + ":" + webPassword.value;
 	uint8_t hash[32];
@@ -1707,44 +1704,12 @@ String webLoginCookie() {
 	return cookie;
 }
 
-void addWebLoginCookie(AsyncWebServerRequest *request, AsyncWebServerResponse *response) {
-	if (webLoginRequired(request)) {
-		response->addHeader("Set-Cookie", webLoginCookie() + "; Path=/; HttpOnly; SameSite=Strict");
-	}
-}
-
-// Answers every request that needs the login and doesn't have it, before any other handler sees it
-class WebLoginHandler : public AsyncWebHandler {
-public:
-	bool canHandle(AsyncWebServerRequest *request) override {
-		if (!webLoginRequired(request)) {
-			return false;
-		}
-
-		if (request->url() == ws->url()) {
-			AsyncWebHeader *cookies = request->getHeader("Cookie");
-			return cookies == NULL || ("; " + cookies->value() + ";").indexOf("; " + webLoginCookie() + ";") < 0;
-		}
-
-		// Only the password counts, so whatever user name the browser was given is fine
-		AsyncWebHeader *login = request->getHeader("Authorization");
-		String user = login != NULL ? login->value() : String();
-		int start = user.indexOf("username=\"");
-		user = start < 0 ? String() : user.substring(start + 10, user.indexOf('"', start + 10));
-
-		return !request->authenticate(user.c_str(), webPassword.value.c_str(), webLoginRealm);
-	}
-
-	void handleRequest(AsyncWebServerRequest *request) override {
-		request->requestAuthentication(webLoginRealm);	// Digest, so the browser doesn't send the password itself
-	}
-};
-
 // The files in board_build.embed_files
 #define SETTINGS_PAGE(name) \
 	extern const uint8_t name##PageStart[] asm("_binary_web_dist_" #name "_html_gz_start"); \
 	extern const uint8_t name##PageEnd[] asm("_binary_web_dist_" #name "_html_gz_end");
 
+SETTINGS_PAGE(login)
 SETTINGS_PAGE(app)
 SETTINGS_PAGE(clock)
 SETTINGS_PAGE(leds)
@@ -1756,6 +1721,43 @@ SETTINGS_PAGE(network)
 SETTINGS_PAGE(buttons)
 SETTINGS_PAGE(backup)
 SETTINGS_PAGE(info)
+
+// Answers every request that needs the login and doesn't have it, before any other handler sees it: with the
+// login page, or by checking the password that page sends
+class WebLoginHandler : public AsyncWebHandler {
+public:
+	bool canHandle(AsyncWebServerRequest *request) override {
+		if (!webLoginRequired(request)) {
+			return false;
+		}
+
+		AsyncWebHeader *cookies = request->getHeader("Cookie");
+		if (cookies != NULL && ("; " + cookies->value() + ";").indexOf("; " + webLoginCookie() + ";") >= 0) {
+			return false;
+		}
+
+		return !request->authenticate("", webPassword.value.c_str());	// For curl -u :<password>
+	}
+
+	// Or the password wouldn't be read from the request
+	bool isRequestHandlerTrivial() override {
+		return false;
+	}
+
+	void handleRequest(AsyncWebServerRequest *request) override {
+		AsyncWebServerResponse *response;
+		AsyncWebParameter *password = request->url() == "/login" ? request->getParam("password", true) : NULL;
+		if (password != NULL && password->value() == webPassword.value) {
+			response = request->beginResponse(204);
+			response->addHeader("Set-Cookie", webLoginCookie() + "; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax");
+		} else {
+			response = request->beginResponse_P(401, "text/html", loginPageStart, loginPageEnd - loginPageStart);
+			response->addHeader("Content-Encoding", "gzip");
+		}
+		response->addHeader("Cache-Control", "no-store");
+		request->send(response);
+	}
+};
 
 // The page that loads the others and opens the web socket
 static const char *const appUrl = "/app.html";
@@ -1860,7 +1862,6 @@ void configureWebServer() {
 				response->addHeader("Content-Encoding", "gzip");
 			}
 			addEtag(response, firmwareEtag());
-			addWebLoginCookie(request, response);	// So the web socket can reconnect after the login has changed
 			request->send(response);
 		});
 	}

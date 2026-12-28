@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#000">
+	<title>NovelLife</title>
+	<style>
+		:root { color-scheme: dark; }
+		body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; color: #ececf0; }
+		body, input, button { font: 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+		form { box-sizing: border-box; width: min(340px, 90vw); padding: 28px; border: 1px solid #29292e; border-radius: 16px; }
+		h1 { margin: 0 0 20px; font-size: 20px; text-align: center; }
+		input, button { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #29292e; border-radius: 10px; background: #0c0c0e; color: inherit; }
+		input:focus { outline: none; border-color: #d58bff; }
+		button { margin-top: 12px; border: 0; background: linear-gradient(135deg, #7c3aed, #c026d3); color: #fff; font-weight: 600; cursor: pointer; }
+		p { min-height: 20px; margin: 12px 0 0; color: #ff6b8a; font-size: 14px; text-align: center; }
+	</style>
+</head>
+<body>
+	<form id="login">
+		<h1>NovelLife</h1>
+		<input type="password" id="password" aria-label="Passwort" placeholder="Passwort" autocomplete="current-password" autofocus required>
+		<button>Anmelden</button>
+		<p id="error" role="alert"></p>
+	</form>
+	<script>
+		// The clock answers every page with this one until the password is right, so then it's just loaded again
+		document.getElementById("login").onsubmit = function (event) {
+			event.preventDefault();
+			var error = document.getElementById("error");
+			var password = document.getElementById("password");
+			error.textContent = "";
+			fetch("/login", { method: "POST", body: new URLSearchParams({ password: password.value }) }).then(function (response) {
+				if (response.status == 401) {
+					error.textContent = "Falsches Passwort";
+					password.select();
+				} else {
+					location.reload();
+				}
+			}).catch(function () {
+				error.textContent = "Die Uhr ist nicht erreichbar";
+			});
+		};
+	</script>
+</body>
+</html>
