@@ -1,12 +1,23 @@
-# A Custom Firmware for the EleksTube IPS V1 clock and its clones
+# NovelLife Tube Clock: a personal, limited fork of EleksTubeIPS
+
+> [!WARNING]
+> **You almost certainly want [judge2005's EleksTubeIPS](https://github.com/judge2005/EleksTubeIPS) instead of this.** It's the original firmware, it's maintained, and it supports many more clocks.
+>
+> This is a heavily restricted custom fork for one clock. It's only built for and used on the **NovelLife with six buttons**, not the NovelLife SE, and won't work on others.
+
+* There are no releases, no installer and no support.
+* It has no code for upgrading from other versions, so installing it can reset the clock's settings.
+* Features can change or disappear at any time.
 
 ## Installation
 
-To install or update to the latest version, I recommend you use the [installation page](https://judge2005.github.io/EleksTubeIPS/) - it requires either Chrome or Edge on a desktop. The page provides a link to a backup page that can be used to backup your old firmware and restore it if you want to go back to it. After you have installed it you should be given the option to connect it to WiFi, if not there is a "Configure WiFi" option on that page too.
+For any clock, including the NovelLife, use judge2005's [installation page](https://judge2005.github.io/EleksTubeIPS/). It installs the original firmware, not this fork.
 
-For other ways to install it see [the wiki](https://github.com/judge2005/EleksTubeIPS/wiki/Installation).
+To build this fork yourself, for a NovelLife with six buttons, use [PlatformIO](https://platformio.org/):
 
-There are also other ways to [configure the WiFi connection](https://github.com/judge2005/EleksTubeIPS/wiki/Connecting-to-WiFi).
+```
+pio run -e novellife
+```
 
 ## Features of This Firmware
 
@@ -21,7 +32,7 @@ This firmware uses the WiFi support that your clock already has to sync the time
   * Switch between a six digit clock showing seconds and a four digit AM/PM display
   * Enable/disable leading zeros
   * Switch the display between time, date, weather and a slideshow
-  * Set the date format
+  * Set the date format, for the clock and the weather
   * Set the backlight effects and colors
   * Upload, delete and select the images used for the clock display
   * Color the clock face in one color, a rainbow or random colors, so one white face does for every color
@@ -35,18 +46,8 @@ This firmware uses the WiFi support that your clock already has to sync the time
 * You can automatically cycle through display modes.
 * It has a screen saver.
 * There is also a tool to convert images in to a format that can be displayed on the clock
-* It can connect to a MQTT broker, primarily to allow use of movement and luminance sensors, setting a custom display value and controlling all aspects of the clock - including uploading image packs. See the [User Guide](https://github.com/judge2005/EleksTubeIPS/wiki/User-Guide#mqtthome-assistant) for details.
+* It can connect to a MQTT broker, primarily to allow use of movement and luminance sensors, setting a custom display value and controlling all aspects of the clock - including uploading image packs. See the [User Guide](docs/user-guide.md#mqtt-and-home-assistant) for details.
 * You can also set custom display values using curl
-* There are specific variants for these clocks:
-  * EleksTube v1
-  * Elekstube v2
-  * Si Hai
-  * NovelLife, the model with six buttons
-  * NovelLife SE
-  * PCBWay 'Punkcyber'
-  * IPSTube, with and without underlighting and with and without hardware dimming
-  * IPSTube gen3
-  * Marveltubes
 
 This image shows the clock running in 4 digit mode with weather forecast
 
@@ -62,13 +63,14 @@ This shows the digital rain screen saver:
 
 ## Documentation
 
-See [the wiki](https://github.com/judge2005/EleksTubeIPS/wiki "wiki") for detailed information on how to build, install and use this firmware.
+This fork's own [User Guide](docs/user-guide.md) describes its settings. The rest is in [the original firmware's wiki](https://github.com/judge2005/EleksTubeIPS/wiki "wiki"), which doesn't always match this fork.
 
-* [User Guide](https://github.com/judge2005/EleksTubeIPS/wiki/User-Guide) shows you how to configure and control your clock.
 * [Image Collections](https://github.com/judge2005/EleksTubeIPS/wiki/Image-Collections) tells you how to prepare new clock faces and weather icon sets so that they can be uploaded to the clock and used.
 * [Hardware Modification](https://github.com/judge2005/EleksTubeIPS/wiki/Hardware-Modification) details a mod that you might want to make to your clock, but only if you are comfortable wielding a soldering iron.
 
 ## Credits
+
+This is based on [EleksTubeIPS by judge2005](https://github.com/judge2005/EleksTubeIPS), who wrote the firmware, with some parts from [kedube's fork](https://github.com/kedube/EleksTubeIPS).
 
 [Original documentation and software from EleksMaker.](https://wiki.eleksmaker.com/doku.php?id=ips)
 
