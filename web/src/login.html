@@ -14,17 +14,32 @@
 		input, button { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #29292e; border-radius: 10px; background: #0c0c0e; color: inherit; }
 		input:focus { outline: none; border-color: #d58bff; }
 		button { margin-top: 12px; border: 0; background: linear-gradient(135deg, #7c3aed, #c026d3); color: #fff; font-weight: 600; cursor: pointer; }
+		div { position: relative; }
+		#password { padding-right: 48px; }
+		#eye { position: absolute; top: 0; right: 0; width: 48px; height: 100%; margin: 0; padding: 0; background: none; color: #9a9aa4; }
+		#eye svg { width: 20px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+		#eye.on { color: #d58bff; }
+		#eye.on .slash { display: none; }
 		p { min-height: 20px; margin: 12px 0 0; color: #ff6b8a; font-size: 14px; text-align: center; }
 	</style>
 </head>
 <body>
 	<form id="login">
 		<h1>NovelLife</h1>
-		<input type="password" id="password" aria-label="Passwort" placeholder="Passwort" autocomplete="current-password" autofocus required>
+		<div>
+			<input type="password" id="password" aria-label="Passwort" placeholder="Passwort" autocomplete="current-password" autofocus required>
+			<button type="button" id="eye" aria-label="Passwort anzeigen"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 20 20 4"/></svg></button>
+		</div>
 		<button>Anmelden</button>
 		<p id="error" role="alert"></p>
 	</form>
 	<script>
+		document.getElementById("eye").onclick = function () {
+			var password = document.getElementById("password");
+			password.type = password.type == "text" ? "password" : "text";
+			this.className = password.type == "text" ? "on" : "";
+		};
+
 		// The clock answers every page with this one until the password is right, so then it's just loaded again
 		document.getElementById("login").onsubmit = function (event) {
 			event.preventDefault();

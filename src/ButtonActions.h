@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-// What a button can do, chosen on the Buttons page. The numbers are what's stored, and buttons.js has the
+// What a button can do, chosen in the web UI. The numbers are what's stored, and app.js has the
 // same ones, so never change one. The gaps were things this clock no longer does.
 enum ButtonAction : uint8_t {
 	NO_ACTION = 0,

@@ -263,7 +263,7 @@ var connectionLog = "1798300000,0,1,0,0;1798310000,1,200,-78,14;1798320000,1,255
 var state = {
 	"1": {
 		'time_or_date':  1,
-		'time_format':  true,
+		'hour_format':  false,
 		'leading_zero': false,
 		'four_digit_display': 2,
 		'brightness_config': 200,
@@ -292,6 +292,7 @@ var state = {
 			'divergence': 'divergence.tar.gz',
 			'dots': 'dots.tar.gz'
 		},
+		'fs_free': '1.3 MB',
 		'file_set':'faces',	// Deliberately out of order
 		'set_icon_weather': 'Bletch'
 	},
@@ -388,9 +389,10 @@ var updateValue = function(conn, screen, pair) {
 
 	}
 
+	screen = findSetting(key) || screen;	// The web UI only tells the screen saver's apart
 	state[screen][key] = value;
 
-	broadcastUpdate(conn, key, state[screen][key]);
+	broadcastUpdate(conn, key, value);
 }
 
 var updateHue = function(conn) {

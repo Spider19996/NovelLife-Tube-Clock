@@ -552,7 +552,7 @@ void MQTTBroker::publishFileStatus() {
     client.publish(fileStatusTopic, 1, false, payload.c_str());
 }
 
-// HTML, with a class for theme.css to color it by. No quotes, as the web UI puts it in a selector in some.
+// HTML, with a class for app.css to color it by
 String MQTTBroker::statusJSON() {
     String status;
     if (!configured) {

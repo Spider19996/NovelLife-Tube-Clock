@@ -49,7 +49,7 @@ static const int fileFormat = 1;
 static const char *const secrets[] = { "web_password", "mqtt_password", "weather_token", "ap_password", 0 };
 
 // Settings that could lock someone out of the clock, or make it clash with the clock a file came from. The
-// Backup page asks about each group, see backup.js.
+// Backup page asks about each group, see app.js.
 struct CarefulSetting {
 	const char *item;
 	const char *group;

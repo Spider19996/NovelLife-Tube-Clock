@@ -1058,7 +1058,7 @@ static volatile time_t weatherUpdated = 0;
 String weatherStatusJSON() {
 	String status;
 	if (weatherFetching) {
-		status = "<b class=status-busy>Wird abgerufen...</b>";	// Also greys out the button, see theme.css
+		status = "<b class=status-busy>Wird abgerufen...</b>";	// Also greys out the button, see app.js
 	} else if (weatherProblem != NULL) {
 		status = String("<b class=status-off>Fehlgeschlagen</b>, ") + weatherProblem;
 	} else if (weatherUpdated != 0) {
@@ -1204,7 +1204,7 @@ public:
 
 WSButtonsHandler wsButtonsHandler;
 
-// Order of this needs to match the numbers in app.html
+// Order of this needs to match the numbers in app.js
 IRAMPtrArray<WSHandler*> wsHandlers {
 	NULL,	// Not used
 	&wsClockHandler,
@@ -1216,7 +1216,7 @@ IRAMPtrArray<WSHandler*> wsHandlers {
 	&wsWeatherHandler,
 	&wsMatrixHandler,
 	NULL,	// 9 sets a value
-	NULL,	// Backup
+	NULL,
 	&wsButtonsHandler,
 	NULL
 };
@@ -1461,7 +1461,7 @@ void handleWSMsg(AsyncWebSocketClient *client, char *data) {
 	String wholeMsg(data);
 	int code = wholeMsg.substring(0, wholeMsg.indexOf(':')).toInt();
 
-	// 9 sets a value. The Backup page, 10, has no handler.
+	// 9 sets a value
 	if (code != 9) {
 		if (code >= 0 && code < wsHandlers.length()) {
 			if (wsHandlers[code] != NULL) {
@@ -1528,7 +1528,7 @@ void wsHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventTyp
 
 void mainHandler(AsyncWebServerRequest *request) {
 	DEBUG("Got request")
-	request->redirect("/app.html");	// Straight there, rather than through index.html and its refresh
+	request->redirect("/app.html");
 }
 
 void timeHandler(AsyncWebServerRequest *request) {
@@ -1705,22 +1705,14 @@ String webLoginCookie() {
 }
 
 // The files in board_build.embed_files
-#define SETTINGS_PAGE(name) \
-	extern const uint8_t name##PageStart[] asm("_binary_web_dist_" #name "_html_gz_start"); \
-	extern const uint8_t name##PageEnd[] asm("_binary_web_dist_" #name "_html_gz_end");
+#define EMBEDDED_FILE(name, file) \
+	extern const uint8_t name##Start[] asm("_binary_web_dist_" file "_gz_start"); \
+	extern const uint8_t name##End[] asm("_binary_web_dist_" file "_gz_end");
 
-SETTINGS_PAGE(login)
-SETTINGS_PAGE(app)
-SETTINGS_PAGE(clock)
-SETTINGS_PAGE(leds)
-SETTINGS_PAGE(faces)
-SETTINGS_PAGE(weather)
-SETTINGS_PAGE(matrix)
-SETTINGS_PAGE(mqtt)
-SETTINGS_PAGE(network)
-SETTINGS_PAGE(buttons)
-SETTINGS_PAGE(backup)
-SETTINGS_PAGE(info)
+EMBEDDED_FILE(loginPage, "login_html")
+EMBEDDED_FILE(appPage, "app_html")
+EMBEDDED_FILE(faviconSvg, "favicon_svg")
+EMBEDDED_FILE(touchIcon, "apple_touch_icon_png")
 
 // Answers every request that needs the login and doesn't have it, before any other handler sees it: with the
 // login page, or by checking the password that page sends
@@ -1759,38 +1751,6 @@ public:
 	}
 };
 
-// The page that loads the others and opens the web socket
-static const char *const appUrl = "/app.html";
-
-struct SettingsPage {
-	const char *url;
-	const uint8_t *start;
-	const uint8_t *end;
-};
-
-// All of the web UI is in the firmware. The filesystem just has the pictures.
-static const SettingsPage settingsPages[] = {
-	{ appUrl, appPageStart, appPageEnd },
-	{ "/clock.html", clockPageStart, clockPageEnd },
-	{ "/leds.html", ledsPageStart, ledsPageEnd },
-	{ "/faces.html", facesPageStart, facesPageEnd },
-	{ "/weather.html", weatherPageStart, weatherPageEnd },
-	{ "/matrix.html", matrixPageStart, matrixPageEnd },
-	{ "/mqtt.html", mqttPageStart, mqttPageEnd },
-	{ "/network.html", networkPageStart, networkPageEnd },
-	{ "/buttons.html", buttonsPageStart, buttonsPageEnd },
-	{ "/backup.html", backupPageStart, backupPageEnd },
-	{ "/info.html", infoPageStart, infoPageEnd }
-};
-
-#define EMBEDDED_FILE(name, file) \
-	extern const uint8_t name##Start[] asm("_binary_web_dist_" file "_gz_start"); \
-	extern const uint8_t name##End[] asm("_binary_web_dist_" file "_gz_end");
-
-EMBEDDED_FILE(faviconSvg, "favicon_svg")
-EMBEDDED_FILE(faviconPng, "favicon_png")
-EMBEDDED_FILE(touchIcon, "apple_touch_icon_png")
-
 struct EmbeddedFile {
 	const char *url;
 	const char *type;
@@ -1798,15 +1758,15 @@ struct EmbeddedFile {
 	const uint8_t *end;
 };
 
+// All of the web UI is in the firmware. The filesystem just has the pictures.
 static const EmbeddedFile embeddedFiles[] = {
+	{ "/app.html", "text/html", appPageStart, appPageEnd },
 	{ "/favicon.svg", "image/svg+xml", faviconSvgStart, faviconSvgEnd },
-	{ "/favicon.png", "image/png", faviconPngStart, faviconPngEnd },
 	{ "/apple-touch-icon.png", "image/png", touchIconStart, touchIconEnd }
 };
 
 // Browsers keep a page sent with an ETag and ask each time whether it has changed. When it hasn't, the
-// clock answers with a few hundred bytes instead of the page. That matters most for app.html, which
-// was sent every time the web UI was opened, which left the clock short of memory while it did.
+// clock answers with a few hundred bytes instead of the page.
 
 // The files only change with the firmware
 static const String &firmwareEtag() {
@@ -1821,11 +1781,6 @@ static const String &firmwareEtag() {
 
 	return etag;
 }
-
-// Sending app.html takes several KB for the few seconds it lasts. Several at once left Wi-Fi so little
-// memory that it could stop sending for good. A browser only needs one, so more than two wait.
-static uint8_t appSends = 0;	// Only used on async_tcp
-static const uint8_t maxAppSends = 2;
 
 // Where LittleFS is mounted, for calls that take a full path, like open()
 static const char *const fsMountPoint = "/littlefs";
@@ -1844,28 +1799,6 @@ static void addEtag(AsyncWebServerResponse *response, const String &etag) {
 }
 
 void configureWebServer() {
-	for (const SettingsPage &page : settingsPages) {
-		server->on(page.url, HTTP_GET, [&page](AsyncWebServerRequest *request) {
-			AsyncWebServerResponse *response = notModified(request, firmwareEtag());
-			if (response == NULL) {
-				if (page.url == appUrl) {
-					if (appSends >= maxAppSends) {
-						response = request->beginResponse(503);
-						response->addHeader("Retry-After", "1");
-						request->send(response);
-						return;
-					}
-					appSends++;
-					request->onDisconnect([]() { appSends--; });
-				}
-				response = request->beginResponse_P(200, "text/html", page.start, page.end - page.start);
-				response->addHeader("Content-Encoding", "gzip");
-			}
-			addEtag(response, firmwareEtag());
-			request->send(response);
-		});
-	}
-
 	for (const EmbeddedFile &file : embeddedFiles) {
 		server->on(file.url, HTTP_GET, [&file](AsyncWebServerRequest *request) {
 			AsyncWebServerResponse *response = notModified(request, firmwareEtag());

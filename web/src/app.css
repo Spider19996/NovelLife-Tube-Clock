@@ -1,0 +1,104 @@
+/* Every pixel off that can be, for OLED screens */
+:root {
+	color-scheme: dark;
+	--card: #000;
+	--field: #0c0c0e;
+	--line: #29292e;
+	--text: #ececf0;
+	--dim: #9a9aa4;
+	--accent: #d58bff;
+	--fill: linear-gradient(135deg, #7c3aed, #c026d3);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body { margin: 0; padding-bottom: 76px; background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+h1, h2 { margin: 0; font-size: 18px; }
+h2 { padding: 13px 16px; border-bottom: 1px solid var(--line); border-top-left-radius: 11px; box-shadow: inset 3px 0 var(--accent); font-size: 16px; }
+
+header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 16px; background: #000; border-bottom: 1px solid var(--line); }
+h1 { display: flex; align-items: center; gap: 10px; }
+h1 img { width: 30px; }
+#state:not(.bad) { color: var(--dim); }
+#state { font-size: 13px; }
+
+nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: #000; border-top: 1px solid var(--line); }
+nav a, .sub a { padding: 10px 14px; border-radius: 10px; color: var(--dim); text-align: center; text-decoration: none; white-space: nowrap; }
+nav a { flex: 1; padding: 10px 4px; }
+nav a.on { background: var(--field); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+
+main { max-width: 1000px; margin: auto; padding: 14px 12px; }
+.sub { position: sticky; top: 51px; z-index: 1; display: flex; gap: 6px; margin: -14px 0 0; padding: 14px 0; background: #000; overflow-x: auto; scrollbar-width: none; }
+.sub a { background: var(--field); cursor: pointer; }
+.sub a.on { background: var(--fill); color: #fff; }
+
+section { margin-bottom: 14px; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 122px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 54px; margin: 0 16px; padding: 9px 0; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > :first-child { flex: 1 1 150px; }
+.row > .wide { flex: 1 1 100%; }
+.row > .text { overflow-wrap: anywhere; color: var(--dim); text-align: right; }
+small { display: block; margin-top: 3px; color: var(--dim); font-size: 13px; }
+.bad { color: #ff6b8a; }
+.status-on { color: #4ade80; }
+.status-off { color: #ff6b8a; }
+
+input, select, button, .button { font: inherit; color: inherit; }
+input:not([type=range]):not([type=checkbox]), select, button, .button { min-height: 38px; padding: 8px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; }
+input:not([type=range]):not([type=checkbox]):not([type=color]), select { flex: 0 1 260px; width: 260px; min-width: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button, .button { cursor: pointer; text-decoration: none; }
+button:disabled { opacity: .5; }
+.main { background: var(--fill) !important; border: 0 !important; color: #fff; font-weight: 600; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+input[type=range] { flex: 0 1 220px; min-width: 120px; accent-color: #b04be8; }
+input[type=range] + output { width: 34px; color: var(--dim); text-align: right; }
+input[type=color] { width: 70px; padding: 3px !important; cursor: pointer; }
+
+/* A password, with an eye in its field */
+.secret { position: relative; flex: 0 1 260px; }
+.secret input { width: 100% !important; padding-right: 46px !important; }
+.eye { position: absolute; top: 0; right: 0; width: 44px; height: 100%; padding: 0; background: none; border: 0; color: var(--dim); }
+.eye svg { width: 20px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.eye.on { color: var(--accent); }
+.eye.on .slash { display: none; }
+
+/* On/off switch */
+input[type=checkbox] { appearance: none; position: relative; width: 44px; height: 26px; margin: 0; background: #3a3a42; border-radius: 13px; cursor: pointer; }
+input[type=checkbox]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: #fff; border-radius: 50%; transition: left .15s; }
+input[type=checkbox]:checked { background: var(--fill); }
+input[type=checkbox]:checked::before { left: 21px; }
+
+/* One of a few */
+.pick { display: flex; padding: 3px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+.pick button { flex: 1; min-height: 32px; padding: 5px 11px; background: none; border: 0; border-radius: 7px; color: var(--dim); white-space: nowrap; }
+.pick button.on { background: var(--fill); color: #fff; }
+
+.file.on b { color: var(--accent); }
+.file b { cursor: pointer; }
+
+#toast { position: fixed; bottom: 86px; left: 50%; z-index: 3; max-width: 90vw; padding: 11px 18px; background: #26262c; border-radius: 10px; opacity: 0; pointer-events: none; transform: translateX(-50%); transition: opacity .2s; }
+#toast.on { opacity: 1; }
+dialog { width: min(480px, 92vw); max-height: 80vh; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: inherit; }
+dialog::backdrop { background: #000a; }
+dialog p { margin: 0 0 8px; }
+
+@media (max-width: 759px) {
+	input:not([type=range]):not([type=checkbox]):not([type=color]), select { flex: 1 1 200px; }
+	input[type=range], .secret { flex: 1 1 200px; }
+}
+
+@media (min-width: 760px) {
+	body { padding-bottom: 0; }
+	nav { position: static; flex-basis: 100%; gap: 4px; margin-top: 8px; padding: 0; border: 0; }
+	nav a { flex: none; padding: 9px 16px; }
+	.tab { display: grid; grid-template-columns: 170px 1fr; gap: 20px; }
+	.sub[hidden] + div { grid-column: 1 / 3; }
+	.sub { top: 118px; margin: 0; padding: 0; flex-direction: column; align-self: start; }
+	.sub a { background: none; text-align: left; }
+	.sub a.on { background: var(--field); box-shadow: inset 2px 0 var(--accent); }
+	section { scroll-margin-top: 118px; }
+	#toast { bottom: 24px; }
+}

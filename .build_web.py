@@ -30,13 +30,10 @@ def build_web():
         os.chdir("web")
         print("Attempting to build webpage...")
         try:
-            if platform.system() == "Windows":
-                print(check_output(["npm.cmd", "install", "--only=dev"]))
-                print(check_output(["node_modules\\.bin\\gulp.cmd"]))
-            else:
-                # In CI, exactly what package-lock.json says, without running anything from the packages
-                print(check_output(["npm", "ci", "--ignore-scripts"] if os.environ.get("CI") else ["npm", "install"]))
-                print(check_output(["node_modules/.bin/gulp"]))
+            npm = "npm.cmd" if platform.system() == "Windows" else "npm"
+            # In CI, exactly what package-lock.json says, without running anything from the packages
+            print(check_output([npm, "ci", "--ignore-scripts"] if os.environ.get("CI") else [npm, "install"]))
+            print(check_output(["node", "build.js"]))
         except OSError as e:
             print("Encountered error OSError building webpage:", e)
             if e.filename:

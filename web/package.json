@@ -2,29 +2,21 @@
     "name": "EleksTubeIPS-web",
     "version": "0.0.1",
     "description": "EleksTubeIPS web assets",
-    "main": "gulpfile.js",
+    "main": "build.js",
     "scripts": {
-        "test": "echo \"Error: no test specified\" && exit 1"
+        "build": "node build.js"
     },
     "keywords": [],
     "author": "Paul Andrews",
     "license": "ISC",
     "devDependencies": {
-        "gulp": "*",
-        "gulp-clean-css": "*",
-        "gulp-css-inline-images": "*",
-        "gulp-gzip": "*",
-        "gulp-htmlmin": "*",
-        "gulp-inline": "*",
-        "gulp-uglify": "*"
+        "clean-css": "^5.3.3",
+        "uglify-js": "^3.19.3"
     },
     "dependencies": {
         "express": "^4.18.2",
         "express-static-gzip": "^2.1.7",
         "multiparty": "*",
         "ws": "^8.14.2"
-    },
-    "allowScripts": {
-        "fsevents": false
     }
 }
