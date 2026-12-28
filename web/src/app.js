@@ -254,7 +254,12 @@ function color(prefix, label, help, when = () => true, hasHue = () => true) {
 // The browser asks Photon, which searches OpenStreetMap, as OpenWeatherMap mixes up villages with the towns
 // they belong to. The clock only gets and stores the coordinates.
 function placeSearch() {
-	const input = make("input", { placeholder: "Ort oder PLZ", maxLength: 60, onkeydown: (event) => event.key == "Enter" && search() });
+	const input = make("input", { placeholder: "Ort oder PLZ", maxLength: 60 });
+	input.onkeydown = (event) => {
+		if (event.key == "Enter") {
+			search();
+		}
+	};
 	const results = make("div", { className: "wide buttons" });
 	const here = make("small");
 	updaters.push(() => here.textContent = `Gespeichert: ${values.weather_latitude}, ${values.weather_longitude}`);
