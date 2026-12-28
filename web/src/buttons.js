@@ -1,20 +1,19 @@
-// The Buttons page: a list of actions for pressing each button, holding it and pressing it twice. The clock
-// sends the settings of the buttons it has, which shows them. The numbers match ButtonAction in ButtonActions.h.
+// The Buttons page: a list of actions for pressing each button, holding it and pressing it twice. The numbers
+// match ButtonAction in ButtonActions.h.
 
 var buttonActions = {
-	'Display': [[1, 'Show the time'], [2, 'Show the date'], [3, 'Show the weather'], [4, 'Show the slide show'],
-		[5, 'Next display'], [6, 'Previous display'], [7, 'Cycle on/off'], [12, 'Displays on/off'],
-		[13, 'Brighter'], [14, 'Dimmer'], [24, 'Next off state']],
-	'Files': [[8, 'Open the menu'], [9, 'Next clock face'], [10, 'Previous clock face']],
-	'LEDs': [[15, 'LEDs on/off'], [16, 'Next pattern'], [17, 'Next color'], [18, 'LEDs brighter'], [19, 'LEDs dimmer']],
-	'Time and date': [[20, 'Next number of digits'], [21, '12/24 hour'], [22, 'Leading zero on/off'], [23, 'Next date format']],
-	'Weather': [[28, 'Get the weather now'], [27, 'Imperial/metric']],
-	'Screen saver': [[11, 'Start the screen saver'], [25, 'Next screen saver'], [26, 'Next matrix color']],
-	'Clock': [[29, 'Show the IP address']]
+	'Anzeige': [[1, 'Uhrzeit zeigen'], [2, 'Datum zeigen'], [3, 'Wetter zeigen'], [5, 'Nächste Anzeige'],
+		[6, 'Vorherige Anzeige'], [7, 'Wechsel an/aus'], [12, 'Displays an/aus'], [13, 'Heller'], [14, 'Dunkler']],
+	'Dateien': [[8, 'Menü öffnen'], [9, 'Nächstes Ziffernblatt'], [10, 'Vorheriges Ziffernblatt']],
+	'LEDs': [[15, 'LEDs an/aus'], [16, 'Nächstes Muster'], [17, 'Nächste Farbe'], [18, 'LEDs heller'], [19, 'LEDs dunkler']],
+	'Uhrzeit und Datum': [[20, 'Nächste Ziffernanzahl'], [21, '12/24 Stunden'], [22, 'Führende Null an/aus'], [23, 'Nächstes Datumsformat']],
+	'Wetter': [[28, 'Wetter jetzt abrufen'], [27, 'Imperial/metrisch']],
+	'Bildschirmschoner': [[11, 'Bildschirmschoner starten'], [25, 'Nächster Bildschirmschoner'], [26, 'Nächste Matrix-Farbe']],
+	'Uhr': [[29, 'IP-Adresse zeigen']]
 };
 
 (function () {
-	var options = '<option value="0">Nothing</option>';
+	var options = '<option value="0">Nichts</option>';
 	Object.keys(buttonActions).forEach(function (group) {
 		options += '<optgroup label="' + group + '">';
 		buttonActions[group].forEach(function (action) {
@@ -23,24 +22,20 @@ var buttonActions = {
 		options += '</optgroup>';
 	});
 
-	// The six buttons of a clock that has a Time button are in this order from left to right and have no names on
-	// them, so theme.css shows their numbers. The others show their names.
+	// From left to right. They have no names on them, so they're numbered.
 	var html = '';
-	['Time', 'Date', 'Left', 'Mode', 'Right', 'Power'].forEach(function (button, i) {
-		var id = 'button_' + button.toLowerCase();
-		html += '<div id="' + id + '_container" style="display: none;"><h3><span class="button_name">' + button +
-			'</span><span class="button_number">Button ' + (i + 1) + '</span></h3>';
-		[['', 'Press'], ['_hold', 'Hold'], ['_twice', 'Press twice']].forEach(function (gesture) {
+	['time', 'date', 'left', 'mode', 'right', 'power'].forEach(function (button, i) {
+		var id = 'button_' + button;
+		html += '<h3>Taste ' + (i + 1) + '</h3>';
+		[['', 'Drücken'], ['_hold', 'Halten'], ['_twice', 'Zweimal drücken']].forEach(function (gesture) {
 			html += '<div class="clearFloats"></div><div class="dispInlineLabel"><label for="' + id + gesture[0] + '">' + gesture[1] +
 				'</label></div><div class="dispInline"><select onchange="elementChange(this)" type="picklist" data-mini="true" id="' +
 				id + gesture[0] + '">' + options + '</select></div>';
 		});
-		html += '<div class="clearFloats"></div></div>';
+		html += '<div class="clearFloats"></div>';
 	});
-	html += '<p class="hint"><span>A button with something to do when it\'s pressed twice waits a moment before it acts on one press.</span> ' +
-		'<span class="button_name">While the menu is open, Left, Mode and Right move up, choose and move down, and holding any button closes it.</span>' +
-		'<span class="button_number">In the menu, the button that opened it chooses, the one to its left moves up and the one to its right moves down. Holding any button closes it.</span> ' +
-		'<span>"Next clock face" changes the weather icons or slide show instead while they\'re showing.</span> ' +
-		'<span>"Displays on/off" switches to what the Clock page\'s Off State is set to, such as Matrix.</span></p>';
+	html += '<p class="hint">Eine Taste, die beim zweimaligen Drücken etwas tut, wartet nach dem ersten Drücken kurz. ' +
+		'Im Menü wählt die Taste aus, mit der du es geöffnet hast. Die links daneben geht hoch, die rechts daneben runter. ' +
+		'Halten einer beliebigen Taste schließt es. „Nächstes Ziffernblatt“ wechselt stattdessen die Wettersymbole, wenn das Wetter zu sehen ist.</p>';
 	$('#button_list').html(html);
 })();

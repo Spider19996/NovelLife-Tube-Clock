@@ -1,7 +1,6 @@
 // The Backup page's restore: the clock checks a settings file and says what it would change, the page
 // shows that and asks for anything the file left empty, then sends the file again to be restored. See
-// SettingsBackup.cpp. The build inlines this into backup.html, which is in the firmware, so it doesn't
-// depend on app.html, which a clock whose filesystem image is older than its firmware has an older copy of.
+// SettingsBackup.cpp.
 
 var settingsFile = null;	// The file being restored
 var settingsReport = null;	// What the clock said about it
@@ -9,17 +8,17 @@ var settingsReport = null;	// What the clock said about it
 // The settings a restore asks about, see carefulSettings in SettingsBackup.cpp
 var settingsGroups = [
 	{ group: 'hostname', label: 'Hostname' },
-	{ group: 'address', label: 'Fixed IP address' },
-	{ group: 'login', label: 'Web UI login' },
-	{ group: 'wifi', label: 'Wi-Fi network' }
+	{ group: 'address', label: 'Feste IP-Adresse' },
+	{ group: 'login', label: 'Anmeldung der Weboberfläche' },
+	{ group: 'wifi', label: 'WLAN' }
 ];
 
 // What a backup leaves empty. fileGroup is where one typed in goes in the file, though the clock finds it anywhere.
 var settingsSecrets = {
-	web_password: { label: 'Web UI password', group: 'login', fileGroup: 'web_login' },
-	mqtt_password: { label: 'MQTT password', fileGroup: 'mqtt' },
-	weather_token: { label: 'Weather API key', fileGroup: 'weather' },
-	wifi: { label: 'Password', group: 'wifi' }
+	web_password: { label: 'Passwort der Weboberfläche', group: 'login', fileGroup: 'web_login' },
+	mqtt_password: { label: 'MQTT-Passwort', fileGroup: 'mqtt' },
+	weather_token: { label: 'Wetter-API-Schlüssel', fileGroup: 'weather' },
+	wifi: { label: 'Passwort', group: 'wifi' }
 };
 
 function settingsElement(tag, className, text) {
@@ -35,7 +34,7 @@ function settingsElement(tag, className, text) {
 
 function settingsShowValue(value) {
 	if (value === '') {
-		return '(empty)';
+		return '(leer)';
 	}
 	return typeof value == 'string' ? '"' + value + '"' : String(value);
 }
@@ -68,7 +67,7 @@ function settingsSend(file, apply) {
 		cache: 'no-store'
 	}).then(function (response) {
 		if (!response.ok) {
-			throw new Error('The clock answered ' + response.status);
+			throw new Error('Die Uhr antwortete ' + response.status);
 		}
 		return response.json();
 	});
@@ -86,25 +85,25 @@ function settingsFileChosen(input) {
 		try {
 			file = JSON.parse(reader.result);
 		} catch (e) {
-			settingsShowMessage("That isn't a settings file. It isn't JSON: " + e.message, 'settings-error');
+			settingsShowMessage('Das ist keine Einstellungsdatei. Sie enthält kein JSON: ' + e.message, 'settings-error');
 			return;
 		}
 		if (file === null || typeof file != 'object' || Array.isArray(file)) {
-			settingsShowMessage("That isn't a settings file from the clock.", 'settings-error');
+			settingsShowMessage('Das ist keine Einstellungsdatei der Uhr.', 'settings-error');
 			return;
 		}
 
-		settingsShowMessage('Checking it...');
+		settingsShowMessage('Wird geprüft...');
 		settingsSend(file, false).then(function (report) {
 			settingsFile = file;
 			settingsReport = report;
 			settingsShowReport(report);
 		}).catch(function (e) {
-			settingsShowMessage("Couldn't check it: " + e.message, 'settings-error');
+			settingsShowMessage('Prüfen fehlgeschlagen: ' + e.message, 'settings-error');
 		});
 	};
 	reader.onerror = function () {
-		settingsShowMessage("Couldn't read that file.", 'settings-error');
+		settingsShowMessage('Die Datei ließ sich nicht lesen.', 'settings-error');
 	};
 	reader.readAsText(chosen);
 }
@@ -112,13 +111,13 @@ function settingsFileChosen(input) {
 function settingsChangeRow(change) {
 	var row = settingsElement('div', 'settings-change');
 	if (change.name == 'wifi') {
-		row.appendChild(settingsElement('span', 'settings-name', 'Joins ' + change.to + ', with the password from the file'));
+		row.appendChild(settingsElement('span', 'settings-name', 'Verbindet sich mit ' + change.to + ', mit dem Passwort aus der Datei'));
 		return row;
 	}
 
 	row.appendChild(settingsElement('code', 'settings-name', change.name));
 	if (change.secret) {
-		row.appendChild(settingsElement('span', 'settings-value', 'set from the file'));
+		row.appendChild(settingsElement('span', 'settings-value', 'wird aus der Datei übernommen'));
 	} else {
 		row.appendChild(settingsElement('span', 'settings-value', settingsShowValue(change.from) + ' → ' + settingsShowValue(change.to)));
 	}
@@ -130,7 +129,7 @@ function settingsSecretField(name, report) {
 	var secret = settingsSecrets[name];
 	var label = secret.label;
 	if (name == 'wifi' && report.wifi_ssid) {
-		label += ' for ' + report.wifi_ssid;
+		label += ' für ' + report.wifi_ssid;
 	}
 
 	var field = settingsElement('div', 'ui-field-contain settings-secret');
@@ -184,21 +183,21 @@ function settingsSummary(report) {
 
 	if (changes.length == 0) {
 		if (same == 0) {
-			return "There's nothing in this file the clock can restore.";
+			return 'In dieser Datei ist nichts, was die Uhr wiederherstellen kann.';
 		}
-		return 'Everything in this file matches the clock: ' + (same == 1 ? 'its 1 setting.' : 'all ' + same + ' settings.');
+		return 'Alles in dieser Datei stimmt mit der Uhr überein (' + settingsCount(same, 'Einstellung', 'Einstellungen') + ').';
 	}
 
 	var text;
-	var keys = settingsCount(secrets, 'password or key', 'passwords or keys');
+	var keys = settingsCount(secrets, 'Passwort oder Schlüssel', 'Passwörter oder Schlüssel');
 	if (settings > 0) {
-		text = settingsCount(settings, 'setting differs', 'settings differ') + " from the clock's" +
-			(secrets > 0 ? ', and the file has ' + keys + ' to restore.' : '.');
+		text = settingsCount(settings, 'Einstellung weicht', 'Einstellungen weichen') + ' von der Uhr ab.' +
+			(secrets > 0 ? ' Dazu enthält die Datei ' + keys + '.' : '');
 	} else {
-		text = 'The file has ' + keys + ' to restore.';
+		text = 'Wiederherzustellen: ' + keys + '.';
 	}
 	if (same > 0) {
-		text += same == 1 ? ' The other setting matches the clock.' : ' The other ' + same + ' settings match the clock.';
+		text += same == 1 ? ' Die andere Einstellung stimmt überein.' : ' Die anderen ' + same + ' Einstellungen stimmen überein.';
 	}
 	return text;
 }
@@ -243,7 +242,7 @@ function settingsShowReport(report) {
 		}
 
 		if (!asked) {
-			box.appendChild(settingsElement('p', 'settings-subhead settings-asked', 'Restore these too?'));
+			box.appendChild(settingsElement('p', 'settings-subhead settings-asked', 'Diese auch wiederherstellen?'));
 			asked = true;
 		}
 		var group = settingsElement('div', 'settings-group');
@@ -256,8 +255,8 @@ function settingsShowReport(report) {
 		toggle.id = id;
 		toggle.checked = report.same_clock || (entry.group == 'wifi' && inGroup.length > 0);
 		toggle.setAttribute('data-role', 'flipswitch');
-		toggle.setAttribute('data-on-text', 'Yes');
-		toggle.setAttribute('data-off-text', 'No');
+		toggle.setAttribute('data-on-text', 'Ja');
+		toggle.setAttribute('data-off-text', 'Nein');
 		toggle.setAttribute('data-wrapper-class', 'custom-label-flipswitch');
 		head.appendChild(label);
 		head.appendChild(toggle);
@@ -274,29 +273,29 @@ function settingsShowReport(report) {
 	var otherFields = blank.filter(function (name) { return settingsSecrets[name] && !settingsSecrets[name].group; });
 	if (otherFields.length > 0) {
 		var secrets = settingsElement('div', 'settings-group');
-		secrets.appendChild(settingsElement('p', 'settings-subhead', 'Passwords and keys'));
+		secrets.appendChild(settingsElement('p', 'settings-subhead', 'Passwörter und Schlüssel'));
 		otherFields.forEach(function (name) {
 			secrets.appendChild(settingsSecretField(name, report));
 		});
 		box.appendChild(secrets);
 	}
 	if (blank.length > 0) {
-		box.appendChild(settingsElement('p', 'hint', 'The file has no password or key for these. Type one in to restore it too, or leave it empty to keep what the clock has.'));
+		box.appendChild(settingsElement('p', 'hint', 'Dafür enthält die Datei kein Passwort und keinen Schlüssel. Gib es ein, um es auch wiederherzustellen, oder lass es leer, um das der Uhr zu behalten.'));
 	}
 
 	if (report.refused && report.refused.length > 0) {
-		box.appendChild(settingsList("Can't be restored, so they stay as they are", report.refused, 'settings-refused'));
+		box.appendChild(settingsList('Nicht wiederherstellbar, bleibt wie es ist', report.refused, 'settings-refused'));
 	}
 	if (report.skipped && report.skipped.length > 0) {
-		box.appendChild(settingsList('Skipped', report.skipped));
+		box.appendChild(settingsList('Übersprungen', report.skipped));
 	}
 	if (report.kept && report.kept.length > 0) {
-		box.appendChild(settingsList('Not in the file, so they stay as they are', report.kept.map(function (name) { return { name: name }; })));
+		box.appendChild(settingsList('Nicht in der Datei, bleibt wie es ist', report.kept.map(function (name) { return { name: name }; })));
 	}
 
 	var buttons = settingsElement('div', 'settings-buttons');
 	if (changes.length > 0 || blank.length > 0) {
-		var apply = settingsElement('a', 'settings-primary', 'Apply');
+		var apply = settingsElement('a', 'settings-primary', 'Anwenden');
 		apply.href = '#';
 		apply.id = 'settings_apply';
 		apply.setAttribute('data-role', 'button');
@@ -304,7 +303,7 @@ function settingsShowReport(report) {
 		apply.onclick = function () { settingsApply(); return false; };
 		buttons.appendChild(apply);
 	}
-	var cancel = settingsElement('a', null, changes.length > 0 || blank.length > 0 ? 'Cancel' : 'Close');
+	var cancel = settingsElement('a', null, changes.length > 0 || blank.length > 0 ? 'Abbrechen' : 'Schließen');
 	cancel.href = '#';
 	cancel.setAttribute('data-role', 'button');
 	cancel.setAttribute('data-inline', 'true');
@@ -385,7 +384,7 @@ function settingsApply() {
 	var addressGroup = document.getElementById('settings_group_address');
 	var moves = (hostnameGroup && hostnameGroup.checked) || (addressGroup && addressGroup.checked);
 
-	settingsShowMessage('Restoring...');
+	settingsShowMessage('Wird wiederhergestellt...');
 	settingsSend(file, true).then(function (result) {
 		if (result.error) {
 			settingsShowMessage(result.error, 'settings-error');
@@ -394,19 +393,19 @@ function settingsApply() {
 
 		var changed = (result.changes || []).length;
 		if (!result.restart) {
-			settingsShowMessage('Nothing was restored: the clock already has everything in the file.');
+			settingsShowMessage('Nichts wiederhergestellt: Die Uhr hat schon alles aus der Datei.');
 			settingsFile = null;
 			return;
 		}
 
 		var joinsWiFi = (result.changes || []).some(function (change) { return change.name == 'wifi'; });
-		var text = 'Restored ' + (changed == 1 ? '1 setting' : changed + ' settings') + '. The clock is restarting to use them.';
+		var text = settingsCount(changed, 'Einstellung', 'Einstellungen') + ' wiederhergestellt. Die Uhr startet dafür neu.';
 		if (joinsWiFi) {
-			text += ' It joins ' + file.wifi.ssid + ' and shows its address on the displays. If it can\'t join, its access point comes back on, with its password on the displays.';
+			text += ' Sie verbindet sich mit ' + file.wifi.ssid + ' und zeigt ihre Adresse auf den Displays. Klappt das nicht, geht das Setup-WLAN wieder an, mit dem Passwort auf den Displays.';
 		} else if (result.on_ap) {
-			text += ' Its access point closes while it restarts. If it comes back on, its password is on the displays.';
+			text += ' Das Setup-WLAN geht dabei aus. Kommt es wieder, steht das Passwort auf den Displays.';
 		} else if (moves) {
-			text += ' If its hostname or address changed, find it at the new one.';
+			text += ' Haben sich Hostname oder Adresse geändert, findest du sie unter den neuen.';
 		}
 		var report = settingsShowMessage(text);
 		settingsFile = null;
@@ -414,7 +413,7 @@ function settingsApply() {
 			settingsWaitForClock(report);
 		}
 	}).catch(function (e) {
-		settingsShowMessage("Couldn't restore it: " + e.message, 'settings-error');
+		settingsShowMessage('Wiederherstellen fehlgeschlagen: ' + e.message, 'settings-error');
 	});
 }
 
@@ -422,7 +421,7 @@ function settingsApply() {
 function settingsWaitForClock(report) {
 	var tries = 0;
 	var missed = false;
-	var status = settingsElement('p', 'hint', 'Waiting for the clock...');
+	var status = settingsElement('p', 'hint', 'Warte auf die Uhr...');
 	report.appendChild(status);
 
 	function check() {
@@ -432,7 +431,7 @@ function settingsWaitForClock(report) {
 		fetch('/favicon.svg?' + Date.now(), { cache: 'no-store', signal: controller ? controller.signal : undefined }).then(function (response) {
 			clearTimeout(timer);
 			if (response.ok && (missed || tries > 7)) {
-				status.textContent = 'The clock is back with its restored settings.';
+				status.textContent = 'Die Uhr ist mit den wiederhergestellten Einstellungen zurück.';
 			} else {
 				setTimeout(check, 2000);
 			}
@@ -442,7 +441,7 @@ function settingsWaitForClock(report) {
 			if (tries < 60) {
 				setTimeout(check, 2000);
 			} else {
-				status.textContent = "The clock hasn't come back yet. Reload the page in a minute.";
+				status.textContent = 'Die Uhr ist noch nicht zurück. Lade die Seite in einer Minute neu.';
 			}
 		});
 	}

@@ -19,11 +19,7 @@ public:
   void pushImageWithAlpha(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data, uint8_t *alpha, uint8_t opaque);
   void init();
 
-  #ifdef PSRAM_SPRITE
-  static uint8_t *output_buffer;
-  #else
   static uint8_t output_buffer[(TFT_HEIGHT * TFT_WIDTH + 1) * sizeof(uint16_t)];
-  #endif
 };
 
 struct MaskData {
@@ -45,15 +41,6 @@ public:
   // no == Do not send to TFT. yes == Send to TFT if changed. force == Send to TFT.
   enum show_t { no, yes, force };
   enum image_justification_t { TOP_LEFT, TOP_CENTER, TOP_RIGHT, MIDDLE_LEFT, MIDDLE_CENTER, MIDDLE_RIGHT, BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT };
-#ifdef TFTS_FX
-  enum GRAPHICS_FX {
-    NONE = 0,
-    GREYSCALE,
-    TINT
-  };
-
-  static ByteConfigItem& getFx() { static ByteConfigItem fx("fx", TINT); return fx; }
-#endif
   static const char* INVALID_DIGIT;
 
   void claim();
@@ -116,11 +103,7 @@ private:
 
   TFT_eSprite& getStatusSprite(int16_t height);
   void showStatus(unsigned long duration);
-#ifdef SMOOTH_FONT
-  DigitalRainAnim& getMatrixAnimator();
-#else
   DigitalRainAnimation& getMatrixAnimator();
-#endif
   void drawStatus(uint8_t digit);
   void drawStatusEverywhere();
   void pushRain(TFT_eSprite &sprite);

@@ -1,15 +1,5 @@
 <div data-role="page" id="Clock">
-	<link rel="stylesheet" href="/theme.css">
-	<script src="/theme.js"></script>
-	<link rel="stylesheet" href="/secrets.css">
-	<script src="/secrets.js"></script>
-	<script src="/element-change-throttle.js"></script>
 	<script>
-		function slidesAvailable(available) {
-			$('#display_slides, #four_digits_plus_picture').checkboxradio(available ? 'enable' : 'disable');
-			$('#no_slides').toggle(!available);
-		}
-
 		// The countries that use each rule for the time. Those with several have one place for each. Made
 		// from the tz database's zone.tab, and the last line of each of its zones.
 		var zoneRules = {
@@ -132,7 +122,7 @@
 		$(document).off('pagecreate.zones').on('pagecreate.zones', '#Clock', function () {
 			var names = null;
 			try {
-				names = new Intl.DisplayNames([navigator.language], { type: 'region' });
+				names = new Intl.DisplayNames(['de'], { type: 'region' });
 			} catch (e) { }
 			var places = [];
 			Object.keys(zoneRules).forEach(function (rule) {
@@ -142,82 +132,55 @@
 					places.push({ id: place, name: name, rule: rule });
 				});
 			});
-			places.sort(function (a, b) { return a.name.localeCompare(b.name); });
+			places.sort(function (a, b) { return a.name.localeCompare(b.name, 'de'); });
 			places.forEach(function (place) {
 				$('<option>').val(place.id).text(place.name).data('rule', place.rule).appendTo('#time_zone_place');
 			});
 			$('#time_zone_place').selectmenu('refresh');
 		});
 
-		// app.html doesn't say when it has changed a text field
-		if (!window.zonePlacePatched) {
-			window.zonePlacePatched = true;
-			var updateBeforeZones = window.updateElements;
-			window.updateElements = function (values) {
-				var changed = values && typeof values.time_zone != 'undefined' && $('#time_zone_place').length;
-				updateBeforeZones.call(this, values);
-				if (changed) {
-					showZonePlace();
-				}
-			};
-			window.updateElements._infoPatched = updateBeforeZones._infoPatched;
-		}
 	</script>
 	<div data-role="header" data-position="fixed">
-		<h1>Clock</h1>
+		<h1>Uhr</h1>
 		<a href="#mainMenu" data-rel="main-menu-panel"
 			class="ui-btn ui-btn-left ui-btn-icon-notext ui-icon-bars ui-corner-all"></a>
-		<a href="https://github.com/judge2005/EleksTubeIPS/blob/main/docs/user-guide.md#clock" target="_blank" title="Help" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-info ui-corner-all"></a>
-		<a href="#" onclick="toggleTheme();return false;" title="Theme: light, dark, OLED, or follow system" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-theme ui-corner-all"></a>
 	</div>
 	<div data-role="content">
 		<form action="/set_clock" method="POST" id="clock_form">
 			<div class="dispInlineLabel">
-				<label for="display_type">Display</label>
+				<label for="display_type">Anzeige</label>
 			</div>
 			<div class="dispInline">
 				<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="display_type">
 					<input onchange="elementChange(this);setVisibility('time_container', this, ['0']);setVisibility('date_container', this, ['1']);" type="radio" name="time_or_date" id="display_time" value="0">
-					<label for="display_time">Time</label>
+					<label for="display_time">Uhrzeit</label>
 					<input onchange="elementChange(this);setVisibility('time_container', this, ['0']);setVisibility('date_container', this, ['1']);" type="radio" name="time_or_date" id="display_date" value="1">
-					<label for="display_date">Date</label>
+					<label for="display_date">Datum</label>
 					<input onchange="elementChange(this);setVisibility('time_container', this, ['0']);setVisibility('date_container', this, ['1']);" type="radio" name="time_or_date" id="display_weather" value="2">
-					<label for="display_weather">Weather</label>
-					<input onchange="elementChange(this);setVisibility('time_container', this, ['0']);setVisibility('date_container', this, ['1']);" type="radio" name="time_or_date" id="display_slides" value="3">
-					<label for="display_slides">Slide Show</label>
+					<label for="display_weather">Wetter</label>
 				</fieldset>
-				<!-- The clock sets these, and what needs pictures is only available if there are some -->
-				<div style="display: none;">
-					<input onchange="slidesAvailable(true)" type="radio" name="slides_available" id="slides_yes" value="yes">
-					<label for="slides_yes">Yes</label>
-					<input onchange="slidesAvailable(false)" type="radio" name="slides_available" id="slides_no" value="no">
-					<label for="slides_no">No</label>
-				</div>
-				<p class="hint" id="no_slides" style="display: none;">Slide Show and Four + Picture are not available, as the slide show is set to blank. Choose another on the Files page to use them.</p>
 			</div>
 			<div class="clearFloats"></div>
-			<label for="display_cycle">Cycle Time, Date, Weather <span class="unit">(seconds each, 0 = off)</span></label>
+			<label for="display_cycle">Wechsel Uhrzeit, Datum, Wetter <span class="unit">(je Sekunden, 0 = aus)</span></label>
 			<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="display_cycle" id="display_cycle" min="0" max="240" value="0">
 			<div id="time_container" style="display: none;">
 				<div class="clearFloats"></div>
 				<div class="dispInlineLabel">
-					<label for="digit_count">Number of Digits</label>
+					<label for="digit_count">Anzahl der Ziffern</label>
 				</div>
 				<div class="dispInline">
 					<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="digit_count">
 						<input onchange="elementChange(this)" type="radio" name="four_digit_display" id="six_digits" value="0">
-						<label for="six_digits">Six</label>
+						<label for="six_digits">Sechs</label>
 						<input onchange="elementChange(this)" type="radio" name="four_digit_display" id="four_digits" value="1">
-						<label for="four_digits">Four AM/PM</label>
+						<label for="four_digits">Vier AM/PM</label>
 						<input onchange="elementChange(this)" type="radio" name="four_digit_display" id="four_digits_plus_weather" value="2">
-						<label for="four_digits_plus_weather">Four + Weather</label>
-						<input onchange="elementChange(this)" type="radio" name="four_digit_display" id="four_digits_plus_picture" value="3">
-						<label for="four_digits_plus_picture">Four + Picture</label>
+						<label for="four_digits_plus_weather">Vier + Wetter</label>
 					</fieldset>
 				</div>
 				<div class="clearFloats"></div>
 				<div class="dispInlineLabel">
-					<label for="hour_format">12/24 Hour</label>
+					<label for="hour_format">12/24 Stunden</label>
 				</div>
 				<div class="dispInline">
 					<input onchange="elementChange(this)" type="checkbox"
@@ -227,56 +190,56 @@
 				</div>
 				<div class="clearFloats"></div>
 				<div class="dispInlineLabel">
-						<label for="leading_zero">Leading Zero</label>
+						<label for="leading_zero">Führende Null</label>
 				</div>
 				<div class="dispInline">
 						<input onchange="elementChange(this)" type="checkbox"
 						data-role="flipswitch" name="leading_zero" id="leading_zero"
-						data-on-text="On" data-off-text="Off"
+						data-on-text="An" data-off-text="Aus"
 						data-wrapper-class="custom-label-flipswitch">
 				</div>
 			</div>
 			<div id="date_container" style="display: none;">
 				<div class="clearFloats"></div>
 				<div class="dispInlineLabel">
-					<label for="date_format">Date Format</label>
+					<label for="date_format">Datumsformat</label>
 				</div>
 				<div class="dispInline">
 					<select onchange="elementChange(this)" type="picklist"
 						id="date_format" data-mini="true" data-native-menu="false">
-						<option value="0">DD-MM-YY</option>
-						<option value="1">MM-DD-YY</option>
-						<option value="2">YY-MM-DD</option>
-						<option value="3">DD.MM.YY</option>
+						<option value="0">TT-MM-JJ</option>
+						<option value="1">MM-TT-JJ</option>
+						<option value="2">JJ-MM-TT</option>
+						<option value="3">TT.MM.JJ</option>
 					</select>
 				</div>
 			</div>
 			<div class="clearFloats"></div>
 			<div class="dispInlineLabel">
-				<label for="face_tint">Clock Face Color</label>
+				<label for="face_tint">Farbe des Ziffernblatts</label>
 			</div>
 			<div class="dispInline">
 				<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="face_tint">
 					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_original" value="0">
 					<label for="face_tint_original">Original</label>
 					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_one" value="1">
-					<label for="face_tint_one">One Color</label>
+					<label for="face_tint_one">Eine Farbe</label>
 					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_rainbow" value="2">
-					<label for="face_tint_rainbow">Rainbow</label>
+					<label for="face_tint_rainbow">Regenbogen</label>
 					<input onchange="elementChange(this);setVisibility('face_color_container', this, ['1']);setVisibility('face_color_hint', this, ['1', '2', '3']);" type="radio" name="face_tint" id="face_tint_random" value="3">
-					<label for="face_tint_random">Random</label>
+					<label for="face_tint_random">Zufällig</label>
 				</fieldset>
 			</div>
 			<div class="clearFloats"></div>
 			<div id="face_color_container" style="display: none;">
 				<fieldset id="face_colors">
-					<label for="face_hue">Hue</label>
+					<label for="face_hue">Farbton</label>
 					<input data-wrapper-class="hue" onchange="throttleElementChange(this, 100)" type="range" name="face_hue" id="face_hue" min="0" max="255" value="20">
 					<div class="clearFloats"></div>
-					<label for="face_saturation">Saturation</label>
+					<label for="face_saturation">Sättigung</label>
 					<input data-wrapper-class="saturation" onchange="throttleElementChange(this, 100)" type="range" name="face_saturation" id="face_saturation" min="0" max="255" value="255">
 					<div class="clearFloats"></div>
-					<label for="face_value">Brightness</label>
+					<label for="face_value">Helligkeit</label>
 					<input data-wrapper-class="value" onchange="throttleElementChange(this, 100)" type="range" name="face_value" id="face_value" min="0" max="255" value="255">
 					<div class="dispInline">
 						<input data-wrapper-class="spectrum" class="color_picker" maxlength="1" type='text' id="face_color_picker" />
@@ -284,49 +247,28 @@
 				</fieldset>
 			</div>
 			<div id="face_color_hint" style="display: none;">
-				<p class="hint">Works best with white clock faces. In others, every color becomes a shade of the new one. In a rainbow, each display has a color of its own, which changes every minute. With Random, a digit gets a new color whenever it changes.</p>
-			</div>
-			<div class="clearFloats"></div>
-			<div class="dispInlineLabel">
-				<label for="on_range">Display On</label>
-			</div>
-			<div class="dispInline">
-				<div id="on_range"></div>
-			</div>
-			<div class="clearFloats"></div>
-			<div class="dispInlineLabel">
-				<label for="off_display_state">Off State</label>
-			</div>
-			<div class="dispInline">
-				<fieldset data-role="controlgroup" data-type="horizontal" data-mini="true" id="off_display_state">
-					<input onchange="elementChange(this)" type="radio" name="dimming" id="off_state_off" value="0">
-					<label for="off_state_off">Blank</label>
-					<input onchange="elementChange(this)" type="radio" name="dimming" id="off_state_dim" value="1">
-					<label for="off_state_dim">Dim</label>
-					<input onchange="elementChange(this)" type="radio" name="dimming" id="off_state_matrix" value="2">
-					<label for="off_state_matrix">Matrix</label>
-				</fieldset>
+				<p class="hint">Am besten mit weißen Ziffernblättern. Bei anderen wird jede Farbe zu einer Abstufung der neuen. Beim Regenbogen hat jede Anzeige ihre eigene Farbe, die jede Minute wechselt. Bei „Zufällig“ bekommt eine Ziffer bei jedem Wechsel eine neue Farbe.</p>
 			</div>
 			<div data-role="fieldcontain">
-				<label for="brightness_config">Brightness</label>
+				<label for="brightness_config">Helligkeit</label>
 				<input onchange="throttleElementChange(this, 100)" type="range" data-highlight="true" name="brightness_config" id="brightness_config" min="10" max="255" value="255">
 			</div>
 			<div data-role="fieldcontain">
-				<label for="time_zone_place">Time Zone</label>
+				<label for="time_zone_place">Zeitzone</label>
 				<select onchange="zonePlaceChosen(this)" id="time_zone_place" data-mini="true">
-					<option value="">Other</option>
+					<option value="">Andere</option>
 				</select>
 			</div>
 			<div id="time_zone_manual" style="display: none;">
 			<div data-role="fieldcontain">
-				<label for="time_zone">Timezone Definition</label> <input maxlength="80"
+				<label for="time_zone">Zeitzonen-Regel</label> <input maxlength="80"
 					onblur="elementBlur(this);return false;" type="text" id="time_zone"
 					data-mini="true" />
 			</div>
 			<div class="clearFloats"></div>
-			<p class="hint">Find your area in <a target="_blank" rel="noopener noreferrer" href="https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv">this list</a>
-			and copy the text from its second column, without the quotes, such as <code>EST5EDT,M3.2.0,M11.1.0</code>
-			for America/New_York. It tells the clock its offset from UTC and when daylight saving time starts and ends.</p>
+			<p class="hint">Suche deine Region in <a target="_blank" rel="noopener noreferrer" href="https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv">dieser Liste</a>
+			und kopiere den Text aus der zweiten Spalte ohne Anführungszeichen, zum Beispiel <code>EST5EDT,M3.2.0,M11.1.0</code>
+			für America/New_York. Daran erkennt die Uhr den Abstand zur UTC und wann die Sommerzeit beginnt und endet.</p>
 			</div>
 		</form>
 	</div>

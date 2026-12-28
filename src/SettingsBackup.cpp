@@ -78,12 +78,11 @@ struct Range {
 };
 
 static const Range ranges[] = {
-	{ "time_or_date", IPSClock::TIME, IPSClock::SLIDE_SHOW },
+	{ "time_or_date", IPSClock::TIME, IPSClock::WEATHER },
 	{ "brightness_config", 10, 255 },
 	{ "screen_saver", 0, 1 },
 	{ "mqtt_port", 1, 65535 },
-	{ "connection_timeout", 30, 3600 },
-	{ "led_count", 6, 255 }
+	{ "connection_timeout", 30, 3600 }
 };
 
 // The settings that choose a file, and the directory under /ips it has to be in
@@ -94,8 +93,7 @@ struct FileSetting {
 
 static const FileSetting fileSettings[] = {
 	{ "clock_face", "faces" },
-	{ "weather_icons", "weather" },
-	{ "slide_show", "slides" }
+	{ "weather_icons", "weather" }
 };
 
 // The file sets a restore changed, one per line, see takeChangedFileSets()
@@ -144,14 +142,10 @@ static void putValue(JsonVariant dest, ItemKind kind, const String &value) {
 	}
 }
 
-// A group, like "web_login", rather than a setting. Most of what's in rootConfig is a group, but led_count is
-// a setting on its own. A group is a JSON object, and a setting never is.
+// A group, like "web_login", rather than a setting. A group is a JSON object, and a setting never is.
 static bool isGroup(const BaseConfigItem *item) {
 	return item->toJSON().startsWith("{");
 }
-
-// Settings that aren't in a group are in this one in the file
-static const char *const otherGroup = "other";
 
 struct GroupedItem {
 	const char *group;
@@ -171,10 +165,6 @@ static std::vector<GroupedItem> allSettings() {
 	};
 
 	for (int g = 0; rootConfig.value[g] != 0; g++) {
-		if (!isGroup(rootConfig.value[g])) {
-			add(otherGroup, rootConfig.value[g]);
-			continue;
-		}
 		const CompositeConfigItem *group = (const CompositeConfigItem*)rootConfig.value[g];
 		for (int i = 0; group->value[i] != 0; i++) {
 			add(group->name, group->value[i]);
@@ -306,7 +296,7 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 	const char *name = item->name;
 
 	if (kind == SWITCH_ITEM) {
-		why = "Must be true or false";
+		why = "Muss true oder false sein";
 		return value == "true" || value == "false" ? RESTORE : REFUSE;
 	}
 
@@ -314,7 +304,7 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 		char *end;
 		long number = strtol(value.c_str(), &end, 10);
 		if (value.length() == 0 || *end != 0) {
-			why = "Must be a whole number";
+			why = "Muss eine ganze Zahl sein";
 			return REFUSE;
 		}
 		value = String(number);
@@ -331,7 +321,7 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 			max = NUM_BUTTON_ACTIONS - 1;
 		}
 		if (number < min || number > max) {
-			why = String("Must be a whole number from ") + min + " to " + max;
+			why = String("Muss eine ganze Zahl sein von ") + min + " bis " + max;
 			return REFUSE;
 		}
 
@@ -340,12 +330,12 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 
 	// Text. A stored setting stops at the first character that isn't ASCII, see validLogin() in main.cpp.
 	if (value.length() > item->maxSize) {
-		why = String("At most ") + item->maxSize + " characters";
+		why = String("Höchstens ") + item->maxSize + " Zeichen";
 		return REFUSE;
 	}
 	for (int i = 0; i < value.length(); i++) {
 		if (value[i] < ' ' || value[i] > '~') {
-			why = "Only letters, digits, spaces and punctuation, without accents";
+			why = "Nur Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Umlaute";
 			return REFUSE;
 		}
 	}
@@ -353,33 +343,32 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 	const char *group = carefulGroup(name);
 	const FileSetting *file = fileSetting(name);
 	if (item == &hostName) {
-		why = "Only letters, digits and hyphens, without a hyphen at either end";
+		why = "Nur Buchstaben, Ziffern und Bindestriche, kein Bindestrich am Anfang oder Ende";
 		return validHostname(value) ? RESTORE : REFUSE;
 	} else if (item == &webUser) {
-		why = "Only letters, digits and . _ - @";
+		why = "Nur Buchstaben, Ziffern und . _ - @";
 		return validLogin(webUser, value) ? RESTORE : REFUSE;
 	} else if (strcmp(name, "ap_password") == 0) {
-		why = "Must be 8 to 63 characters";
+		why = "Muss 8 bis 63 Zeichen haben";
 		return value.length() >= 8 ? RESTORE : REFUSE;
 	} else if (group != 0 && strcmp(group, "address") == 0) {
 		// Like the Wi-Fi portal's Configure Static WiFi page, see setAddress() in main.cpp
 		IPAddress address;
 		if (value.length() > 0 && (!address.fromString(value) || (uint32_t)address == 0)) {
-			why = "Must be an IP address, like 192.168.1.50, or empty";
+			why = "Muss eine IP-Adresse wie 192.168.1.50 oder leer sein";
 			return REFUSE;
 		}
 		value = value.length() > 0 ? address.toString() : String();
 	} else if (strcmp(name, "file_set") == 0) {
-		why = "Must be faces, weather or slides";
-		return value == "faces" || value == "weather" || value == "slides" ? RESTORE : REFUSE;
+		why = "Muss faces oder weather sein";
+		return value == "faces" || value == "weather" ? RESTORE : REFUSE;
 	} else if (file != 0) {
 		if (!ImageUnpacker::isValidName(value)) {
-			why = "Not a file name";
+			why = "Kein Dateiname";
 			return REFUSE;
 		}
-		// The blank slide show isn't a file
-		if (!(item == rootConfig.get("slide_show") && value == "blank") && !LittleFS.exists(String("/ips/") + file->dir + "/" + value + ".tar.gz")) {
-			why = "Not on this clock, so it stays as it is";
+		if (!LittleFS.exists(String("/ips/") + file->dir + "/" + value + ".tar.gz")) {
+			why = "Nicht auf dieser Uhr, bleibt wie es ist";
 			return SKIP;
 		}
 	} else if (!MQTTBroker::checkSetting(name, value, why)) {
@@ -451,7 +440,7 @@ static void restartTaskFn(void *arg) {
 static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocument &report) {
 	JsonObjectConst settings = file["settings"];
 	if (settings.isNull()) {
-		report["error"] = "That isn't a settings file from the clock. It has no settings in it.";
+		report["error"] = "Das ist keine Einstellungsdatei der Uhr. Sie enthält keine Einstellungen.";
 		return;
 	}
 
@@ -462,19 +451,19 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	JsonArray warnings = report["warnings"].to<JsonArray>();
 	String firmware = file["firmware"] | "";
 	if (firmware.length() == 0) {
-		warnings.add(String("It doesn't say which firmware saved it. This clock has ") + manifest[1] + ".");
+		warnings.add(String("Es steht nicht drin, von welcher Firmware sie stammt. Diese Uhr hat ") + manifest[1] + ".");
 	} else if (firmware != manifest[1]) {
-		warnings.add("It was saved by firmware " + firmware + ", and this clock has " + manifest[1] + ".");
+		warnings.add("Sie stammt von Firmware " + firmware + ", diese Uhr hat " + manifest[1] + ".");
 	}
 	if ((file["format"] | 0) > fileFormat) {
-		warnings.add("It was saved by newer firmware, which may have saved some settings in a way this clock doesn't understand.");
+		warnings.add("Sie stammt von einer neueren Firmware, die manches vielleicht anders speichert, als diese Uhr es versteht.");
 	}
 	String clock = file["clock"] | "";
 	if (clock.length() > 0 && clock != manifest[0]) {
-		warnings.add("It's from a different kind of clock: " + clock + ".");
+		warnings.add("Sie stammt von einem anderen Uhrenmodell: " + clock + ".");
 	}
 	if (!sameClock) {
-		warnings.add("It's from another clock, so it only restores the settings that should differ between clocks if you switch them on below.");
+		warnings.add("Sie stammt von einer anderen Uhr. Was sich zwischen Uhren unterscheiden sollte, wird nur wiederhergestellt, wenn du es unten einschaltest.");
 	}
 
 	JsonArray changes = report["changes"].to<JsonArray>();
@@ -487,7 +476,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	for (JsonPairConst group : settings) {
 		JsonObjectConst values = group.value().as<JsonObjectConst>();
 		if (values.isNull()) {
-			addReason(skipped, group.key().c_str(), "Not a group of settings");
+			addReason(skipped, group.key().c_str(), "Keine Gruppe von Einstellungen");
 			continue;
 		}
 
@@ -495,7 +484,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 			const char *name = pair.key().c_str();
 			BaseConfigItem *item = rootConfig.get(name);
 			if (item == 0 || isGroup(item)) {
-				addReason(skipped, name, "Not a setting on this clock");
+				addReason(skipped, name, "Gibt es auf dieser Uhr nicht");
 				continue;
 			}
 			if (contains(seen, item)) {
@@ -505,7 +494,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 
 			String value;
 			if (!asString(pair.value(), value)) {
-				addReason(refused, name, "Must be text, a number, or true or false");
+				addReason(refused, name, "Muss Text, eine Zahl, true oder false sein");
 				continue;
 			}
 
@@ -593,16 +582,16 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 			// The page reached the clock through the network it's on, so that's left alone. Its name isn't secret.
 			String current = WiFi.SSID();
 			if (current.length() == 0) {
-				addReason(skipped, "wifi", "Only changed over the clock's access point");
+				addReason(skipped, "wifi", "Wird nur über das Setup-WLAN der Uhr geändert");
 			} else if (ssid == current) {
-				addReason(skipped, "wifi", "The clock is already on " + current + ". Wi-Fi is only changed over the clock's access point.");
+				addReason(skipped, "wifi", "Die Uhr ist schon im WLAN " + current + ". Es wird nur über das Setup-WLAN der Uhr geändert.");
 			} else {
-				addReason(skipped, "wifi", "Only changed over the clock's access point, so the clock stays on " + current + ".");
+				addReason(skipped, "wifi", "Wird nur über das Setup-WLAN der Uhr geändert, die Uhr bleibt also in " + current + ".");
 			}
 		} else if (ssid.length() == 0 || ssid.length() > 32) {
-			addReason(refused, "wifi", "The network's name must be 1 to 32 characters");
+			addReason(refused, "wifi", "Der Name des WLANs muss 1 bis 32 Zeichen haben");
 		} else if (!validWiFiPassword(password)) {
-			addReason(refused, "wifi", "The password must be 8 to 63 letters, digits, spaces and punctuation, or 64 hexadecimal digits");
+			addReason(refused, "wifi", "Das Passwort muss 8 bis 63 Buchstaben, Ziffern, Leerzeichen und Satzzeichen oder 64 Hexadezimalziffern haben");
 		} else {
 			// Like a password or key, not compared with what the clock has
 			JsonObject change = changes.add<JsonObject>();
@@ -628,7 +617,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	}
 
 	if (xTaskCreate(restartTaskFn, "Restore restart", 4096, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
-		report["error"] = "The clock is short of memory, so nothing was restored. Try again in a minute.";
+		report["error"] = "Die Uhr hat zu wenig Speicher, deshalb wurde nichts wiederhergestellt. Versuche es in einer Minute noch einmal.";
 		return;
 	}
 	restarting = true;
@@ -677,14 +666,14 @@ static void handlePost(AsyncWebServerRequest *request) {
 	JsonDocument report;
 
 	if (request->_tempObject == NULL) {
-		report["error"] = request->contentLength() > maxFileSize ? "That file is too big to be a settings file." : "No file was sent.";
+		report["error"] = request->contentLength() > maxFileSize ? "Die Datei ist zu groß für eine Einstellungsdatei." : "Es kam keine Datei an.";
 	} else if (restarting) {
-		report["error"] = "The clock is restarting.";
+		report["error"] = "Die Uhr startet gerade neu.";
 	} else {
 		JsonDocument file;
 		DeserializationError error = deserializeJson(file, (const char*)request->_tempObject);
 		if (error) {
-			report["error"] = String("That isn't a settings file. It isn't JSON: ") + error.c_str();
+			report["error"] = String("Das ist keine Einstellungsdatei. Sie enthält kein JSON: ") + error.c_str();
 		} else {
 			restore(file, request->hasParam("apply"), ON_AP_FILTER(request), report);
 		}

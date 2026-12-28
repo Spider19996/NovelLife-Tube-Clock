@@ -94,15 +94,15 @@ app.post('/settings.json', express.json({ limit: '8kb' }), function (req, res) {
 	var file = req.body;
 	var onAP = process.env.MOCK_AP == '1';
 	if (!file || !file.settings) {
-		return res.json({ error: "That isn't a settings file from the clock. It has no settings in it." });
+		return res.json({ error: "Das ist keine Einstellungsdatei der Uhr. Es stehen keine Einstellungen drin." });
 	}
 
 	var report = { same_clock: file.clock_id == 'MOCK01', on_ap: onAP, warnings: [], changes: [], refused: [], skipped: [], kept: [], blank: [], unchanged: 0 };
 	if (file.firmware != 'mock') {
-		report.warnings.push('It was saved by firmware ' + file.firmware + ', and this clock has mock.');
+		report.warnings.push('Sie stammt von Firmware ' + file.firmware + ', diese Uhr hat mock.');
 	}
 	if (!report.same_clock) {
-		report.warnings.push("It's from another clock, so it only restores the settings that should differ between clocks if you switch them on below.");
+		report.warnings.push('Sie stammt von einer anderen Uhr.');
 	}
 
 	var seen = {};
@@ -112,7 +112,7 @@ app.post('/settings.json', express.json({ limit: '8kb' }), function (req, res) {
 			var page = findSetting(name);
 			var value = file.settings[group][name];
 			if (page === null) {
-				report.skipped.push({ name: name, why: 'Not a setting on this clock' });
+				report.skipped.push({ name: name, why: 'Diese Einstellung hat die Uhr nicht' });
 				return;
 			}
 			seen[name] = true;
@@ -170,8 +170,8 @@ app.post('/settings.json', express.json({ limit: '8kb' }), function (req, res) {
 		} else if (!onAP) {
 			var current = state['5'].wifi_ssid;
 			report.skipped.push({ name: 'wifi', why: file.wifi.ssid == current ?
-				'The clock is already on ' + current + ". Wi-Fi is only changed over the clock's access point." :
-				"Only changed over the clock's access point, so the clock stays on " + current + '.' });
+				'Die Uhr ist schon im WLAN ' + current + '. Es wird nur über das Setup-WLAN der Uhr geändert.' :
+				'Wird nur über das Setup-WLAN der Uhr geändert, die Uhr bleibt also in ' + current + '.' });
 		} else {
 			report.changes.push({ name: 'wifi', to: file.wifi.ssid, secret: true, group: 'wifi' });
 		}
@@ -204,27 +204,6 @@ app.use('/delete_face/', function (req, res) {
 		res.status(500).send("Unknown request");
 	}
 });
-
-var language = {};
-app.get('/language.json', function (req, res) { res.json(language); });
-app.post('/language.json', express.json({ limit: '32kb' }), function (req, res) { language = req.body; res.send('OK'); });
-app.delete('/language.json', function (req, res) { language = {}; res.send('OK'); });
-
-var pages = {
-		"type":"sv.init.menu",
-		"value": [
-			{"1": { "url" : "clock.html", "title" : "Clock" }},
-			{"2": { "url" : "leds.html", "title" : "LEDs" }},
-			{"3": { "url" : "faces.html", "title" : "Files" }},
-			{"7": { "url" : "weather.html", "title" : "Weather" }},
-			{"8": { "url" : "matrix.html", "title" : "Screen Saver" }},
-			{"11": { "url" : "buttons.html", "title" : "Buttons" }},
-			{"4": { "url" : "mqtt.html", "title" : "MQTT" }},
-			{"6": { "url" : "network.html", "title" : "Network"}},
-			{"10": { "url" : "backup.html", "title" : "Backup"}},
-			{"5": { "url" : "info.html", "title" : "Info" }}
-		]
-	}
 
 var secrets = ['web_password', 'ap_password', 'mqtt_password', 'weather_token'];
 var redactSecrets = false;
@@ -261,12 +240,6 @@ var sendValues = function(conn, type, values) {
 	});
 	console.log(json);
 	conn.send(json);
-}
-
-var sendPages = function(conn) {
-	var json = JSON.stringify(pages);
-	conn.send(json);
-	console.log(json);
 }
 
 var sendClockValues = function(conn) {
@@ -309,9 +282,6 @@ var state = {
 		'date_format':  1,
 		'time_format':  true,
 		'leading_zero': false,
-		'display_on':  10,
-		'display_off':  20,
-		'dimming': 1,
 		'four_digit_display': 2,
 		'brightness_config': 200,
 		'display_cycle': 30,
@@ -320,7 +290,6 @@ var state = {
 		'face_hue': 20,
 		'face_saturation': 255,
 		'face_value': 255,
-		'slides_available': 'no',
 		'set_icon_clock': 'Foo'
 	},
 	"2": {
@@ -338,8 +307,7 @@ var state = {
 		'face_files' : {
 			'blue_ribbon': 'blue_ribbon.tar.gz',
 			'divergence': 'divergence.tar.gz',
-			'dots': 'dots.tar.gz',
-			'blank': 'blank.tar.gz'
+			'dots': 'dots.tar.gz'
 		},
 		'file_set':'faces',	// Deliberately out of order
 		'set_icon_weather': 'Bletch'
@@ -359,10 +327,10 @@ var state = {
 		'ha_displays' : false,
 		'ha_animations' : false,
 		'ha_weather' : false,
-		'mqtt_status' : "<b class=status-off>Not connected</b>, no answer from the broker"
+		'mqtt_status' : "<b class=status-off>Nicht verbunden</b>, der Broker antwortet nicht"
 	},
 	"5": {
-		'description' : "IPSTube Clock With Hardware Dimming, Replacement Firmware",
+		'description' : "NovelLife Replacement Firmware",
 		'esp_boot_version' : "1234",
 		'esp_free_heap' : "5678",
 		'esp_free_iram_heap' : "9012",
@@ -386,7 +354,7 @@ var state = {
 	},
 	"7": {
 		"weather_token":"some token",
-		"weather_status" : "<b class=status-on>Up to date</b>, fetched at 14:32",
+		"weather_status" : "<b class=status-on>Aktuell</b>, abgerufen um 14:32 Uhr",
 		"weather_latitude":"21.2",
 		"weather_longitude":"-37.1",
 		"units":"imperial",
@@ -486,9 +454,6 @@ wss.on('connection', function(conn) {
     	var code = parseInt(message.substring(0, message.indexOf(':')));
 
     	switch (code) {
-    	case 0:
-    		sendPages(conn);
-    		break;
     	case 1:
     		sendClockValues(conn);
     		break;
@@ -525,10 +490,10 @@ wss.on('connection', function(conn) {
     			sendValues(conn, 'sv.update', { connection_log: connectionLog });
     		} else if (pair.indexOf('get_weather:') === 0) {
     			// The clock takes several seconds too
-    			state[7].weather_status = '<b class=status-busy>Fetching...</b>';
+    			state[7].weather_status = '<b class=status-busy>Wird abgerufen...</b>';
     			sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });
     			setTimeout(function() {
-    				state[7].weather_status = '<b class=status-on>Up to date</b>, fetched at ' + new Date().toTimeString().substring(0, 5);
+    				state[7].weather_status = '<b class=status-on>Aktuell</b>, abgerufen um ' + new Date().toTimeString().substring(0, 5) + ' Uhr';
     				sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });
     			}, 6000);
     			break;

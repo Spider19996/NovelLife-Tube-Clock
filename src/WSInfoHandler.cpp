@@ -79,9 +79,6 @@ void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
 
     value["fs_size"] = fsSize;
     value["fs_free"] = fsFree;
-	value["brightness"] = brightness;
-	value["triggered"] = triggered;
-	value["clock_on"] = clockOn;
 	if (rtcState.length() > 0) {
 		value["rtc_state"] = rtcState;
 	}

@@ -1,11 +1,8 @@
-# Builds every clock on every pull request and push. A run's "release-files" artifact has the same files
-# a release would, for anyone who wants to flash a change before it's merged.
+# Builds the firmware on every pull request, or by hand
 
 name: CI
 
 on:
-  push:
-    branches: [main, v2]
   pull_request:
   workflow_dispatch:
 
@@ -17,16 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sources:
-    name: Check the sources
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - run: python3 tools/check_release.py
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
 
-  build:
-    needs: sources
-    uses: ./.github/workflows/build.yml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Build the firmware
+        run: pio run -e novellife

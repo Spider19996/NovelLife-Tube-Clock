@@ -5,30 +5,11 @@
 #include "matrix-code-14.h"
 #include <byteswap.h>
 
-#ifdef TFT_BACKLIGHT_PIN
   #define TFT_BACKLIGHT_OFF  digitalWrite(TFT_BACKLIGHT_PIN, TFT_BACKLIGHT_OFF_VALUE);
   #define TFT_BACKLIGHT_ON   digitalWrite(TFT_BACKLIGHT_PIN, TFT_BACKLIGHT_ON_VALUE);
   #define TFT_BACKLIGHT_INIT pinMode(TFT_BACKLIGHT_PIN, OUTPUT);
-#else
-  #define TFT_BACKLIGHT_OFF  ;
-  #define TFT_BACKLIGHT_ON  ;
-  #define TFT_BACKLIGHT_INIT ;
-#endif
 
-#ifdef DIM_WITH_TFT_BACKLIGHT_PIN
-  #undef TFT_BACKLIGHT_OFF
-  #undef TFT_BACKLIGHT_ON
-  #undef TFT_BACKLIGHT_INIT
-  #define SET_DIMMING(lvl) ledcWrite(TFT_PWM_CHANNEL, TFT_BACKLIGHT_ON_VALUE == 1 ? lvl: 255 - lvl);
-
-  #define TFT_BACKLIGHT_INIT ledcSetup(TFT_BACKLIGHT_PIN, TFT_PWM_FREQ, TFT_PWM_RESOLUTION); \
-    ledcAttachPin(TFT_BACKLIGHT_PIN, TFT_PWM_CHANNEL); \
-    ledcChangeFrequency(TFT_PWM_CHANNEL, TFT_PWM_FREQ, TFT_PWM_RESOLUTION);
-  #define TFT_BACKLIGHT_OFF  ledcWrite(TFT_PWM_CHANNEL, TFT_BACKLIGHT_ON_VALUE == 1 ? 0 : 255);
-  #define TFT_BACKLIGHT_ON   SET_DIMMING(dimming);
-#else
   #define SET_DIMMING(lvl) invalidateAllDigits();
-#endif
 
 #define MATRIX_FONT &matrix_code_nfi14pt7b
 
@@ -58,11 +39,7 @@
 SemaphoreHandle_t TFTs::tftMutex = 0;
 const char *TFTs::INVALID_DIGIT = "nosuchfile";
 
-#ifdef PSRAM_SPRITE
-uint8_t *StaticSprite::output_buffer = NULL;
-#else
 uint8_t StaticSprite::output_buffer[(TFT_HEIGHT * TFT_WIDTH + 1) * sizeof(uint16_t)];
-#endif
 
 void StaticSprite::pushImageWithTransparency(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data, uint16_t transparentColor)
 {
@@ -161,11 +138,6 @@ void StaticSprite::pushImageWithAlpha(int32_t x, int32_t y, int32_t w, int32_t h
 }
 
 void StaticSprite::init() {
-#ifdef PSRAM_SPRITE
-  if (output_buffer == NULL) {
-    output_buffer = (uint8_t*)ps_malloc((TFT_HEIGHT * TFT_WIDTH + 1) * sizeof(uint16_t));
-  }
-#endif
 
   _iwidth  = _dwidth  = _bitwidth = TFT_WIDTH;
   _iheight = _dheight = TFT_HEIGHT;
@@ -203,18 +175,6 @@ void TFTs::release(){
   xSemaphoreGiveRecursive(tftMutex);
 }
 
-#ifdef SMOOTH_FONT
-DigitalRainAnim& TFTs::getMatrixAnimator() {
-  static DigitalRainAnim *animator = NULL;
-
-  if (animator == NULL) {
-    animator = new DigitalRainAnim();
-    animator->init(this);
-  }
-
-  return *animator;
-}
-#else
 DigitalRainAnimation& TFTs::getMatrixAnimator() {
   static DigitalRainAnimation *animator = NULL;
 
@@ -225,7 +185,6 @@ DigitalRainAnimation& TFTs::getMatrixAnimator() {
 
   return *animator;
 }
-#endif
 
 StaticSprite& TFTs::getSprite() {
   static bool initialized = false;
@@ -517,11 +476,6 @@ void TFTs::drawStatus(uint8_t digit) {
       drawLabelled(*this, *statusSprite, statusTexts[n].label, statusTexts[n].value, statusTexts[n].split);
     }
 
-#ifdef USE_DMA
-  while(dmaBusy()) {
-    delay(1);
-  }
-#endif
     statusSprite->pushSprite(0, height() - statusSprite->height());
   }
 }
@@ -540,11 +494,7 @@ void TFTs::drawStatusEverywhere() {
 }
 
 void TFTs::animateRain() {
-#ifdef SMOOTH_FONT
-  DigitalRainAnim animator = getMatrixAnimator();
-#else
   DigitalRainAnimation& animator = getMatrixAnimator();
-#endif
 
   if (animator.loop()) {
     claim();
@@ -552,14 +502,10 @@ void TFTs::animateRain() {
     uint8_t saved = chip_select.getDigitMap();
     chip_select.setAll();
 
-  #ifndef SMOOTH_FONT
     TFT_eSprite& sprite = getSprite();
     sprite.setFreeFont(MATRIX_FONT);                   // Select the font
-  #endif
     animator.animate(dimming);
-  #ifndef SMOOTH_FONT
     pushRain(sprite);
-  #endif
     drawStatusEverywhere();
 
     chip_select.setDigitMap(saved, true);
@@ -694,9 +640,6 @@ void TFTs::begin(fs::FS& fs) {
   // Initialize the super class.
   init();
 
-#ifdef USE_DMA
-  initDMA();
-#endif
   
   // Clear all displays
   fillScreen(TFT_BLACK);
@@ -747,11 +690,6 @@ void TFTs::showDigit(uint8_t digit) {
   }
 
   if (*icons[digit] == 0) {
-#ifdef USE_DMA
-    while(dmaBusy()) {
-      delay(1);
-    }
-#endif
     chip_select.setDigit(digit);
     fillScreen(TFT_BLACK);
     drawStatus(digit);
@@ -761,9 +699,7 @@ void TFTs::showDigit(uint8_t digit) {
 #ifdef DEBUG_OUTPUT
     Serial.printf("Draw image took %d ms\n", millis() - start);
 #endif
-#ifndef USE_DMA
     sprite.pushSprite(0,0);
-#endif
     drawStatus(digit);
   }
 }
@@ -933,9 +869,6 @@ bool TFTs::LoadCLKImageIntoBuffer(fs::File &clkFile) {
 }
 
 uint16_t TFTs::dimColor(uint16_t color) {
-#ifdef DIM_WITH_TFT_BACKLIGHT_PIN
-  return color;
-#else
   if (dimming == 255) {
     return color;
   }
@@ -958,7 +891,6 @@ uint16_t TFTs::dimColor(uint16_t color) {
   b = b >> 8;
 
   return (r << 11) | (g << 5) | b;
-#endif
 }
 
 void TFTs::setMonochromeColor(int color) {
@@ -1047,16 +979,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
 
   // 0,0 coordinates are top left
   int spriteRow = 0;
-#ifdef USE_DMA
-  int dmaBufRows = 0;
-  spriteRow = h + imgYOffset;
-  if (h != sprite.height()) {
-      while (dmaBusy()) {
-        delay(1);
-      }
-      pushImageDMA(0, spriteRow, sprite.width(), sprite.height() - spriteRow, (uint16_t const*)(&StaticSprite::output_buffer[sprite.width() * spriteRow * 2]));
-  }
-#endif
   // dimColor() takes a uint16_t, so keep -1 meaning 'use the palette'
   int oneBitColor = monochromeColor >= 0 ? dimColor(monochromeColor) : -1;
 
@@ -1073,26 +995,12 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
     }
     
     // Colors are already in 16-bit R5, G6, B5 format
-#ifdef DIM_WITH_TFT_BACKLIGHT_PIN
-    if (
-      bitDepth != 16
-      || tint >= 0
-      || pMaskData->aMask != 0
-#ifdef TFTS_FX
-      || IPSClock::getFx() != IPSClock::NONE
-#endif
-    ) {
-#else
     if (
       dimming != 255
       || bitDepth != 16
       || tint >= 0
       || pMaskData->aMask != 0
-#ifdef TFTS_FX
-      || TFTs::getFx() != NONE
-#endif
     ) {
-#endif
       uint8_t*  inputPtr = inputBuffer;
 
       for (int col = 0; col < w; col++)
@@ -1157,19 +1065,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
             }
             break;
         }
-#ifdef TFTS_FX
-        if (TFTs::getFx() == IPSClock::GREYSCALE) {
-          // convert to greyscale
-          // if they were all 8 bit: uint8_t grey = r * 299 + g * 587 + b * 114 / 1000;
-          uint16_t grey = (((r * 598) + 299) + (g * 587) + ((b * 228) + 114)) / 1000;
-          r = grey >> 1;
-          g = grey;
-          b = grey >> 1;
-          r = (r * (oneBitColor >> 11)) / 31;
-          g = (g * ((oneBitColor >> 5) & 0x3f)) / 63;
-          b = (b * (oneBitColor & 0x1f)) / 31;
-        }
-#endif
         if (tint >= 0) {
           // Its brightest part, 0 to 63, so shades and soft edges stay. How bright it looks would make red
           // and blue faces dark.
@@ -1178,7 +1073,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
           g = grey * ((tint >> 5) & 0x3f) / 63;
           b = grey * (tint & 0x1f) / 63;
         }
-#ifndef DIM_WITH_TFT_BACKLIGHT_PIN        
         if (dimming != 255 && bitDepth != 1) {
           r *= dimming;
           g *= dimming;
@@ -1187,7 +1081,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
           g = g >> 8;
           b = b >> 8;
         }
-#endif
         // convert to RGB565
         uint16_t finalPixel = (r << 11) | (g << 5) | b;
         outputBuffer[col*2+1] = finalPixel >> 8;
@@ -1201,26 +1094,8 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
     } else {
       sprite.pushImage(x, spriteRow, w, 1, (uint16_t*)outputBuffer);
     }
-#ifdef USE_DMA
-    dmaBufRows++;
-    if (dmaBufRows == 10) {
-      while (dmaBusy()) {
-        delay(1);
-      }
-      pushImageDMA(0, spriteRow, sprite.width(), dmaBufRows, (uint16_t const*)(&StaticSprite::output_buffer[sprite.width() * spriteRow * 2]));
-      dmaBufRows = 0;
-    }
-#endif
   }
 
-#ifdef USE_DMA
-  if (dmaBufRows != 0 || spriteRow != 0) {
-      while (dmaBusy()) {
-        delay(1);
-      }
-      pushImageDMA(0, 0, sprite.width(), spriteRow + dmaBufRows, (uint16_t const*)(&StaticSprite::output_buffer[0]));
-  }
-#endif
 
   sprite.setSwapBytes(oldSwapBytes);
 
@@ -1267,24 +1142,17 @@ TFT_eSprite& TFTs::drawImage(uint8_t digit) {
 
   yield();
 
-#ifdef USE_DMA
-  while(dmaBusy()) {
-    delay(1);
-  }
-#endif
   chip_select.setDigit(digit);
 
   if (showDigits == IPSClock::WEATHER) {
     strcpy(filename, "/ips/weather_cache/");
-  } else if (showDigits == IPSClock::SLIDE_SHOW) {
-    strcpy(filename, "/ips/slides_cache/");
   } else {
     strcpy(filename, "/ips/cache/");
   }
   strcat(filename, icons[digit]);
   strcat(filename, ".bmp");
   
-  if (tinting && showDigits != IPSClock::SLIDE_SHOW) {
+  if (tinting) {
     if (tintMode == RANDOM_TINT) {
       // Far enough from its last color to look like another one
       static uint8_t hues[NUM_DIGITS];
@@ -1296,12 +1164,6 @@ TFT_eSprite& TFTs::drawImage(uint8_t digit) {
   LoadImageIntoBuffer(filename);
   tint = -1;
   // }
-#ifdef USE_DMA
-  else {
-    TFT_eSprite& sprite = getSprite();
-    pushImageDMA(0, 0, sprite.width(), sprite.height(), (uint16_t const*)(&StaticSprite::output_buffer[0]));
-  }
-#endif
 
   return getSprite();
 #ifdef DEBUG_OUTPUT

@@ -1,62 +1,41 @@
         <div data-role="page" id="Files">
-            <link rel="stylesheet" href="/theme.css">
-            <script src="/theme.js"></script>
-            <link rel="stylesheet" href="/secrets.css">
-            <script src="/secrets.js"></script>
             <div data-role="header" data-position="fixed">
-                <h1>Files</h1>
+                <h1>Dateien</h1>
 				<a href="#mainMenu" data-rel="main-menu-panel" class="ui-btn ui-btn-left ui-btn-icon-notext ui-icon-bars ui-corner-all"></a>
-		        <a href="https://github.com/Spider19996/NovelLife-Tube-Clock/blob/novellife-custom/docs/user-guide.md#files" target="_blank" title="Help" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-info ui-corner-all"></a>
-		        <a href="#" onclick="toggleTheme();return false;" title="Theme: light, dark, OLED, or follow system" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-theme ui-corner-all"></a>
             </div>
             <div data-role="content">
                 <fieldset data-role="controlgroup" data-type="horizontal" data-mini="true">
                     <input onchange="elementChange(this)" type="radio" name="file_set" id="face_files_view" value="faces">
-                    <label for="face_files_view">Clock Faces</label>
+                    <label for="face_files_view">Ziffernblätter</label>
                     <input onchange="elementChange(this)" type="radio" name="file_set" id="weather_files_view" value="weather">
-                    <label for="weather_files_view">Weather Icons</label>
-                    <input onchange="elementChange(this)" type="radio" name="file_set" id="slides_files_view" value="slides">
-                    <label for="slides_files_view">Slide Show</label>
+                    <label for="weather_files_view">Wettersymbole</label>
                 </fieldset>
                 <ul id="face_files" data-role="listview" data-inset="true" data-split-icon="trash" HideSelection="false">
                 </ul>
                 <div class="clearFloats"></div>
                 <p id="file_error"></p>
-                <p id="free_space">Free space: <span id="fs_free">...</span></p>
-                <a href="#" onclick="$('#upload_face_popup').popup('open');return false;" data-role="button" data-rel="popup" data-position-to="window" data-transition="pop">Upload</a>
+                <p id="free_space">Freier Speicher: <span id="fs_free">...</span></p>
+                <a href="#" onclick="$('#upload_face_popup').popup('open');return false;" data-role="button" data-rel="popup" data-position-to="window" data-transition="pop">Hochladen</a>
                 <p class="hint">
-                    More clock faces are in <a target="_blank" rel="noopener noreferrer" href="https://github.com/judge2005/EleksTubeIPS/blob/main/more_faces">more_faces</a>
-                    and at <a target="_blank" rel="noopener noreferrer" href="https://github.com/Spider19996/Tube-Clock-Faces">Spider19996/Tube-Clock-Faces</a>,
-                    and more weather icons in <a target="_blank" rel="noopener noreferrer" href="https://github.com/judge2005/EleksTubeIPS/blob/main/weather_icons">weather_icons</a>.
+                    Mehr Ziffernblätter gibt es in <a target="_blank" rel="noopener noreferrer" href="https://github.com/judge2005/EleksTubeIPS/blob/main/more_faces">more_faces</a>
+                    und bei <a target="_blank" rel="noopener noreferrer" href="https://github.com/Spider19996/Tube-Clock-Faces">Spider19996/Tube-Clock-Faces</a>, und mehr Wettersymbole in <a target="_blank" rel="noopener noreferrer" href="https://github.com/judge2005/EleksTubeIPS/blob/main/weather_icons">weather_icons</a>.
                 </p>
-                <form id="language_form" onsubmit="return false;">
-                    <h3>Language<span id="language_name">English</span></h3>
-                    <p class="hint">
-                        <a target="_blank" rel="noopener noreferrer" href="https://github.com/Spider19996/NovelLife-Tube-Clock/tree/novellife-custom/languages">Language files</a>
-                        translate the web UI and the texts on the clock's displays. A new one replaces the one in use.
-                    </p>
-                    <input type="file" data-role="none" accept=".json,application/json" id="language_file" onchange="languageFileChosen(this)" style="display: none;"/>
-                    <div class="language_buttons">
-                        <a href="#" onclick="$('#language_file').click();return false;" data-role="button">Choose a language file</a>
-                        <a href="#" onclick="removeLanguage();return false;" data-role="button" id="language_remove" style="display: none;">Back to English</a>
-                    </div>
-                </form>
                 <div data-role="popup" id="delete_face_popup" class="ui-content" style="max-width:340px; padding-bottom:2em;">
-                    <h3>Delete file?</h3>
+                    <h3>Datei löschen?</h3>
                     <p id="delete_face_text">Some text</p>
                     <form action="/delete_face" method="DELETE" id="delete_face_form">
                         <input type="hidden" value="filename" id="delete_face_file">
-                        <input type="button" value="Delete" onclick="deleteFace(); return true;" data-rel="back" data-theme="b" data-icon="check" data-inline="true" data-mini="true">
-                        <a href="#" data-role="button" data-rel="back" data-inline="true" data-mini="true">Cancel</a>
+                        <input type="button" value="Löschen" onclick="deleteFace(); return true;" data-rel="back" data-theme="b" data-icon="check" data-inline="true" data-mini="true">
+                        <a href="#" data-role="button" data-rel="back" data-inline="true" data-mini="true">Abbrechen</a>
                     </form>
                 </div>
                 <div data-role="popup" id="upload_face_popup" class="ui-content" style="max-width:340px; padding-bottom:2em;">
                     <form action="/upload_face" method="POST" id="faces_form">
                         <div class="dispInlineLabel">
-                            <label for="face_file">Face file</label>
+                            <label for="face_file">Datei</label>
                             <input type="file" accept="application/gzip" name="face_file" id="face_file" data-clear-btn="true"/>
-                            <input type="button" value="Upload" data-inline="true" data-mini="true" onclick="uploadFace();"/>
-                            <a href="#" data-role="button" data-rel="back" data-inline="true" data-mini="true">Cancel</a>
+                            <input type="button" value="Hochladen" data-inline="true" data-mini="true" onclick="uploadFace();"/>
+                            <a href="#" data-role="button" data-rel="back" data-inline="true" data-mini="true">Abbrechen</a>
                         </div>
                     </form>
                 </div>

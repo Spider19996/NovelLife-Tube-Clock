@@ -1,14 +1,7 @@
 #ifndef _IPSCLOCK_WEATHER_SERVICE_OWM
 #define _IPSCLOCK_WEATHER_SERVICE_OWM
 
-#if defined(USE_SYNC_CLIENT) || defined(USE_HTTPCLIENT)
 #include <WiFiClientSecure.h>
-#ifdef USE_HTTPCLIENT
-#include <HTTPClient.h>
-#endif
-#else
-#include <ESPAsyncHTTPClient.h>
-#endif
 #include <ConfigItem.h>
 #include <ArduinoJson.h>
 
@@ -59,8 +52,5 @@ private:
     float temp = NAN;
 
     const char *problem = "";
-#ifndef USE_SYNC_CLIENT
-	AsyncHTTPClient httpClient;
-#endif
 };
 #endif

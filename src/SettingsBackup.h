@@ -10,7 +10,7 @@ namespace SettingsBackup {
 	// Answers /settings.json
 	void begin(AsyncWebServer &server);
 
-	// The file sets, any of "faces", "weather" and "slides", whose choice a restore changed. They were only
+	// The file sets, "faces" and "weather", whose choice a restore changed. They were only
 	// saved, so the clock unpacks them when it starts. Forgets them once asked.
 	String takeChangedFileSets();
 }

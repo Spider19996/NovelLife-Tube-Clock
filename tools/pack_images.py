@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packs images into the .tar.gz file the clock takes for a clock face, weather icons or a slide show.
+"""Packs images into the .tar.gz file the clock takes for a clock face or weather icons.
 
     python3 tools/pack_images.py more_faces/my_face              # makes more_faces/my_face/my_face.tar.gz
     python3 tools/pack_images.py -o maxclassic.tar.gz [0-9]*.bmp  # packs just these files

@@ -2,7 +2,6 @@
 
 #include "TFTs.h"
 #include "ImageUnpacker.h"
-#include "Language.h"
 
 extern void fsChanged();
 extern size_t fsFreeBytes();
@@ -48,10 +47,8 @@ TarGzUnpacker &ImageUnpacker::getUnpacker() {
         // the heap without that much in one piece. Taking it from the heap also left too little for
         // Wi-Fi. Unpacking is done by updateDisplays(), holding memMutex, so nothing draws or fetches
         // the weather with the display buffer meanwhile.
-#ifndef PSRAM_SPRITE
         static_assert(sizeof(StaticSprite::output_buffer) >= GZIP_DICT_SIZE + GZIP_BUFF_SIZE + 1, "The display buffer is too small");
         unpacker->setBuffers( StaticSprite::output_buffer );
-#endif
     }
 
     return *unpacker;
@@ -145,14 +142,14 @@ static void failed(const String &name, int error) {
     Serial.printf("Couldn't unpack %s, error %d\n", name.c_str(), error);
 
     if (outOfSpace(error)) {
-        tfts->setStatus(tr("Not enough space!"));
-        showError("Not enough space for " + name + ". Delete sets you don't use, then try again.");
+        tfts->setStatus("Zu wenig Platz!");
+        showError("Zu wenig Platz für " + name + ". Lösche Sets, die du nicht brauchst, und versuche es noch einmal.");
     } else if (shortOfMemory(error)) {
-        tfts->setStatus(tr("Not enough memory!"));
-        showError("The clock was too busy to unpack " + name + ". Try again.");
+        tfts->setStatus("Zu wenig Speicher!");
+        showError("Die Uhr war zu beschäftigt, um " + name + " zu entpacken. Versuche es noch einmal.");
     } else {
-        tfts->setStatus(tr("Couldn't unpack!"));
-        showError(name + " couldn't be unpacked. Try uploading it again.");
+        tfts->setStatus("Entpackfehler!");
+        showError(name + " konnte nicht entpackt werden. Lade es noch einmal hoch.");
     }
 }
 
@@ -167,14 +164,6 @@ static void removeImages(const String &from) {
 }
 
 const String& ImageUnpacker::unpackImages(const String &srcDir, const String &destDir, const String &newFaces, const String &oldFaces) {
-    // Not a file: no slide show, and the room its pictures took is free again
-    if (newFaces == "blank" && srcDir == "/ips/slides/") {
-        removeImages(destDir);
-        fsChanged();
-        showError("");
-        return newFaces;
-    }
-
     String fileName(srcDir + newFaces + ".tar.gz");
 
     // Unpacking needs at least the size of the tar, and the files unpacked now give their space back.
@@ -200,7 +189,7 @@ const String& ImageUnpacker::unpackImages(const String &srcDir, const String &de
     }
 
     failed(newFaces, error);
-    if (newFaces != oldFaces && oldFaces != "blank") {     // Otherwise the set in use was replaced, and the old one has gone
+    if (newFaces != oldFaces) {     // Otherwise the set in use was replaced, and the old one has gone
         unpackImages(srcDir + oldFaces + ".tar.gz", destDir);
     }
     return oldFaces;
@@ -227,27 +216,6 @@ int ImageUnpacker::unpackImages(const String &fileName, const String &dest) {
             Serial.println("File unzipped");
         }
 
-#ifdef notdef
-        dir = LittleFS.open(dest);
-        File file = dir.openNextFile();
-        while(file){
-            Serial.print("  FILE: ");
-            Serial.print(file.name());
-            Serial.print("  SIZE: ");
-
-    #ifdef CONFIG_LITTLEFS_FOR_IDF_3_2
-            Serial.println(file.size());
-    #else
-            Serial.print(file.size());
-            time_t t= file.getLastWrite();
-            struct tm * tmstruct = localtime(&t);
-            Serial.printf("  LAST WRITE: %d-%02d-%02d %02d:%02d:%02d\n",(tmstruct->tm_year)+1900,( tmstruct->tm_mon)+1, tmstruct->tm_mday,tmstruct->tm_hour , tmstruct->tm_min, tmstruct->tm_sec);
-    #endif
-            file.close();
-            file = dir.openNextFile();
-        }
-        dir.close();
-#endif
         return ESP32_TARGZ_OK;
     }
 

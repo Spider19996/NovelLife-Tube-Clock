@@ -4,14 +4,13 @@
 #include <stdint.h>
 
 // What a button can do, chosen on the Buttons page. The numbers are what's stored, and buttons.js has the
-// same ones, so add new ones at the end.
+// same ones, so never change one. The gaps were things this clock no longer does.
 enum ButtonAction : uint8_t {
 	NO_ACTION = 0,
 	SHOW_TIME,
 	SHOW_DATE,
 	SHOW_WEATHER,
-	SHOW_SLIDES,
-	NEXT_DISPLAY,
+	NEXT_DISPLAY = 5,
 	PREVIOUS_DISPLAY,
 	CYCLE_ON_OFF,
 	FILE_MENU,
@@ -30,8 +29,7 @@ enum ButtonAction : uint8_t {
 	NEXT_HOUR_FORMAT,
 	NEXT_LEADING_ZERO,
 	NEXT_DATE_FORMAT,
-	NEXT_OFF_STATE,
-	NEXT_SCREEN_SAVER,
+	NEXT_SCREEN_SAVER = 25,
 	NEXT_MATRIX_COLOR,
 	NEXT_UNITS,
 	FETCH_WEATHER,

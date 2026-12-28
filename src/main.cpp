@@ -13,17 +13,7 @@
 #include <mbedtls/sha256.h>
 #include <bootloader_random.h>
 #include <esp_ota_ops.h>
-#include <esp_rom_crc.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#if defined(DS1302)
-#include <EspDS1302TimeSync.h>
-#elif defined(RX8025T)
 #include <EspRX8025TTimeSync.h>
-#elif !defined(NO_RTC)
-#include <EspRTCTimeSync.h>
-#endif
 #include <ConfigItem.h>
 #include <EEPROMConfig.h>
 #include <ImprovWiFiDevice.h>
@@ -34,7 +24,6 @@
 #include "Backlights.h"
 #include "GPIOButton.h"
 #include "WSHandler.h"
-#include "WSMenuHandler.h"
 #include "WSConfigHandler.h"
 #include "WSInfoHandler.h"
 #include "OpenWeatherMapWeatherService.h"
@@ -48,7 +37,6 @@
 #include "ConnectionLog.h"
 #include "SettingsBackup.h"
 #include "ButtonActions.h"
-#include "Language.h"
 
 //#define DEBUG(...) { Serial.println(__VA_ARGS__); }
 #ifndef DEBUG
@@ -59,42 +47,13 @@
 #define ITEM_FONT   2        // font for menus
 #define TITLE_FONT  4        // font for all headings
 
-// Should match what is in the manifest files. Bump version for a release.
 IRAMPtrArray<const char*> manifest {
 	// Firmware name
-#if defined(HARDWARE_PunkCyber_CLOCK)
-	"PCBWay RGB Glow Tube Clock Firmware",
-#elif defined(HARDWARE_Elekstube_CLOCK)
-	"EleksTubeIPS V1 Replacement Firmware",
-#elif defined(HARDWARE_Elekstube_CLOCK_V2)
-	"EleksTubeIPS V2 Replacement Firmware",
-#elif defined(HARDWARE_NovelLife_CLOCK)
 	"NovelLife Replacement Firmware",
-#elif defined(HARDWARE_NovelLife_SE_CLOCK)
-	"NovelLife SE Replacement Firmware",
-#elif defined(HARDWARE_SI_HAI_CLOCK)
-	"Si Hai Clock Replacement Firmware",
-#elif defined(HARDWARE_IPSTube_CLOCK)
-	"IPSTube Clock Replacement Firmware",
-#elif defined(HARDWARE_IPSTube_DIM_CLOCK)
-	"IPSTube Clock With Hardware Dimming, Replacement Firmware",
-#elif defined(HARDWARE_MARVELTUBES_CLOCK)
-	"Marveltubes Clock Replacement Firmware",
-#elif defined(HARDWARE_IPSTube_GEN3_CLOCK)
-	"IPSTube Gen3 Clock Replacement Firmware",
-#else
-	"Unknown clock hardware",
-#endif
 	// Firmware version, from version.py
 	FIRMWARE_VERSION,
 	// Hardware chip/variant
-#if defined(HARDWARE_MARVELTUBES_CLOCK)
-	"ESP32-S2",
-#elif defined(HARDWARE_IPSTube_GEN3_CLOCK)
-	"ESP32-S3",
-#else
 	"ESP32",
-#endif
 	// Device name
 	"IPS Clock"
 };
@@ -125,60 +84,34 @@ ImageUnpacker *imageUnpacker = NULL;
 
 ScreenSaver *screenSaver;
 
-#if defined(BUTTON_MODE_PIN) && defined(BUTTON_RIGHT_PIN) && defined(BUTTON_LEFT_PIN)
-#define BUTTON_MENU_PINS
-#endif
-
-#if defined(BUTTON_TIME_PIN) && defined(BUTTON_DATE_PIN)
-#define BUTTON_DISPLAY_PINS
-#endif
-
 // The clock's buttons, in the order of buttonPins
 enum ButtonIndex {
-#ifdef BUTTON_DISPLAY_PINS
 	TIME_BUTTON,
 	DATE_BUTTON,
-#endif
-#ifdef BUTTON_MENU_PINS
 	LEFT_BUTTON,
 	MODE_BUTTON,
 	RIGHT_BUTTON,
-#endif
-#ifdef BUTTON_POWER_PIN
 	POWER_BUTTON,
-#endif
 	NUM_BUTTONS
 };
 
-#if defined(BUTTON_MENU_PINS) || defined(BUTTON_POWER_PIN)
-#define HAS_BUTTONS
-
 static const uint8_t buttonPins[NUM_BUTTONS] = {
-#ifdef BUTTON_DISPLAY_PINS
 	BUTTON_TIME_PIN,
 	BUTTON_DATE_PIN,
-#endif
-#ifdef BUTTON_MENU_PINS
 	BUTTON_LEFT_PIN,
 	BUTTON_MODE_PIN,
 	BUTTON_RIGHT_PIN,
-#endif
-#ifdef BUTTON_POWER_PIN
 	BUTTON_POWER_PIN,
-#endif
 };
 
 GPIOButton *buttons[NUM_BUTTONS];	// open == high, closed == low
-#endif
 
 AsyncWebServer *server = new AsyncWebServer(80);
 AsyncWebSocket *ws = new AsyncWebSocket("/ws"); // access at ws://[esp ip]/ws
 DNSServer *dns = new DNSServer();
 AsyncWiFiManager *wifiManager = new AsyncWiFiManager(server, dns);
 TimeSync *timeSync;
-#ifndef NO_RTC
 DeviceTimeSync *rtcTimeSync;
-#endif
 MQTTBroker *mqttBroker;
 
 Uptime uptime;
@@ -201,27 +134,7 @@ String mqttId;	// What upstream used as the access point's name, see setup()
 String chipId = getChipId();
 
 // Persistent Configuration
-#if defined(HARDWARE_PunkCyber_CLOCK)
-StringConfigItem hostName("hostname", 63, "punkcyber");
-#elif defined(HARDWARE_Elekstube_CLOCK)
-StringConfigItem hostName("hostname", 63, "elekstubeips");
-#elif defined(HARDWARE_Elekstube_CLOCK_V2)
-StringConfigItem hostName("hostname", 63, "elekstubeipsv2");
-#elif defined(HARDWARE_NovelLife_CLOCK)
 StringConfigItem hostName("hostname", 63, "novellife");
-#elif defined(HARDWARE_NovelLife_SE_CLOCK)
-StringConfigItem hostName("hostname", 63, "novellifese");
-#elif defined(HARDWARE_SI_HAI_CLOCK)
-StringConfigItem hostName("hostname", 63, "sihai");
-#elif defined(HARDWARE_IPSTube_CLOCK) || defined (HARDWARE_IPSTube_DIM_CLOCK)
-StringConfigItem hostName("hostname", 63, "ipstube");
-#elif defined(HARDWARE_MARVELTUBES_CLOCK)
-StringConfigItem hostName("hostname", 63, "marveltubes");
-#elif defined(HARDWARE_IPSTube_GEN3_CLOCK)
-StringConfigItem hostName("hostname", 63, "ipstubegen3");
-#else
-StringConfigItem hostName("hostname", 63, "ipsclock");
-#endif
 
 // Set on the Wi-Fi portal's Configure Static WiFi page, see captureStaticAddress(). An empty address means DHCP.
 StringConfigItem staticIP("static_ip", 15, "");
@@ -305,14 +218,10 @@ IRAMPtrArray<BaseConfigItem*> clockSet {
 	// Clock
 	&IPSClock::getDateFormat(),
 	&IPSClock::getTimeOrDate(),
-	&IPSClock::getSlideTransition(),
 	&IPSClock::getHourFormat(),
 	&IPSClock::getLeadingZero(),
 	&IPSClock::getFourDigitDisplay(),
-	&IPSClock::getDisplayOn(),
-	&IPSClock::getDisplayOff(),
 	&IPSClock::getClockFace(),
-	&IPSClock::getDimming(),
 	&IPSClock::getBrightnessConfig(),
 	&IPSClock::getTimeZone(),
 	0
@@ -333,15 +242,11 @@ CompositeConfigItem ledConfig("leds", 0, ledSet);
 
 // Allocate these on the heap to save some dram space
 StringConfigItem *fileSet = new StringConfigItem("file_set", 10, "faces");
-StringConfigItem *slidesSet = new StringConfigItem("slide_show", 25, "anime_female");
-String *oldSlidesSet = new String("anime_female");
-bool reloadSlides = false;	// Unpack the slide show again, e.g. after it was replaced
 
 IRAMPtrArray<BaseConfigItem*> faceSet {
 	// Faces
 	&IPSClock::getClockFace(),
 	&Weather::getIconPack(),
-	slidesSet,
 	fileSet,
 	0
 };
@@ -438,28 +343,17 @@ IRAMPtrArray<BaseConfigItem*> passwordSet {
 
 CompositeConfigItem passwordConfig("passwords", 0, passwordSet);
 
-// Settings added after 2.1.16. Number of LEDs.
-IntConfigItem ledCount("led_count", NUM_LEDS);
-
-#ifdef HAS_BUTTONS
 // What pressing each button, holding it and pressing it twice do, a ButtonAction each
 #define BUTTON_SETTINGS(name, press, hold, twice) { "button_" name, press }, { "button_" name "_hold", hold }, { "button_" name "_twice", twice }
 #define NUM_BUTTON_SETTINGS (NUM_BUTTONS * 3)
 
 ByteConfigItem *const buttonSettings = new ByteConfigItem[NUM_BUTTON_SETTINGS] {
-#ifdef BUTTON_DISPLAY_PINS
 	BUTTON_SETTINGS("time", SHOW_TIME, NO_ACTION, NO_ACTION),
 	BUTTON_SETTINGS("date", SHOW_DATE, NO_ACTION, NO_ACTION),
-#endif
-#ifdef BUTTON_MENU_PINS
 	BUTTON_SETTINGS("left", NO_ACTION, NO_ACTION, NO_ACTION),
 	BUTTON_SETTINGS("mode", NEXT_DISPLAY, FILE_MENU, NO_ACTION),
 	BUTTON_SETTINGS("right", NO_ACTION, NO_ACTION, NO_ACTION),
 	BUTTON_SETTINGS("power", START_SCREEN_SAVER, DISPLAYS_ON_OFF, NO_ACTION)
-#else
-	// With only the one button, switching what's showing is more use than the screen saver
-	BUTTON_SETTINGS("power", NEXT_DISPLAY, DISPLAYS_ON_OFF, NO_ACTION)
-#endif
 };
 
 BaseConfigItem **buttonItems() {
@@ -472,7 +366,6 @@ BaseConfigItem **buttonItems() {
 }
 
 CompositeConfigItem buttonConfig("buttons", 0, buttonItems());
-#endif
 
 IRAMPtrArray<BaseConfigItem*> weatherTextSet {
 	&Weather::getWeatherText(),
@@ -535,11 +428,8 @@ IRAMPtrArray<BaseConfigItem*> configSetRoot {
 	&webLoginConfig,
 	&accessPointConfig,
 	&passwordConfig,
-	&Backlights::getLEDCount(),
 	&weatherTextConfig,
-#ifdef HAS_BUTTONS
 	&buttonConfig,
-#endif
 	&homeAssistantConfig,
 	&diagnosticsConfig,
 	&faceColorConfig,
@@ -554,18 +444,14 @@ EEPROMConfig config(rootConfig);
 
 void asyncTimeSetCallback(String time) {
 	DEBUG(time);
-	tfts->setStatus(tr("NTP time received..."));
-#ifndef NO_RTC
+	tfts->setStatus("Uhrzeit empfangen");
 	rtcTimeSync->enabled(false);
 	rtcTimeSync->setDevice();
-#endif
 }
 
 void asyncTimeErrorCallback(String msg) {
 	DEBUG(msg);
-#ifndef NO_RTC
 	rtcTimeSync->enabled(true);
-#endif
 }
 
 template<class T>
@@ -644,9 +530,6 @@ void onFileSetChanged(ConfigItem<String> &item) {
 		 + "\""
 		 + ",\"weather_icons\":\""
 		 + Weather::getIconPack()
-		 + "\""
-		 + ",\"slide_show\":\""
-		 + slidesSet->value
 		 + "\","
 		 + clockFacesCallback()
 		 + "}}";
@@ -685,7 +568,7 @@ void cycleDisplays() {
 	} else if (display.value == IPSClock::DATE && WeatherService::getWeatherToken().value.length() > 0) {
 		display.value = IPSClock::WEATHER;
 	} else {
-		display.value = IPSClock::TIME;	// After the weather, or from the slide show
+		display.value = IPSClock::TIME;	// After the weather
 	}
 	broadcastUpdate(display);
 	display.notify();
@@ -695,23 +578,12 @@ void onBrightnessChanged(ConfigItem<byte> &item) {
 	weather->redraw();
 }
 
-// Without pictures, there's no slide show to choose, see checkSlides()
-static const char *const noSlides = "blank";
-
-bool slidesAvailable() {
-	return slidesSet->value != noSlides;
-}
-
 template <class T>
 void onWeatherColorChanged(ConfigItem<T> &item) {
 	weather->redraw();
 }
 
 bool menuDrawn = false;
-
-String slidesAvailableJSON() {
-	return String("\"slides_available\":\"") + (slidesAvailable() ? "yes" : "no") + "\"";
-}
 
 // Sets a setting as the web UI would
 void updateValue(int screen, String pair);
@@ -720,23 +592,9 @@ void changeSetting(const char *name, const String &value) {
 	updateValue(0, String(name) + ":" + value);
 }
 
-// Whoever chose it, don't show a slide show that has no pictures
-void checkSlides() {
-	if (!slidesAvailable()) {
-		if (IPSClock::getTimeOrDate().value == IPSClock::SLIDE_SHOW) {
-			changeSetting("time_or_date", String(IPSClock::TIME));
-		}
-		if (IPSClock::getFourDigitDisplay().value == IPSClock::FOUR_WITH_SLIDESHOW) {
-			changeSetting("four_digit_display", String(IPSClock::FOUR));
-		}
-	}
-}
-
-#ifdef HAS_BUTTONS
 String currentFiles(String &current);
 
-static const char *const offStateNames[] = { "Blank", "Dim", "Matrix" };
-static const char *const screenSaverNames[] = { "Blank", "Matrix" };
+static const char *const screenSaverNames[] = { "Schwarz", "Matrix" };
 
 // The actions that move a setting on to its next value
 struct SettingStep {
@@ -751,20 +609,19 @@ struct SettingStep {
 };
 
 static const SettingStep settingSteps[] = {
-	{ NEXT_DISPLAY, true, IPSClock::TIME, IPSClock::SLIDE_SHOW, 1, "time_or_date" },
-	{ PREVIOUS_DISPLAY, true, IPSClock::TIME, IPSClock::SLIDE_SHOW, -1, "time_or_date" },
+	{ NEXT_DISPLAY, true, IPSClock::TIME, IPSClock::WEATHER, 1, "time_or_date" },
+	{ PREVIOUS_DISPLAY, true, IPSClock::TIME, IPSClock::WEATHER, -1, "time_or_date" },
 	{ BRIGHTER, false, 10, 255, 35, "brightness_config" },
 	{ DIMMER, false, 10, 255, -35, "brightness_config" },
 	{ NEXT_LED_PATTERN, true, Backlights::dark, Backlights::num_patterns - 1, 1, "led_pattern" },
 	{ NEXT_LED_COLOR, true, 0, 255, 16, "led_hue" },
 	{ LEDS_BRIGHTER, false, 0, 255, 32, "led_value" },
 	{ LEDS_DIMMER, false, 0, 255, -32, "led_value" },
-	{ NEXT_DIGITS, true, IPSClock::SIX, IPSClock::FOUR_WITH_SLIDESHOW, 1, "four_digit_display" },
+	{ NEXT_DIGITS, true, IPSClock::SIX, IPSClock::FOUR_WITH_WEATHER, 1, "four_digit_display" },
 	{ NEXT_HOUR_FORMAT, true, 0, 1, 1, "hour_format" },
 	{ NEXT_LEADING_ZERO, true, 0, 1, 1, "leading_zero" },
 	{ NEXT_DATE_FORMAT, true, IPSClock::EURO, IPSClock::ISO, 1, "date_format" },	// Not EURO_DOTS, which looks like EURO
-	{ NEXT_OFF_STATE, true, IPSClock::BLANK, IPSClock::MATRIX, 1, "dimming", "Off state", offStateNames },
-	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Screen saver", screenSaverNames },
+	{ NEXT_SCREEN_SAVER, true, ScreenSaver::BLANK, ScreenSaver::MATRIX, 1, "screen_saver", "Schoner", screenSaverNames },
 	{ NEXT_MATRIX_COLOR, true, 0, 255, 16, "matrix_hue" }
 };
 
@@ -781,14 +638,12 @@ void stepSetting(const SettingStep &step) {
 		} else if (value < step.min) {
 			value = step.wraps ? step.max : step.min;
 		}
-		// Not the LEDs' test pattern, nor the slide show if there isn't one
-	} while ((item == &Backlights::getLEDPattern() && value == Backlights::test)
-		|| (!slidesAvailable() && ((item == &IPSClock::getTimeOrDate() && value == IPSClock::SLIDE_SHOW)
-			|| (item == &IPSClock::getFourDigitDisplay() && value == IPSClock::FOUR_WITH_SLIDESHOW))));
+		// Not the LEDs' test pattern
+	} while (item == &Backlights::getLEDPattern() && value == Backlights::test);
 
 	changeSetting(step.item, isSwitch ? String(value ? "true" : "false") : String(value));
 	if (step.label != 0) {
-		tfts->setStatus(tr(step.label) + ": " + tr(step.names[value]));
+		tfts->setStatus(String(step.label) + ": " + step.names[value]);
 	}
 }
 
@@ -802,7 +657,7 @@ void switchSetting(ByteConfigItem &item, byte off, byte usual, byte &previous) {
 	}
 }
 
-// Uses the next or previous clock face, or weather icons or slide show if they're showing
+// Uses the next or previous clock face, or weather icons if they're showing
 void stepFile(bool next) {
 	String current;
 	String dirName = currentFiles(current);
@@ -812,9 +667,6 @@ void stepFile(bool next) {
 	fs::File dir = LittleFS.open(dirName);
 	for (String path = dir.getNextFileName(); path.length() > 0; path = dir.getNextFileName()) {
 		String name = path.substring(dirName.length() + 1, path.lastIndexOf(".tar.gz"));
-		if (name == noSlides) {
-			continue;
-		}
 		if (first.length() == 0) {
 			first = name;
 		}
@@ -847,23 +699,18 @@ void doButtonAction(uint8_t action) {
 		case SHOW_TIME:
 		case SHOW_DATE:
 		case SHOW_WEATHER:
-		case SHOW_SLIDES:
-			if (action != SHOW_SLIDES || slidesAvailable()) {
-				changeSetting("time_or_date", String(action - SHOW_TIME + IPSClock::TIME));
-			}
+			changeSetting("time_or_date", String(action - SHOW_TIME + IPSClock::TIME));
 			break;
 		case CYCLE_ON_OFF:
 			switchSetting(IPSClock::getDisplayCycle(), 0, 10, previousCycle);
-			tfts->setStatus(tr(IPSClock::getDisplayCycle().value != 0 ? "Cycle: On" : "Cycle: Off"));
+			tfts->setStatus(IPSClock::getDisplayCycle().value != 0 ? "Wechsel: An" : "Wechsel: Aus");
 			break;
 		case FILE_MENU:
-#ifdef BUTTON_MENU_PINS
 			tfts->clear();
 			initFacesMenu();
 			menu->show();
 			tfts->getSprite().pushSprite(0, 0);
 			menuDrawn = true;
-#endif
 			break;
 		case NEXT_FILE:
 		case PREVIOUS_FILE:
@@ -894,21 +741,19 @@ void doButtonAction(uint8_t action) {
 	}
 }
 
-#ifdef BUTTON_MENU_PINS
 static uint8_t menuButton = MODE_BUTTON;	// The one that opened the menu
-#endif
 
 void onButtonEvent(uint8_t button, Button::Event evt) {
 	// Any event will reset the screensaver timer, which will turn it off if it was visible
 	bool screenSaverWasOn = screenSaver->reset();
 
 	if (ipsClock->isPoweredOff()) {
-		// Home Assistant turned the displays off. Any button turns it back on, and that is all.
+		// A button or Home Assistant turned the displays off. Any button turns them back on, and that is all.
 		ipsClock->setPower(true);
 		return;
 	}
 
-	if (screenSaverWasOn && ipsClock->clockOn()) {
+	if (screenSaverWasOn) {
 		// If the screen saver was running (and visible), any button any event cancels it and that is all
 		return;
 	}
@@ -917,32 +762,17 @@ void onButtonEvent(uint8_t button, Button::Event evt) {
 	uint8_t action = buttonSettings[button * 3 + gesture].value;
 
 	if (action == DISPLAYS_ON_OFF) {
-		// Screensaver isn't running or clock is off, set on/off override and exit
-		ipsClock->overrideUntilNextChange();
+		ipsClock->switchOff();
 		return;
 	}
 
-	if (!ipsClock->clockOn()) {
-		// Otherwise, if the clock is off, any event turns it on for 10 seconds
-		ipsClock->setOnOverride();
-		return;
-	}
-
-	// Now we know the clock is on so we can do more interactive stuff...
-#ifdef BUTTON_MENU_PINS
-	// ... like the menu. Whatever the buttons do otherwise, three work it, and holding any closes it.
+	// Whatever the buttons do otherwise, three work it, and holding any closes it.
 	if (menuDrawn) {
-#ifdef BUTTON_DISPLAY_PINS
 		// The buttons are in a row, so the one that opened the menu chooses and the ones beside it move. At
 		// the end of the row, the one at the other end stands in for the one that's missing.
 		uint8_t chooseButton = menuButton;
 		uint8_t upButton = (menuButton + NUM_BUTTONS - 1) % NUM_BUTTONS;
 		uint8_t downButton = (menuButton + 1) % NUM_BUTTONS;
-#else
-		uint8_t chooseButton = MODE_BUTTON;
-		uint8_t upButton = LEFT_BUTTON;
-		uint8_t downButton = RIGHT_BUTTON;
-#endif
 		if (evt == Button::long_press) {
 			closeMenu();
 		} else if (button == chooseButton) {
@@ -961,11 +791,9 @@ void onButtonEvent(uint8_t button, Button::Event evt) {
 	}
 
 	menuButton = button;	// In case this opens it
-#endif
 
 	doButtonAction(action);
 }
-#endif
 
 // The buttons are read even while the weather is fetched and the displays can't be drawn, see
 // clockTaskFn(), and what was pressed is acted on afterwards, so presses aren't lost
@@ -974,7 +802,6 @@ struct ButtonEvent {
 	Button::Event event;
 };
 
-#ifdef HAS_BUTTONS
 ButtonEvent buttonEvents[8];
 uint8_t buttonEventCount = 0;
 
@@ -991,7 +818,6 @@ void readButtons() {
 		buttons[i]->getEvent();
 	}
 }
-#endif
 
 // Fast enough for the buttons and the matrix animation, which runs at up to 50 frames a second
 #define DEFAULT_MAIN_SLEEP (pdMS_TO_TICKS(10))
@@ -1009,18 +835,15 @@ void setDisplaysEnabled(bool enabled) {
 	}
 }
 
-// Whether the displays show the matrix, as the screen saver or outside the Display On hours
+// Whether the displays show the matrix, as the screen saver
 bool matrixShowing() {
-	if (ipsClock->isPoweredOff()) {
-		return false;
-	}
-	return ipsClock->clockOn() ? screenSaver->isOn() && screenSaver->isMatrix() : ipsClock->getDimming() == IPSClock::MATRIX;
+	return !ipsClock->isPoweredOff() && screenSaver->isOn() && screenSaver->isMatrix();
 }
 
 void runMatrixAnimation() {
 	setDisplaysEnabled(true);	// e.g. the screen saver was just switched from blank to matrix
 	tfts->setShowDigits(IPSClock::getTimeOrDate());
-	tfts->setDimming(ipsClock->getBrightness());
+	tfts->setDimming(IPSClock::getBrightnessConfig());
 	tfts->animateRain();
 	tfts->invalidateAllDigits();
 	weather->redraw();	// So the rain doesn't stay on the weather when it stops
@@ -1041,14 +864,10 @@ void updateDisplays() {
 		}
 	}
 
-#ifdef HAS_BUTTONS
 	for (uint8_t i = 0; i < buttonEventCount; i++) {
 		onButtonEvent(buttonEvents[i].button, buttonEvents[i].event);
 	}
 	buttonEventCount = 0;
-#endif
-
-	checkSlides();
 
 	if (tfts->checkStatus()) {
 		weather->redraw();	// To get rid of the status message
@@ -1068,86 +887,47 @@ void updateDisplays() {
 		return;
 	}
 
-	ipsClock->setBrightness(ipsClock->getBrightnessConfig());
-
-	if ((ipsClock->getDimming() == IPSClock::MATRIX) && !ipsClock->clockOn()) {
-		runMatrixAnimation();
-	} else if (ipsClock->clockOn() && screenSaver->isOn()) {
+	if (screenSaver->isOn()) {
 		if (screenSaver->isMatrix()) {
 			runMatrixAnimation();
 		} else {
 			setDisplaysEnabled(false);
 		}
 	} else {
-		// Dim is still showing, so keeps cycling. Blank isn't, so waits for the displays to come on
-		if (ipsClock->clockOn() || (ipsClock->getDimming() == IPSClock::DIM)) {
-			cycleDisplays();
-		}
+		cycleDisplays();
 
 		tfts->setShowDigits(IPSClock::getTimeOrDate());
-		if (reloadSlides || slidesSet->value != *oldSlidesSet) {
-			reloadSlides = false;
-			slidesSet->value = imageUnpacker->unpackImages("/ips/slides/", "/ips/slides_cache", *slidesSet, *oldSlidesSet);
-			slidesSet->put();
-			broadcastUpdate(*slidesSet);
-			broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + slidesAvailableJSON() + "}}");
-			broadcastFSChange();
-			*oldSlidesSet = slidesSet->value;
-			tfts->claim();
-			tfts->invalidateAllDigits();
-			tfts->release();
-		}
 		weather->checkIconPack();
 		ipsClock->checkIconPack();
 
-		switch (IPSClock::getTimeOrDate().value) {
-			case IPSClock::WEATHER:
-				if (ipsClock->clockOn() || (ipsClock->getDimming() == IPSClock::DIM)) {
-					weather->loop(ipsClock->getBrightness());
-				} else {
-					setDisplaysEnabled(false);
-				}
-				break;
-			case IPSClock::SLIDE_SHOW:
-				// drop through
-			default:
-#ifndef NO_RTC
-				if (timeSync->initialized() || rtcTimeSync->initialized()) {
-#else
-				if (timeSync->initialized()) {
-#endif
-					ipsClock->loop();
-					if (ipsClock->getFourDigitDisplay() == IPSClock::FOUR_WITH_WEATHER && IPSClock::getTimeOrDate().value == IPSClock::TIME) {
-						weather->drawSingleDay(ipsClock->getBrightness(), 0, 0);
-					}
-				}
-				break;
+		if (IPSClock::getTimeOrDate().value == IPSClock::WEATHER) {
+			weather->loop(IPSClock::getBrightnessConfig());
+		} else if (timeSync->initialized() || rtcTimeSync->initialized()) {
+			ipsClock->loop();
+			if (ipsClock->getFourDigitDisplay() == IPSClock::FOUR_WITH_WEATHER && IPSClock::getTimeOrDate().value == IPSClock::TIME) {
+				weather->drawSingleDay(IPSClock::getBrightnessConfig(), 0, 0);
+			}
 		}
 	}
 }
 
 // An RTC with a flat battery forgets the time whenever the clock is unplugged, and says so, so its time isn't
 // used and the clock waits for NTP or the setup page before it can show the time. This says why.
-static const char *const rtcBatteryText = "Check RTC battery";
+static const char *const rtcBatteryText = "RTC-Batterie leer?";
 
 // The same, for one display among the access point's statuses. Whole, "RTC battery" is a pixel too wide for
 // the bigger text.
-static const char *const rtcBatteryLabel = "Check";
-static const char *const rtcBatteryValue = "RTC\nbattery";
+static const char *const rtcBatteryLabel = "Pruefen";
+static const char *const rtcBatteryValue = "RTC-\nBatterie";
 
 bool waitingForTimeWithFlatRTCBattery() {
-#ifndef NO_RTC
 	return rtcTimeSync->lostPower() && !timeSync->initialized() && !rtcTimeSync->initialized();
-#else
-	return false;
-#endif
 }
 
 // While the clock waits for the time, and once more when it comes, as on most networks that's only a few
 // seconds later. Not over any other status, such as the address the clock connected with. The access point
 // has its own statuses, and adds this one to them while the clock waits, see showAccessPoint().
 void showRTCBattery() {
-#ifndef NO_RTC
 	static bool shownWithTime = false;
 
 	if (shownWithTime || !rtcTimeSync->lostPower() || wifiManager->isAP() || tfts->hasStatus()) {
@@ -1155,8 +935,7 @@ void showRTCBattery() {
 	}
 
 	shownWithTime = timeSync->initialized() || rtcTimeSync->initialized();
-	tfts->setStatus(tr(rtcBatteryText));
-#endif
+	tfts->setStatus(rtcBatteryText);
 }
 
 // While the access point is on, its name, password and address are in the status line, each on a display of
@@ -1181,8 +960,8 @@ void showAccessPoint() {
 			address = address.substring(0, dot + 1) + "\n" + address.substring(dot + 1);
 		}
 
-		String labels[] = { tr("WiFi network"), tr("WiFi password"), tr("Setup page"), tr("WiFi problem"), tr(rtcBatteryLabel) };
-		String battery = tr(rtcBatteryValue);
+		String labels[] = { "WLAN-Name", "WLAN-Passwort", "Setup-Seite", "WLAN-Problem", rtcBatteryLabel };
+		String battery = rtcBatteryValue;
 		TFTs::DisplayStatus statuses[5] = {
 			{ labels[0].c_str(), name.c_str(), false },
 			{ labels[1].c_str(), apPassword.value.c_str(), true },
@@ -1194,7 +973,7 @@ void showAccessPoint() {
 		String text;
 		if (problem != NULL) {
 			// Split at the first space, so the words stay whole in the bigger text
-			text = tr(problem);
+			text = problem;
 			text.setCharAt(text.indexOf(' '), '\n');
 			statuses[count++] = { labels[3].c_str(), text.c_str(), false };
 		}
@@ -1239,9 +1018,7 @@ void clockTaskFn(void *pArg) {
 	ipsClock->getTimeOrDate().setCallback(onDisplayChanged);
 	ipsClock->getBrightnessConfig().setCallback(onBrightnessChanged);
 
-	*oldSlidesSet = slidesSet->value;
-
-	// A restore only saved which clock face, weather icons or slide show to use, so unpack them, see SettingsBackup
+	// A restore only saved which clock face or weather icons to use, so unpack them, see SettingsBackup
 	String restoredSets = SettingsBackup::takeChangedFileSets();
 	if (restoredSets.indexOf("faces") >= 0) {
 		ipsClock->reloadClockFace();
@@ -1249,18 +1026,13 @@ void clockTaskFn(void *pArg) {
 	if (restoredSets.indexOf("weather") >= 0) {
 		weather->reloadIconPack();
 	}
-	if (restoredSets.indexOf("slides") >= 0) {
-		reloadSlides = true;
-	}
 
 	screenSaver = new ScreenSaver();
 
-#ifdef HAS_BUTTONS
 	for (uint8_t i = 0; i < NUM_BUTTONS; i++) {
 		buttons[i] = new GPIOButton(buttonPins[i], false);
 		buttons[i]->setCallback([i](const Button *button, Button::Event evt) { queueButtonEvent(i, evt); });
 	}
-#endif
 
 	screenSaver->reset();
 
@@ -1291,20 +1063,17 @@ void clockTaskFn(void *pArg) {
 		}
 
 		uptime.loop();
-		ipsClock->updateSchedule();
 
-		// So Home Assistant knows when a button or the Display On hours turn the clock on or off, or a button
+		// So Home Assistant knows when a button turns the clock on or off, or a button
 		// starts or stops the screen saver
-		uint8_t lit = ipsClock->isLit() | ipsClock->ledsOn() << 1 | screenSaver->isOn() << 2 | matrixShowing() << 3;
+		uint8_t lit = !ipsClock->isPoweredOff() | ipsClock->ledsOn() << 1 | screenSaver->isOn() << 2 | matrixShowing() << 3;
 		if (lit != wasLit) {
 			wasLit = lit;
 			requestMqttPublish();
 		}
 		showAccessPoint();
 		showRTCBattery();
-#ifdef HAS_BUTTONS
 		readButtons();
-#endif
 
 		// Memory is an issue if the displays need a .gz.tar file unpacked and the weather task
 		// retrieves the forecast at the same time. Also reading images from flash while the weather
@@ -1323,9 +1092,6 @@ void clockTaskFn(void *pArg) {
 #define DEFAULT_WEATHER_SLEEP (pdMS_TO_TICKS(15 * 60 * 1000))
 #define FIRST_WEATHER_UPTIME (30 * 1000UL)	// ms
 
-#ifdef USE_DMA
-#error "Wait for the last DMA transfer before lending the display buffer to TLS in weatherTaskFn()"
-#endif
 
 // How fetching the weather is going, for the web UI's Weather page
 static volatile bool weatherFetching = false;
@@ -1335,18 +1101,18 @@ static volatile time_t weatherUpdated = 0;
 String weatherStatusJSON() {
 	String status;
 	if (weatherFetching) {
-		status = "<b class=status-busy>Fetching...</b>";	// Also greys out the button, see theme.css
+		status = "<b class=status-busy>Wird abgerufen...</b>";	// Also greys out the button, see theme.css
 	} else if (weatherProblem != NULL) {
-		status = String("<b class=status-off>Failed</b>, ") + weatherProblem;
+		status = String("<b class=status-off>Fehlgeschlagen</b>, ") + weatherProblem;
 	} else if (weatherUpdated != 0) {
 		time_t updated = weatherUpdated;
 		struct tm local;
 		char text[8];
 		localtime_r(&updated, &local);
 		snprintf(text, sizeof(text), "%02u:%02u", (uint8_t)local.tm_hour, (uint8_t)local.tm_min);
-		status = String("<b class=status-on>Up to date</b>, fetched at ") + text;
+		status = String("<b class=status-on>Aktuell</b>, abgerufen um ") + text + " Uhr";
 	} else {
-		status = "<b>Not fetched yet</b>";
+		status = "<b>Noch nicht abgerufen</b>";
 	}
 	status.replace("'", "&#39;");
 	return "\"weather_status\":\"" + status + "\"";
@@ -1387,7 +1153,7 @@ void weatherTaskFn(void *pArg) {
 		toSleep = DEFAULT_WEATHER_SLEEP;
 		if ((WiFi.status() == WL_CONNECTED) && !wifiManager->isAP()) {
 			if (WeatherService::getWeatherToken().value.length() == 0) {
-				setWeatherStatus(false, "there's no API key");
+				setWeatherStatus(false, "es ist kein API-Schlüssel eingetragen");
 				continue;	// Setting a key wakes this task, see onWeatherConfigChanged()
 			}
 
@@ -1401,7 +1167,7 @@ void weatherTaskFn(void *pArg) {
 
 			if (!WeatherService::timeIsSet()) {
 				// NTP usually answers within a few seconds of connecting
-				setWeatherStatus(false, "the clock doesn't know the date yet");
+				setWeatherStatus(false, "die Uhr kennt das Datum noch nicht");
 				toSleep = pdMS_TO_TICKS(10000);
 				continue;
 			}
@@ -1436,7 +1202,7 @@ void weatherTaskFn(void *pArg) {
 				toSleep = pdMS_TO_TICKS(180000);	// Try again in 3 minutes
 			}
 		} else {
-			setWeatherStatus(false, wifiManager->isAP() ? "the clock's access point is on" : "the clock isn't connected to Wi-Fi");
+			setWeatherStatus(false, wifiManager->isAP() ? "das Setup-WLAN der Uhr ist an" : "die Uhr ist nicht im WLAN");
 		}
 
 //		Serial.printf("Weather task going back to sleep for %d ticks\n", toSleep);
@@ -1461,23 +1227,6 @@ void createSSID() {
 	ssid = name;
 }
 
-IRAMPtrArray<const char*> items {
-	WSMenuHandler::clockMenu,
-	WSMenuHandler::ledsMenu,
-	WSMenuHandler::facesMenu,
-	WSMenuHandler::weatherMenu,
-#ifdef HAS_BUTTONS
-	WSMenuHandler::buttonsMenu,
-#endif
-	WSMenuHandler::matrixMenu,
-	WSMenuHandler::mqttMenu,
-	WSMenuHandler::networkMenu,
-	WSMenuHandler::backupMenu,
-	WSMenuHandler::infoMenu,
-	0
-};
-
-WSMenuHandler wsMenuHandler(items);
 WSConfigHandler wsClockHandler(rootConfig, "clock", clockCallback);
 WSConfigHandler wsLEDHandler(rootConfig, "leds");
 WSConfigHandler wsFacesHandler(rootConfig, "faces", clockFacesCallback);
@@ -1489,8 +1238,6 @@ WSConfigHandler wsMqttHandler(rootConfig, "mqtt", mqttCallback, mqttExcludes);
 WSConfigHandler wsNetworkHandler(rootConfig, "network", wifiCallback);
 WSInfoHandler wsInfoHandler(infoCallback);
 
-#ifdef HAS_BUTTONS
-// Sent as an update, which an app.html from before there was a Buttons page takes as well
 class WSButtonsHandler : public WSHandler {
 public:
 	virtual void handle(AsyncWebSocketClient *client, char *data) {
@@ -1499,11 +1246,10 @@ public:
 };
 
 WSButtonsHandler wsButtonsHandler;
-#endif
 
-// Order of this needs to match the numbers in WSMenuHandler.cpp
+// Order of this needs to match the numbers in app.html
 IRAMPtrArray<WSHandler*> wsHandlers {
-	&wsMenuHandler,
+	NULL,	// Not used
 	&wsClockHandler,
 	&wsLEDHandler,
 	&wsFacesHandler,
@@ -1514,9 +1260,7 @@ IRAMPtrArray<WSHandler*> wsHandlers {
 	&wsMatrixHandler,
 	NULL,	// 9 sets a value
 	NULL,	// Backup
-#ifdef HAS_BUTTONS
 	&wsButtonsHandler,
-#endif
 	NULL
 };
 
@@ -1528,12 +1272,10 @@ void infoCallback() {
 	wsInfoHandler.setRevision(manifest[1]);
 	wsInfoHandler.setUptime(uptime.uptime());
 
-#ifndef NO_RTC
-	const char* rtcState = rtcTimeSync->lostPower() ? "Check battery" : rtcTimeSync->getStats().lastFailedMessage.c_str();
+	const char* rtcState = rtcTimeSync->lostPower() ? "Batterie prüfen" : rtcTimeSync->getStats().lastFailedMessage.c_str();
 	DEBUG(rtcState);
 
 	wsInfoHandler.setRTCState(rtcState);
-#endif
 	wsInfoHandler.setFSSize(sizeText(fsTotalBytes()));
 	wsInfoHandler.setFSFree(sizeText(fsFreeBytes()));
 	TimeSync::SyncStats &syncStats = timeSync->getStats();
@@ -1778,7 +1520,7 @@ void handleWSMsg(AsyncWebSocketClient *client, char *data) {
 	String wholeMsg(data);
 	int code = wholeMsg.substring(0, wholeMsg.indexOf(':')).toInt();
 
-	// 9 sets a value. The Backup page, 10, has no handler, see WSMenuHandler.cpp.
+	// 9 sets a value. The Backup page, 10, has no handler.
 	if (code != 9) {
 		if (code >= 0 && code < wsHandlers.length()) {
 			if (wsHandlers[code] != NULL) {
@@ -1855,10 +1597,8 @@ void timeHandler(AsyncWebServerRequest *request) {
 	DEBUG(String("Setting time from wifi manager") + wifiTime);
 
 	timeSync->setTime(wifiTime);
-#ifndef NO_RTC
 	rtcTimeSync->setTime(wifiTime);
-#endif
-	request->send(LittleFS, "/time.html");
+	request->send(200, "text/html", "<meta charset=utf-8><meta name=viewport content='width=device-width'><meta http-equiv=refresh content='3;url=/'>Uhrzeit gestellt");
 }
 
 /*
@@ -1872,8 +1612,6 @@ void filesChanged(const String &dir, const String &name, bool uploaded) {
 			ipsClock->reloadClockFace();
 		} else if (dir == "weather" && name == Weather::getIconPack().value) {
 			weather->reloadIconPack();
-		} else if (dir == "slides" && name == slidesSet->value) {
-			reloadSlides = true;
 		}
 	} else if (dir == "faces") {
 		IPSClock::forgetFaceColor(name);
@@ -1893,18 +1631,17 @@ void handleDelete(AsyncWebServerRequest *request) {
 	DEBUG(filename);
 
 	// No '/' so it can't reach outside the current file set
-	bool isNoSlides = fileSet->value == "slides" && filename == String(noSlides) + ".tar.gz";
-	if (filename.length() > 0 && filename.endsWith(".tar.gz") && filename.indexOf('/') < 0 && !isNoSlides) {
+	if (filename.length() > 0 && filename.endsWith(".tar.gz") && filename.indexOf('/') < 0) {
 		if (LittleFS.remove("/ips/" + fileSet->value + "/" + filename)) {
 			fsChanged();
-			request->send(200, "text/plain", "File deleted");
+			request->send(200, "text/plain", "Datei gelöscht");
 
 			filesChanged(fileSet->value, filename.substring(0, filename.lastIndexOf(".tar.gz")), false);
 			return;
 		}
 	}
 
-	request->send(500, "text/plain", "Delete failed");
+	request->send(500, "text/plain", "Löschen fehlgeschlagen");
 }
 
 // Outcome of a web upload, kept in request->_tempObject (which the request frees) until handleUploadDone() responds
@@ -1921,7 +1658,7 @@ void handleUploadDone(AsyncWebServerRequest *request) {
 	UploadResult *result = (UploadResult*)request->_tempObject;
 
 	if (result == NULL) {
-		request->send(400, "text/plain", "No file");
+		request->send(400, "text/plain", "Keine Datei");
 	} else {
 		request->send(result->code, "text/plain", result->message);
 	}
@@ -1937,21 +1674,21 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 		if (result == NULL) {
 			return;
 		}
-		*result = { 200, "File uploaded" };
+		*result = { 200, "Datei hochgeladen" };
 		request->_tempObject = result;
 
 		LittleFS.remove(webUploadTempFile);	// In case an earlier upload was cut short by a reset
 		fsChanged();	// Also means the space check below uses an up to date figure
 
 		if (!filename.endsWith(".tar.gz") || !ImageUnpacker::isValidName(name) || len < 2 || data[0] != 0x1f || data[1] != 0x8b) {
-			*result = { 415, "Invalid file name or type" };
+			*result = { 415, "Ungültiger Dateiname oder Dateityp" };
 		} else if (request->contentLength() + 8192 > fsFreeBytes()) {
-			*result = { 507, "Not enough space" };
+			*result = { 507, "Zu wenig Platz" };
 		} else {
 			// open the file on first call and store the file handle in the request object
 			request->_tempFile = LittleFS.open(webUploadTempFile, "w");
 			if (!request->_tempFile) {
-				*result = { 500, "Could not create file" };
+				*result = { 500, "Datei konnte nicht angelegt werden" };
 			}
 		}
 	}
@@ -1966,7 +1703,7 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 		// stream the incoming chunk to the opened file
 		DEBUG((String) "Writing: " + len + " byted");
 		if (request->_tempFile.write(data, len) != len) {
-			*result = { 500, "Write failed" };
+			*result = { 500, "Schreiben fehlgeschlagen" };
 			request->_tempFile.close();
 			LittleFS.remove(webUploadTempFile);
 			fsChanged();
@@ -1986,7 +1723,7 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 		if (renamed) {
 			filesChanged(fileSet->value, name, true);
 		} else {
-			*result = { 500, "Could not save file" };
+			*result = { 500, "Datei konnte nicht gespeichert werden" };
 		}
 	}
 }
@@ -2058,9 +1795,10 @@ public:
 
 // The files in board_build.embed_files
 #define SETTINGS_PAGE(name) \
-	extern const uint8_t name##PageStart[] asm("_binary_data_" #name "_html_gz_start"); \
-	extern const uint8_t name##PageEnd[] asm("_binary_data_" #name "_html_gz_end");
+	extern const uint8_t name##PageStart[] asm("_binary_web_dist_" #name "_html_gz_start"); \
+	extern const uint8_t name##PageEnd[] asm("_binary_web_dist_" #name "_html_gz_end");
 
+SETTINGS_PAGE(app)
 SETTINGS_PAGE(clock)
 SETTINGS_PAGE(leds)
 SETTINGS_PAGE(faces)
@@ -2072,15 +1810,18 @@ SETTINGS_PAGE(buttons)
 SETTINGS_PAGE(backup)
 SETTINGS_PAGE(info)
 
+// The page that loads the others and opens the web socket
+static const char *const appUrl = "/app.html";
+
 struct SettingsPage {
 	const char *url;
 	const uint8_t *start;
 	const uint8_t *end;
 };
 
-// Served from the firmware rather than the filesystem, so they always match it, even when only the
-// firmware was installed. The filesystem image has copies, for anything older that looks for them there.
+// All of the web UI is in the firmware. The filesystem just has the pictures.
 static const SettingsPage settingsPages[] = {
+	{ appUrl, appPageStart, appPageEnd },
 	{ "/clock.html", clockPageStart, clockPageEnd },
 	{ "/leds.html", ledsPageStart, ledsPageEnd },
 	{ "/faces.html", facesPageStart, facesPageEnd },
@@ -2094,11 +1835,9 @@ static const SettingsPage settingsPages[] = {
 };
 
 #define EMBEDDED_FILE(name, file) \
-	extern const uint8_t name##Start[] asm("_binary_data_" file "_gz_start"); \
-	extern const uint8_t name##End[] asm("_binary_data_" file "_gz_end");
+	extern const uint8_t name##Start[] asm("_binary_web_dist_" file "_gz_start"); \
+	extern const uint8_t name##End[] asm("_binary_web_dist_" file "_gz_end");
 
-EMBEDDED_FILE(theme, "theme_css")
-EMBEDDED_FILE(language, "language_js")
 EMBEDDED_FILE(faviconSvg, "favicon_svg")
 EMBEDDED_FILE(faviconPng, "favicon_png")
 EMBEDDED_FILE(touchIcon, "apple_touch_icon_png")
@@ -2110,21 +1849,17 @@ struct EmbeddedFile {
 	const uint8_t *end;
 };
 
-// The web UI's look and its icons. The settings pages link the stylesheet as well as app.html, and theme.js
-// swaps in the icon, so a clock with an older filesystem image, and so an older app.html, gets them too.
 static const EmbeddedFile embeddedFiles[] = {
-	{ "/theme.css", "text/css", themeStart, themeEnd },
-	{ "/language.js", "application/javascript", languageStart, languageEnd },
 	{ "/favicon.svg", "image/svg+xml", faviconSvgStart, faviconSvgEnd },
 	{ "/favicon.png", "image/png", faviconPngStart, faviconPngEnd },
 	{ "/apple-touch-icon.png", "image/png", touchIconStart, touchIconEnd }
 };
 
 // Browsers keep a page sent with an ETag and ask each time whether it has changed. When it hasn't, the
-// clock answers with a few hundred bytes instead of the page. That matters most for app.html, 147 KB that
+// clock answers with a few hundred bytes instead of the page. That matters most for app.html, which
 // was sent every time the web UI was opened, which left the clock short of memory while it did.
 
-// For the files built into the firmware, which only change with it
+// The files only change with the firmware
 static const String &firmwareEtag() {
 	static String etag;
 
@@ -2138,27 +1873,6 @@ static const String &firmwareEtag() {
 	return etag;
 }
 
-// For app.html, which only changes with a new filesystem image, so only after a restart. Empty if it's missing.
-static const String &appEtag() {
-	static String etag;
-
-	if (etag.length() == 0) {
-		// Whichever the server sends, see AsyncFileResponse
-		fs::File file = LittleFS.exists("/app.html") ? LittleFS.open("/app.html") : LittleFS.open("/app.html.gz");
-		if (file) {
-			uint8_t buffer[512];
-			uint32_t crc = 0;
-			size_t n;
-			while ((n = file.read(buffer, sizeof(buffer))) > 0) {
-				crc = esp_rom_crc32_le(crc, buffer, n);
-			}
-			etag = "\"" + String(crc, HEX) + "-" + String(file.size()) + "\"";
-		}
-	}
-
-	return etag;
-}
-
 // Sending app.html takes several KB for the few seconds it lasts. Several at once left Wi-Fi so little
 // memory that it could stop sending for good. A browser only needs one, so more than two wait.
 static uint8_t appSends = 0;	// Only used on async_tcp
@@ -2167,80 +1881,34 @@ static const uint8_t maxAppSends = 2;
 // Where LittleFS is mounted, for calls that take a full path, like open()
 static const char *const fsMountPoint = "/littlefs";
 
-// app.html, read with open() and read(). Through a File, the C library gave each send a 4 KB buffer to read
-// it through, on top of the web server's own. Closes the file once the browser has disconnected. Returns NULL
-// if the file is missing.
-static AsyncWebServerResponse *appResponse(AsyncWebServerRequest *request) {
-	// Whichever the filesystem image has, as AsyncFileResponse did
-	bool gzipped = !LittleFS.exists("/app.html");
-	String path = String(fsMountPoint) + (gzipped ? "/app.html.gz" : "/app.html");
-	struct stat info;
-	if (stat(path.c_str(), &info) != 0 || info.st_size <= 0) {
-		return NULL;
-	}
-	int fd = open(path.c_str(), O_RDONLY);
-	if (fd < 0) {
-		return NULL;
-	}
-
-	// Called in order, each time for the next part
-	AsyncWebServerResponse *response = request->beginResponse("text/html", info.st_size, [fd](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
-		ssize_t n = read(fd, buffer, maxLen);
-		return n > 0 ? n : 0;
-	});
-	if (gzipped) {
-		response->addHeader("Content-Encoding", "gzip");
-	}
-
-	appSends++;
-	request->onDisconnect([fd]() {
-		close(fd);
-		appSends--;
-	});
-
-	return response;
-}
-
 // Answers the request if the browser's copy is current. Otherwise returns NULL.
-AsyncWebServerResponse *notModified(AsyncWebServerRequest *request, const String &etag) {
+static AsyncWebServerResponse *notModified(AsyncWebServerRequest *request, const String &etag) {
 	AsyncWebHeader *match = request->getHeader("If-None-Match");
 	return etag.length() > 0 && match != NULL && match->value() == etag ? request->beginResponse(304) : NULL;
 }
 
-void addEtag(AsyncWebServerResponse *response, const String &etag) {
+static void addEtag(AsyncWebServerResponse *response, const String &etag) {
 	if (etag.length() > 0) {
 		response->addHeader("ETag", etag);
 		response->addHeader("Cache-Control", "no-cache");	// Keep it, but check before using it
 	}
 }
 
-// Sets or reads the number of LEDs, e.g. curl -d value=12 http://<clock>/led_count
-// Replies with the current count, so a GET just reads it.
-void ledCountHandler(AsyncWebServerRequest *request) {
-	if (request->hasArg("value")) {
-		int count = request->arg("value").toInt();
-		if (count < 6 || count > 255) {
-			request->send(400, "text/plain", "The value must be between 6 and 255\n");
-			return;
-		}
-		ByteConfigItem &ledCount = Backlights::getLEDCount();
-		if (ledCount.value != count) {
-			ledCount = (byte)count;
-			ledCount.put();
-		}
-	}
-
-	request->send(200, "text/plain", String(Backlights::getLEDCount().value) + "\n");
-}
-
 void configureWebServer() {
-	server->on("/led_count", HTTP_GET, ledCountHandler);
-
-	// Before serveStatic(), which would find the copies in the filesystem
 	for (const SettingsPage &page : settingsPages) {
 		server->on(page.url, HTTP_GET, [&page](AsyncWebServerRequest *request) {
 			AsyncWebServerResponse *response = notModified(request, firmwareEtag());
 			if (response == NULL) {
+				if (page.url == appUrl) {
+					if (appSends >= maxAppSends) {
+						response = request->beginResponse(503);
+						response->addHeader("Retry-After", "1");
+						request->send(response);
+						return;
+					}
+					appSends++;
+					request->onDisconnect([]() { appSends--; });
+				}
 				response = request->beginResponse_P(200, "text/html", page.start, page.end - page.start);
 				response->addHeader("Content-Encoding", "gzip");
 			}
@@ -2262,42 +1930,14 @@ void configureWebServer() {
 		});
 	}
 
-	// The page that opens the web socket. It's in the filesystem, but served here to set the login cookie.
-	server->on("/app.html", HTTP_GET, [](AsyncWebServerRequest *request) {
-		AsyncWebServerResponse *response = notModified(request, appEtag());
-		if (response == NULL) {
-			if (appSends >= maxAppSends) {
-				response = request->beginResponse(503);
-				response->addHeader("Retry-After", "1");
-				request->send(response);
-				return;
-			}
-			response = appResponse(request);
-			if (response == NULL) {
-				request->send(404);	// The filesystem image is missing
-				return;
-			}
-		}
-		addEtag(response, appEtag());
-		addWebLoginCookie(request, response);
-		request->send(response);
-	});
+	SettingsBackup::begin(*server);
 
-	SettingsBackup::begin(*server);	// Before serveStatic(), like the pages
-	Language::begin(*server);
-
-	server->serveStatic("/", LittleFS, "/");
 	server->on("/", HTTP_GET, mainHandler).setFilter(ON_STA_FILTER);
 	server->on("/custom", HTTP_GET | HTTP_POST, customHandler);
 	server->on("/t", HTTP_POST, timeHandler).setFilter(ON_AP_FILTER);
 	server->on("/upload_face", HTTP_POST, handleUploadDone, handleUpload);
 	// A wildcard rather than a regex because std::regex adds well over 100K to the image
 	server->on(DELETE_FACE_URL "*", HTTP_DELETE, handleDelete);
-	server->serveStatic("/assets", LittleFS, "/assets");
-	
-#ifdef OTA
-	otaUpdater.init(server, "/update", sendUpdateForm, sendUpdatingInfo);
-#endif
 
 	// attach AsyncWebSocket
 	ws->onEvent(wsHandler);
@@ -2310,8 +1950,6 @@ void configureWebServer() {
 void setFace(const char *menuLabel) {
 	if (IPSClock::getTimeOrDate() == IPSClock::WEATHER) {
 		weather->getIconPack().fromString(menuLabel);
-	} else if (IPSClock::getTimeOrDate() == IPSClock::SLIDE_SHOW) {
-		slidesSet->fromString(menuLabel);
 	} else {
 		ipsClock->getClockFace().fromString(menuLabel);
 	}
@@ -2340,9 +1978,6 @@ String currentFiles(String &current) {
 		case IPSClock::WEATHER:
 			current = Weather::getIconPack().value;
 			return "/ips/weather";
-		case IPSClock::SLIDE_SHOW:
-			current = slidesSet->value;
-			return "/ips/slides";
 		default:
 			current = IPSClock::getClockFace().value;
 			return "/ips/faces";
@@ -2352,18 +1987,10 @@ String currentFiles(String &current) {
 void initFacesMenu() {
 	String postfix(".tar.gz");
 
-	int display = IPSClock::getTimeOrDate();
-
 	uint8_t font = TITLE_FONT;
 
 	menu->reset();
-	const char *displayTitle = "Clock Face";
-	if (display == IPSClock::WEATHER)
-		displayTitle = "Icons";
-	else if (display == IPSClock::SLIDE_SHOW)
-		displayTitle = "Slide Show";
-
-	menu->setTitle(tr(displayTitle).c_str());
+	menu->setTitle(IPSClock::getTimeOrDate() == IPSClock::WEATHER ? "Symbole" : "Ziffernblatt");
 	eSPIMenu::Spec& itemSpec = menu->getItemSpec();
 	itemSpec.setFont(TITLE_FONT);
 	itemSpec.setItemColors(MENU_ITEM_BACKGROUND, MENU_TEXT_ITEM, MENU_ITEM_HILIGHT_BACKGROUND, MENU_TEXT_HILIGHT, MENU_ITEM_BACKGROUND, MENU_TEXT_DISABLED);
@@ -2388,17 +2015,10 @@ void initFacesMenu() {
     while(name.length() > 0 && optIndex < ESPI_MENU_MAX_ITEMS){
 		String fileName = name.substring(dirName.length() + 1, name.length());
 		String option = fileName.substring(0, fileName.lastIndexOf(postfix));
-		if (display != IPSClock::SLIDE_SHOW || option != noSlides) {	// Added below, as it isn't really a file
-			eSPIMenu::State state = option == current ? eSPIMenu::selected : eSPIMenu::none;
-			menu->addItem(option.c_str(), state);
-			optIndex++;
-		}
+		menu->addItem(option.c_str(), option == current ? eSPIMenu::selected : eSPIMenu::none);
+		optIndex++;
         name = dir.getNextFileName();
 	}
-	if (display == IPSClock::SLIDE_SHOW && optIndex < ESPI_MENU_MAX_ITEMS) {
-		menu->addItem(noSlides, eSPIMenu::none);
-	}
-
 	tfts->fillScreen(MENU_ITEM_BACKGROUND);
 }
 
@@ -2411,7 +2031,7 @@ void redrawMenu() {
 
 // The display cycle is shown on the clock page, but stored apart from the other clock settings
 String clockCallback() {
-	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON() + "," + faceColorConfig.toJSON(true) + "," + slidesAvailableJSON();
+	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON() + "," + faceColorConfig.toJSON(true);
 }
 
 // The MQTT page is sent everything but the password, and only whether there is one
@@ -2455,9 +2075,6 @@ String clockFacesCallback() {
 
 	String freeSpace = sizeText(fsFreeBytes());
 	String options = "\"fs_free\":\"" + freeSpace + quote + comma_quote
-#ifdef notdef
-	 + "fs_size\":\"" + sizeText(fsTotalBytes()) + quote + comma_quote
-#endif
 	 ;
 	options += "face_files\":{";
 	String sep = quote;
@@ -2467,10 +2084,6 @@ String clockFacesCallback() {
     while(name.length() > 0){
 		String fileName = name.substring(dirName.length() + 1, name.length());
 		String option = fileName.substring(0, fileName.lastIndexOf(postfix));
-		if (fileSet->value == "slides" && option == noSlides) {	// Added below, as it isn't really a file
-			name = dir.getNextFileName();
-			continue;
-		}
 		options += sep;
 		options += option;
 		options += quoteColonQuote;
@@ -2480,10 +2093,6 @@ String clockFacesCallback() {
         name = dir.getNextFileName();
     }
 	dir.close();
-
-	if (fileSet->value == "slides") {
-		options += sep + noSlides + quoteColonQuote + noSlides + postfix + quote;
-	}
 
 	options += "}";
 
@@ -2495,14 +2104,8 @@ void ledTaskFn(void *pArg) {
 	backlights->begin();
 
 	while (true) {
-		uint8_t count = Backlights::getLEDCount().value;
-		if (backlights->getLEDCount() != count) {
-			backlights->begin();
-		}
-
 		if (ipsClock != NULL) {
 			backlights->setOn(ipsClock->ledsOn());
-			backlights->setBrightness(ipsClock->getLEDBrightness());
 			backlights->loop();
 		}
 		delay(16);
@@ -2576,12 +2179,6 @@ void commitEEPROMTaskFn(void *pArg) {
 // config.init() resets every setting to its default if the set of settings has changed, which it
 // recognises by a checksum of their names. Settings added since then are stored after the others,
 // so if EEPROM holds an earlier set, keep it and just add the new settings.
-// config.init() resets every setting to its default if the set of settings has changed, which it
-// recognises by a checksum of their names. Settings added since then are stored after the others,
-// so if EEPROM holds an earlier set, keep it and just add the new settings.
-// config.init() resets every setting to its default if the set of settings has changed, which it
-// recognises by a checksum of their names. Settings added since then are stored after the others,
-// so if EEPROM holds an earlier set, keep it and just add the new settings.
 void upgradeEEPROM() {
 	unsigned int storedChecksum = 0;
 	EEPROM.get(0, storedChecksum);
@@ -2639,20 +2236,6 @@ String randomAPPassword() {
 	return password;
 }
 
-void simulateOldEEPROM() {
-    // Build the 2.1.13 config set (everything except passwordConfig)
-    IRAMPtrArray<BaseConfigItem*> set2113 {
-        &globalConfig, &clockConfig, &ledConfig, &facesConfig,
-        &weatherConfig, &matrixConfig, &mqttConfig, &networkConfig,
-        &cycleConfig, &webLoginConfig, &accessPointConfig, 0
-    };
-    CompositeConfigItem config2113("root", 0, set2113);
-
-    // Overwrite the stored checksum with the 2.1.13 checksum
-    EEPROM.put(0, config2113.getChecksum(0));
-    config.commit();
-}
-
 void initFromEEPROM() {
 //	config.setDebugPrint(debugPrint);
 	upgradeEEPROM();
@@ -2660,21 +2243,15 @@ void initFromEEPROM() {
 //	rootConfig.debug(debugPrint);
 	rootConfig.get();	// Read all of the config values from EEPROM
 
-#ifdef FIXED_AP_PASSWORD
-	apPassword = "secretsauce";
-	apPassword.put();
-	config.commit();
-#else
 	if (apPassword.value.length() < 8) {	// The first start, or the first since upgrading
 		apPassword = randomAPPassword();
 		apPassword.put();
 		config.commit();
 	}
-#endif
 
 	// The browser's check is for the message. SetupServer() checks again.
 	hostnameParam = new AsyncWiFiManagerParameter("Hostname", "Hostname", hostName.value.c_str(), 63,
-		"required pattern='[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?' title='Letters, digits and hyphens, without a hyphen at either end'");
+		"required pattern='[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?' title='Buchstaben, Ziffern und Bindestriche, aber keiner am Anfang oder Ende'");
 }
 
 void connectedHandler() {
@@ -2696,7 +2273,7 @@ void apChange(AsyncWiFiManager *wifiManager) {
 	if (wifiManager->isAP()) {
 		tfts->setStatus(ssid);
 	} else {
-		tfts->setStatus(tr("AP Destroyed..."));
+		tfts->setStatus("Setup-WLAN aus");
 		uint32_t value = WEATHER_UPDATE;
 		xQueueSend(weatherQueue, &value, 0);	// Not enough memory to make an HTTPS request while AP is active
 	}
@@ -2825,11 +2402,6 @@ void setup() {
 	/*
 	* setup() runs on core 1
 	*/
-	if (psramFound()) {
-		// So we don't run out of heap on s2 boards
-		heap_caps_malloc_extmem_enable(512);
-	}
-
 	Serial.begin(115200);
 	Serial.setDebugOutput(false);
 	TLSArena::init();	// Before the weather task can use TLS
@@ -2855,8 +2427,7 @@ void setup() {
 		0
 	);
 
-	LittleFS.begin(false, fsMountPoint);
-	Language::load();
+	LittleFS.begin(false);
 
 	// Setup TFTs
 	tfts->begin(LittleFS);
@@ -2883,18 +2454,10 @@ void setup() {
 	useTimeServer(NULL);	// Before the network is up, like init() itself
 	timeServer.setCallback(onTimeServerChanged);
 
-#if defined(DS1302)
-	rtcTimeSync = new EspDS1302TimeSync(DS1302_IO, DS1302_SCLK, DS1302_CE);
-#elif defined(RX8025T)
 	rtcTimeSync = new EspRX8025TTimeSync(RX8025T_SDA_PIN, RX8025T_SCL_PIN);
-#elif !defined(NO_RTC)
-	rtcTimeSync = new EspRTCTimeSync(RTC_SDA_PIN, RTC_SCL_PIN);
-#endif
 
-#ifndef NO_RTC
 	rtcTimeSync->init();
 	rtcTimeSync->enabled(true);
-#endif
 
 	mqttBroker = new MQTTBroker();
 	MQTTBroker::getHost().setCallback(onMqttParamsChanged);
@@ -2948,11 +2511,11 @@ void setup() {
 		1
 	);
 
-	tfts->setStatus(tr("Connecting..."));
+	tfts->setStatus("Verbinde...");
 
 	wifiManager->setDebugOutput(false);
 	wifiManager->setHostname(hostName.value.c_str());	// name router associates DNS entry with
-	wifiManager->setCustomOptionsHTML("<br><form action='/t' name='time_form' method='post'><button name='time' onClick=\"{var now=new Date();this.value=now.getFullYear()+','+(now.getMonth()+1)+','+now.getDate()+','+now.getHours()+','+now.getMinutes()+','+now.getSeconds();} return true;\">Set Clock Time</button></form><br><form action=\"/app.html\" method=\"get\"><button>Configure Clock</button></form>");
+	wifiManager->setCustomOptionsHTML("<br><form action='/t' name='time_form' method='post'><button name='time' onClick=\"{var now=new Date();this.value=now.getFullYear()+','+(now.getMonth()+1)+','+now.getDate()+','+now.getHours()+','+now.getMinutes()+','+now.getSeconds();} return true;\">Uhrzeit stellen</button></form><br><form action=\"/app.html\" method=\"get\"><button>Uhr einrichten</button></form>");
 	wifiManager->addParameter(hostnameParam);
 	wifiManager->setSaveConfigCallback(SetupServer);
 	wifiManager->setConnectedCallback(connectedHandler);

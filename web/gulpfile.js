@@ -7,15 +7,11 @@ const gzip = require('gulp-gzip');
 const inline = require('gulp-inline');
 const inlineImages = require('gulp-css-inline-images');
 
-const dataFolder = '../data';
+const outFolder = 'dist';
 const srcFolder = 'src';
 
 function clean(done) {
-    for (const file of fs.readdirSync(dataFolder)) {
-        if (file.endsWith('.gz')) {
-            fs.rmSync(dataFolder + '/' + file);
-        }
-    }
+    fs.rmSync(outFolder, { recursive: true, force: true });
     done();
 }
 
@@ -25,8 +21,7 @@ function buildfs_inline() {
             base: srcFolder,
             js: uglify,
             css: [cleancss],
-            disabledTypes: ['svg', 'img'],
-            ignore: ['/theme.css']   // The firmware serves it, see buildfs_theme()
+            disabledTypes: ['svg', 'img']
         }))
     	.pipe(inlineImages({
             webRoot: srcFolder
@@ -38,34 +33,15 @@ function buildfs_inline() {
             minifyJS: true
         }))
         .pipe(gzip())
-        .pipe(dest(dataFolder));
+        .pipe(dest(outFolder));
 }
 
-// Linked rather than inlined, and built into the firmware, so that the pages and app.html share it and a
-// clock that's only had its firmware updated gets it too
-function buildfs_theme() {
-    return src(srcFolder + '/theme.css')
-        .pipe(cleancss())
-        .pipe(gzip())
-        .pipe(dest(dataFolder));
-}
-
-// Also built into the firmware and shared by the pages, which load it from theme.js
-function buildfs_language() {
-    return src(srcFolder + '/language.js')
-        .pipe(uglify())
-        .pipe(gzip())
-        .pipe(dest(dataFolder));
-}
-
-exports.clean = clean;
-// Built into the firmware like the stylesheet. Gzipped like everything else here, though the PNGs barely shrink,
-// so the firmware serves them all the same way.
+// Gzipped like everything else here, though the PNGs barely shrink, so the firmware serves them all the same way
 function buildfs_icons() {
     // Not as text, which is gulp's default and mangles the PNGs
     return src([srcFolder + '/favicon.svg', srcFolder + '/favicon.png', srcFolder + '/apple-touch-icon.png'], { encoding: false })
         .pipe(gzip())
-        .pipe(dest(dataFolder));
+        .pipe(dest(outFolder));
 }
 
-exports.default = series(clean, buildfs_inline, buildfs_theme, buildfs_language, buildfs_icons);
+exports.default = series(clean, buildfs_inline, buildfs_icons);

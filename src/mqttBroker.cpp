@@ -33,17 +33,14 @@ IRAMPtrArray<const char*> MQTTBroker::displayStates {
     "Time",
     "Date",
     "Weather",
-    "Slideshow",
     0
 };
 
 // Select options, indexed by the config item's value. "" is a value that can't be selected.
 // Values match Backlights::patterns. 'Test' isn't offered by the web UI either.
 static const char *const ledPatterns[] = { "Dark", "", "Constant", "Rainbow", "Pulse", "Breath", "Aurora", 0 };
-// Values match IPSClock::Dimming
-static const char *const offHoursModes[] = { "Blank", "Dim", "Matrix", 0 };
 // Values match IPSClock::Display
-static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", "Four + Picture", 0 };
+static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", 0 };
 // Values match IPSClock::DateFormat
 static const char *const dateFormats[] = { "DD-MM-YY", "MM-DD-YY", "YY-MM-DD", "DD.MM.YY", 0 };
 // Values match Weather::TextStyle
@@ -87,18 +84,13 @@ static const Setting settings[] = {
     // Minutes, 0 is never
     { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", MQTTBroker::DISPLAYS, 0, 120 },
 
-    // The matrix animation, shown by the screen saver and outside the display hours
+    // The matrix animation, shown by the screen saver
     { NUMBER, "matrix_hue", "matrix", "Matrix Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, MQTTBroker::NO_ENTITY },
     { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::ANIMATIONS, 12, 1200, "s" },
     { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::ANIMATIONS, 1, 50, "fps" },
-
-    // Display hours, and what the clock shows outside them. On == off means always on.
-    { NUMBER, "display_on", "clock", "Display On Hour", "mdi:clock-start", MQTTBroker::DISPLAYS, 0, 24, "h" },
-    { NUMBER, "display_off", "clock", "Display Off Hour", "mdi:clock-end", MQTTBroker::DISPLAYS, 0, 24, "h" },
-    { SELECT, "dimming", "clock", "Display Off State", "mdi:weather-night", MQTTBroker::DISPLAYS, 0, 0, 0, offHoursModes },
 
     { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", MQTTBroker::CLOCK_FORMAT },
     { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
@@ -135,8 +127,7 @@ struct FileSet {
 
 static const FileSet fileSets[] = {
     { "faces", "clock_face", "Clock Face", "mdi:clock-digital", MQTTBroker::CLOCK_LIGHT },
-    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::PICTURES },
-    { "slides", "slide_show", "Slide Show", "mdi:image-multiple", MQTTBroker::PICTURES }
+    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::PICTURES }
 };
 
 // Uploads are written here first so a failed upload doesn't destroy the file it was replacing
@@ -186,15 +177,9 @@ static bool isShown(MQTTBroker::EntityGroup group) {
 MQTTBroker::MQTTBroker() {
     // AsyncMqttClient adds callbacks to a list rather than replacing them, so only do this once
     client.onConnect([this](bool sessionPresent) { this->onConnect(sessionPresent); });
-#ifdef ASYNC_MQTT_HA_CLIENT
     client.onDisconnect([this](AsyncMqttClientDisconnectReason reason) { this->onDisconnect(reason); });
     client.onMessage([this](char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length) {
         this->onMessage(topic, payload, properties, length, index, total_length); });
-#else
-    client.onDisconnect([this](espMqttClientTypes::DisconnectReason reason) { this->onDisconnect(reason); });
-    client.onMessage([this](const espMqttClientTypes::MessageProperties& properties, const char* topic, const uint8_t*  payload, size_t length, size_t index, size_t total_length) {
-        this->onMessage(properties, topic, payload, length, index, total_length); });
-#endif
 }
 
 void MQTTBroker::onConnect(bool sessionPresent)
@@ -220,11 +205,7 @@ void MQTTBroker::onConnect(bool sessionPresent)
     requestMqttDiscovery();
 }
 
-#ifdef ASYNC_MQTT_HA_CLIENT
 void MQTTBroker::onDisconnect(AsyncMqttClientDisconnectReason reason)
-#else
-void MQTTBroker::onDisconnect(espMqttClientTypes::DisconnectReason reason)
-#endif
 {
 //	Serial.printf("Disconnected from MQTT: %u\n", static_cast<uint8_t>(reason));
 
@@ -233,11 +214,11 @@ void MQTTBroker::onDisconnect(espMqttClientTypes::DisconnectReason reason)
     ConnectionLog::mqttLost(static_cast<uint8_t>(reason));
 
     // The numbers are the MQTT standard's, whichever client it is
-    const char *why = "no answer from the broker";
+    const char *why = "der Broker antwortet nicht";
     switch (static_cast<uint8_t>(reason)) {
-        case 1: case 2: why = "refused by the broker"; break;
-        case 3: why = "the broker isn't available"; break;
-        case 4: case 5: why = "wrong user or password"; break;
+        case 1: case 2: why = "vom Broker abgelehnt"; break;
+        case 3: why = "der Broker ist nicht verfügbar"; break;
+        case 4: case 5: why = "falscher Benutzer oder falsches Passwort"; break;
     }
     if (problem != why) {   // It tries again every 2 seconds, so only say so once
         problem = why;
@@ -252,11 +233,7 @@ void MQTTBroker::onDisconnect(espMqttClientTypes::DisconnectReason reason)
     }
 }
 
-#ifdef ASYNC_MQTT_HA_CLIENT
 void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length)
-#else
-void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properties, const char* topic, const uint8_t*  payload, size_t length, size_t index, size_t total_length)
-#endif
 {
 	uint8_t mqttMessageBuffer[32];
 
@@ -296,13 +273,13 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
                 ipsClock->setPower(false);
             } else {
                 screenSaver->reset();
-                // Home Assistant also sends ON after a new brightness or face, which shouldn't end Dim or Matrix
-                if (!ipsClock->isLit()) {
-                    ipsClock->setPower(true);
-                }
+                ipsClock->setPower(true);
             }
         } else if (strcmp(topic + topicIndex, ledsStateTopic + 1) == 0) {
             bool on = strcmp((const char*)mqttMessageBuffer, "OFF") != 0;
+            if (on) {
+                ipsClock->switchLEDsOn();   // In case a button switched them off
+            }
             if (on != (Backlights::getLEDPattern().value != Backlights::dark)) {
                 setConfigItem(Backlights::getLEDPattern(), String(on ? Backlights::lastPattern : (byte)Backlights::dark).c_str());
             }
@@ -333,7 +310,7 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
         } else if (strcmp(topic + topicIndex, matrixStateTopic + 1) == 0) {
             if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
                 screenSaver->reset();
-            } else if (!ipsClock->isPoweredOff() && ipsClock->clockOn()) {
+            } else if (!ipsClock->isPoweredOff()) {
                 screenSaver->start(true);
             }
         } else if (strcmp(topic + topicIndex, matrixHSTopic + 1) == 0) {
@@ -354,41 +331,9 @@ void MQTTBroker::onMessage(const espMqttClientTypes::MessageProperties& properti
         } else if (strcmp(topic + topicIndex, brightnessTopic + 1) == 0) {
             setConfigNumber(IPSClock::getBrightnessConfig(), (const char*)mqttMessageBuffer, 10, 255);
         } else if (strcmp(topic + topicIndex, displayTopic + 1) == 0) {
-            setConfigNumber(IPSClock::getTimeOrDate(), (const char*)mqttMessageBuffer, IPSClock::TIME, IPSClock::SLIDE_SHOW);
+            setConfigNumber(IPSClock::getTimeOrDate(), (const char*)mqttMessageBuffer, IPSClock::TIME, IPSClock::WEATHER);
         } else if (strcmp(topic + topicIndex, customDataTopic + 1) == 0) {
             IPSClock::setCustomData((const char*)mqttMessageBuffer);	// Ignored if it is too long
-#if (NUM_LEDS > 6)
-        } else if (strcmp(topic + topicIndex, backlightStateTopic + 1) == 0) {
-            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
-                Backlights::backlightState = false;
-            } else {
-                Backlights::backlightState = true;
-            }
-        } else if (strcmp(topic + topicIndex, backlightHSTopic + 1) == 0) {
-            float hue, sat;
-
-            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
-                Backlights::backlightHue = hue * 255 / 360;
-                Backlights::backlightSaturation = sat * 255 / 100;
-            }
-        } else if (strcmp(topic + topicIndex, backlightBrightnessTopic + 1) == 0) {
-            Backlights::backlightBrightness = atoi((const char*)mqttMessageBuffer);
-        } else if (strcmp(topic + topicIndex, underlightStateTopic + 1) == 0) {
-            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
-                Backlights::backlightState = false;
-            } else {
-                Backlights::backlightState = true;
-            }
-        } else if (strcmp(topic + topicIndex, underlightHSTopic + 1) == 0) {
-            float hue, sat;
-
-            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
-                Backlights::underlightHue = hue * 255 / 360;
-                Backlights::underlightSaturation = sat * 255 / 100;
-            }
-        } else if (strcmp(topic + topicIndex, underlightBrightnessTopic + 1) == 0) {
-            Backlights::underlightBrightness = atoi((const char*)mqttMessageBuffer);
-#endif
         } else if (strcmp(topic + topicIndex, restartTopic + 1) == 0
                 || (strcmp(topic + topicIndex, faceTintTopic + 1) == 0 && strcmp((const char*)mqttMessageBuffer, restartEffect) == 0)) {
             // A retained restart message would be redelivered on every connect, causing a reboot loop
@@ -460,10 +405,10 @@ bool MQTTBroker::checkSetting(const char *item, const String &value, String &why
 
         long number;
         if (setting.type == SWITCH) {
-            why = "Must be true or false";
+            why = "Muss true oder false sein";
             return value == "true" || value == "false";
         } else if (setting.type == TEXT_SELECT || setting.type == SELECT) {
-            why = "Must be one of ";
+            why = "Muss eins davon sein: ";
             const char *separator = "";
             for (int i = 0; setting.options[i] != 0; i++) {
                 String option(setting.options[i]);
@@ -490,10 +435,10 @@ bool MQTTBroker::checkSetting(const char *item, const String &value, String &why
         } else if (setting.type == COORDINATE) {
             char *end;
             double degrees = strtod(value.c_str(), &end);
-            why = String("Must be a number from ") + setting.min + " to " + setting.max;
+            why = String("Muss eine Zahl sein von ") + setting.min + " bis " + setting.max;
             return end != value.c_str() && *end == 0 && isfinite(degrees) && degrees >= setting.min && degrees <= setting.max;
         } else {
-            why = String("Must be a whole number from ") + setting.min + " to " + setting.max;
+            why = String("Muss eine ganze Zahl sein von ") + setting.min + " bis " + setting.max;
             return toWholeNumber(value, number) && number >= setting.min && number <= setting.max;
         }
     }
@@ -545,7 +490,7 @@ void MQTTBroker::setSetting(const char *topic, const char *value) {
 
 /*
  * Uploads or deletes a .tar.gz file in one of the file sets. path is <action>/<set>/<name>,
- * e.g. "upload/slides/solar" or "delete/faces/neon". Uploads arrive in chunks which are written
+ * e.g. "upload/weather/yahoo" or "delete/faces/neon". Uploads arrive in chunks which are written
  * to a temporary file that replaces the real one once the whole file has been received.
  */
 void MQTTBroker::onFileMessage(const char *path, const uint8_t *payload, size_t length, size_t index, size_t total_length) {
@@ -607,9 +552,7 @@ void MQTTBroker::startFileMessage(const char *path, const uint8_t *payload, size
     }
     fileError = 0;
 
-    if (fileDir == "slides" && fileName == "blank") {
-        fileError = "not a file";    // It's how to have no slide show
-    } else if (findFileSet(fileDir) == 0) {
+    if (findFileSet(fileDir) == 0) {
         fileError = "unknown set";
     } else if (!ImageUnpacker::isValidName(fileName)) {
         fileError = "invalid name";
@@ -650,13 +593,13 @@ void MQTTBroker::publishFileStatus() {
 String MQTTBroker::statusJSON() {
     String status;
     if (!configured) {
-        status = "<b>Off</b>, as there's no broker IP address";
+        status = "<b>Aus</b>, es ist keine Broker-IP-Adresse eingetragen";
     } else if (client.connected()) {
-        status = "<b class=status-on>Connected</b>";
+        status = "<b class=status-on>Verbunden</b>";
     } else if (problem != 0) {
-        status = String("<b class=status-off>Not connected</b>, ") + problem;
+        status = String("<b class=status-off>Nicht verbunden</b>, ") + problem;
     } else {
-        status = "<b>Connecting</b>";
+        status = "<b>Verbindet sich</b>";
     }
     status.replace("'", "&#39;");
     return "\"mqtt_status\":\"" + status + "\"";
@@ -739,22 +682,10 @@ bool MQTTBroker::publishState() {
             volatileState["custom"] = IPSClock::getCustomData().value;
             volatileState["display"] = IPSClock::getTimeOrDate().value;
 
-            volatileState["power"] = ipsClock->isLit() ? "ON" : "OFF";
+            volatileState["power"] = ipsClock->isPoweredOff() ? "OFF" : "ON";
             volatileState["leds"] = ipsClock->ledsOn() && Backlights::getLEDPattern().value != Backlights::dark ? "ON" : "OFF";
             volatileState["matrix"] = matrixShowing() ? "ON" : "OFF";
 
-#if (NUM_LEDS > 6)
-            volatileState["backlight_state"] = Backlights::backlightState ? "ON" : "OFF";
-            JsonArray blArray = volatileState["backlight_hs"].to<JsonArray>();
-            blArray.add(360.0 * Backlights::backlightHue / 255.0);
-            blArray.add(100.0 * Backlights::backlightSaturation / 255.0);
-            volatileState["backlight_brightness"] = Backlights::backlightBrightness;
-            volatileState["underlight_state"] = Backlights::backlightState ? "ON" : "OFF";  // backlight and underlight share the same state
-            JsonArray ulArray = volatileState["underlight_hs"].to<JsonArray>();
-            ulArray.add(360.0 * Backlights::underlightHue / 255.0);
-            ulArray.add(100.0 * Backlights::underlightSaturation / 255.0);
-            volatileState["underlight_brightness"] = Backlights::underlightBrightness;
-#endif
             char buffer[448];
             serializeJson(volatileState, buffer);
             client.publish(volatileStateTopic, 1, false, buffer);
@@ -876,68 +807,13 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     }
     publishDiscovery("light", "matrix", doc);
 
-    // Entities from older firmware, which Home Assistant keeps until they're removed. The text to show
-    // and the screen saver still have their topics. The Clock and Matrix lights do what the others did.
-    removeEntity("text", "custom");
-    removeEntity("switch", "power");
-    removeEntity("switch", "screen_saver");
-    removeEntity("number", "brightness");
-    removeEntity("button", "restart");
-#if (NUM_LEDS <= 6)
-    removeEntity("light", "backlight");
-#else
-    doc["name"] = "Backlight";
-    doc["icon"] = "mdi:television-ambient-light";	// The LEDs behind the displays
-
-    doc["cmd_t"] = backlightStateTopic;
-    doc["stat_t"] = volatileStateTopic;
-    doc["stat_val_tpl"] = "{{value_json.backlight_state}}";
-
-    doc["bri_stat_t"] = volatileStateTopic;
-    doc["bri_cmd_t"] = backlightBrightnessTopic;
-    doc["bri_val_tpl"] = "{{value_json.backlight_brightness}}";
-    doc["hs_stat_t"] = volatileStateTopic;
-    doc["hs_cmd_t"] = backlightHSTopic;
-    doc["hs_val_tpl"] = "{{value_json.backlight_hs | join(',')}}";
-    doc["clrm"] = true;
-    JsonArray blArray = doc["sup_clrm"].to<JsonArray>();
-    blArray.add("hs");
-
-    if (!isShown(LEDS)) {
-        doc.clear();
-    }
-    publishDiscovery("light", "backlight", doc);
-
-    doc["name"] = "Underlight";
-    doc["icon"] = "mdi:led-strip-variant";
-
-    doc["cmd_t"] = underlightStateTopic;
-    doc["stat_t"] = volatileStateTopic;
-    doc["stat_val_tpl"] = "{{value_json.underlight_state}}";
-
-    doc["bri_stat_t"] = volatileStateTopic;
-    doc["bri_cmd_t"] = underlightBrightnessTopic;
-    doc["bri_val_tpl"] = "{{value_json.underlight_brightness}}";
-    doc["hs_stat_t"] = volatileStateTopic;
-    doc["hs_cmd_t"] = underlightHSTopic;
-    doc["hs_val_tpl"] = "{{value_json.underlight_hs | join(',')}}";
-    doc["clrm"] = true;
-    JsonArray ulArray = doc["sup_clrm"].to<JsonArray>();
-    ulArray.add("hs");
-
-    if (!isShown(LEDS)) {
-        doc.clear();
-    }
-    publishDiscovery("light", "underlight", doc);
-#endif
-
     doc["name"] = "Display Content";
     doc["icon"] = "mdi:view-carousel-outline";
 
     doc["cmd_t"] = displayTopic;
     doc["stat_t"] = volatileStateTopic;
-    doc["val_tpl"] = "{% if value_json.display == 0 %}Time{% elif value_json.display == 1 %}Date{% elif value_json.display == 2 %}Weather{% elif value_json.display == 3 %}Slideshow{% endif %}";
-    doc["command_template"] = "{% if value == 'Time' %}0{% elif value == 'Date' %}1{% elif value == 'Weather' %}2{% elif value == 'Slideshow' %}3{% endif %}";
+    doc["val_tpl"] = "{% if value_json.display == 0 %}Time{% elif value_json.display == 1 %}Date{% elif value_json.display == 2 %}Weather{% endif %}";
+    doc["command_template"] = "{% if value == 'Time' %}0{% elif value == 'Date' %}1{% elif value == 'Weather' %}2{% endif %}";
 
     JsonArray optArray = doc["options"].to<JsonArray>();
     for (int i = 0; displayStates[i] != 0; i++) {
@@ -1024,7 +900,7 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
         doc["val_tpl"] = String("{{ ") + value + " | capitalize }}";
         doc["command_template"] = "{{ value | lower }}";
     } else {
-        // e.g. {{ ['Blank','Dim','Matrix'][value_json.clock.dimming] }} and {{ {'Blank':0,'Dim':1,'Matrix':2}[value] }}
+        // e.g. {{ ['Six','Four AM/PM'][value_json.clock.four_digit_display] }} and {{ {'Six':0,'Four AM/PM':1}[value] }}
         component = "select";
         String names;
         String values;
@@ -1108,17 +984,11 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
     String name = dirFile.getNextFileName();
     while (name.length() > 0) {
         if (name.endsWith(".tar.gz")) {
-            String option = name.substring(dirName.length() + 1, name.length() - 7);
-            if (dir != "slides" || option != "blank") {     // Added below, as it isn't really a file
-                optArray.add(option);
-            }
+            optArray.add(name.substring(dirName.length() + 1, name.length() - 7));
         }
         name = dirFile.getNextFileName();
     }
     dirFile.close();
-    if (dir == "slides") {
-        optArray.add("blank");
-    }
 
     if (optArray.size() > 0) {
         doc["name"] = fileSet->name;

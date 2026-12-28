@@ -17,9 +17,7 @@
 #include <ConfigItem.h>
 #include <NeoPixelBus.h>
 
-#ifndef NUM_LEDS
 #define NUM_LEDS NUM_DIGITS
-#endif
 
 class Backlights {
 public:
@@ -27,7 +25,6 @@ public:
     {}
 
   enum patterns { dark, test, constant, rainbow, pulse, breath, aurora, num_patterns };
-  const static String patterns_str[num_patterns];
 
   static ByteConfigItem& getLEDPattern() { static ByteConfigItem led_pattern("led_pattern", 3); return led_pattern; }
   static IntConfigItem& getLEDHue() { static IntConfigItem led_hue("led_hue", 85); return led_hue; }
@@ -35,36 +32,18 @@ public:
   static ByteConfigItem& getLEDSaturation() { static ByteConfigItem led_saturation("led_saturation", 255); return led_saturation; }
   static ByteConfigItem& getBreathPerMin() { static ByteConfigItem breath_per_min("breath_per_min", 10); return breath_per_min; }
   static ByteConfigItem& getHuePerLed() { static ByteConfigItem hue_per_led("hue_per_led", 10); return hue_per_led; }
-	static ByteConfigItem& getLEDCount() { static ByteConfigItem led_count("led_count", NUM_LEDS); return led_count; }
 
   static byte lastPattern;		// To go back to when they're turned on again
-
-  static boolean backlightState;
-  static byte backlightHue;
-  static byte backlightSaturation;
-  static byte backlightBrightness;
-  static byte underlightHue;
-  static byte underlightSaturation;
-  static byte underlightBrightness;
 
   void begin();
   void loop();
 
-  void togglePower() { off = !off; }
-  void PowerOn()  { off = false; }
-  void PowerOff()  { off = true; }
   void setOn(bool on) { off = !on; }
-  void setBrightness(byte brightness) { this->brightness = brightness; }
 
 private:
-  bool off;
-  byte brightness = 255;
-  
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
-  NeoPixelBus <NeoGrbFeature, NeoEsp32LcdX8800KbpsMethod> *pixels = nullptr;
-#else
+  bool off = false;
+
   NeoPixelBus <NeoGrbFeature, Neo800KbpsMethod> *pixels = nullptr;
-#endif
   NeoGamma<NeoGammaTableMethod> colorGamma;
 
   // Pattern methods
@@ -77,8 +56,6 @@ private:
   void show();
   void clear();
   void setPixelColor(uint8_t digit, uint8_t hue, uint8_t val, uint8_t sat);
-
-  const uint32_t test_ms_delay = 250; 
 
 };
 

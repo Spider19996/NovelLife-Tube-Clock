@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 
 <head>
 	<meta charset="utf-8" />
-	<title>EleksTube IPS</title>
+	<title>NovelLife</title>
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="theme-color" content="#000">
 	<!-- build:js script.js -->
 	<script src="/jquery/jquery-1.11.1.min.js"></script>
 	<script>
@@ -17,14 +18,18 @@
 		});
 	</script>
 	<script src="/jquery/mobile/1.4.5/jquery.mobile-1.4.5.min.js"></script>
-	<script src="/jquery/jquery.roundslider/1.3/roundslider.min.js"></script>
-	<script src="/jquery/js.cookie.min.js"></script>
+	<script>
+		// The header stays when the page is tapped or a field is used
+		$.extend($.mobile.toolbar.prototype.options, { tapToggle: false, hideDuringFocus: '' });
+		$.extend($.mobile.collapsible.prototype.options, { expandCueText: ' zum Ausklappen klicken', collapseCueText: ' zum Einklappen klicken' });
+		$.mobile.selectmenu.prototype.options.closeText = 'Schließen';
+		$.mobile.textinput.prototype.options.clearBtnText = 'Leeren';
+	</script>
 	<script src="/jquery/spectrum/spectrum.js"></script>
 	<!-- endbuild -->
 
 	<!-- build:css script.css -->
 	<link href="/jquery/mobile/1.4.5/jquery.mobile-1.4.5.min.css" rel="stylesheet" />
-	<link href="/jquery/jquery.roundslider/1.3/roundslider.min.css" rel="stylesheet" />
 	<link href="/jquery/spectrum/spectrum.css" rel="stylesheet" />
 	<!-- endbuild -->
 
@@ -124,27 +129,6 @@
 			clear: both;
 		}
 
-		.rs-control .rs-range-color {
-			background: #3080c0;
-		}
-
-		.rs-control .rs-path-color {
-			background-color: #e9e9e9;
-		}
-
-		.rs-control .rs-handle {
-			background-color: #f6f6f6;
-			border: 2px solid #d0d0d0;
-		}
-
-		.rs-tooltip-text {
-			font-size: 16px;
-		}
-
-		.rs-tooltip.hover {
-			background-color: #e9e9e9;
-		}
-
 		.ui-icon-trash:after {
 			background-image: url('data:image/svg+xml,<%3Fxml version="1.0" encoding="UTF-8" standalone="no"%3F><svg version="1.1" id="Layer_1" x="0px" y="0px" width="16px" height="16px" viewBox="0 0 500 500" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg"><rect style="fill:%23fefefe;fill-opacity:1;stroke-width:141.732;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:2" id="rect1939" width="263.87537" height="300.87634" x="64.264847" y="135.83252" /><path d="m 142.857,205.357 v 160.714 q 0,3.906 -2.511,6.417 -2.511,2.511 -6.417,2.511 h -17.857 q -3.906,0 -6.417,-2.511 -2.511,-2.511 -2.511,-6.417 V 205.357 q 0,-3.906 2.511,-6.417 2.511,-2.511 6.417,-2.511 h 17.857 q 3.906,0 6.417,2.511 2.511,2.511 2.511,6.417 z m 71.429,0 v 160.714 q 0,3.906 -2.511,6.417 -2.511,2.511 -6.417,2.511 h -17.857 q -3.906,0 -6.417,-2.511 -2.511,-2.511 -2.511,-6.417 V 205.357 q 0,-3.906 2.511,-6.417 2.511,-2.511 6.417,-2.511 h 17.857 q 3.906,0 6.417,2.511 2.511,2.511 2.511,6.417 z m 71.428,0 v 160.714 q 0,3.906 -2.511,6.417 -2.511,2.511 -6.417,2.511 h -17.857 q -3.906,0 -6.417,-2.511 -2.511,-2.511 -2.511,-6.417 V 205.357 q 0,-3.906 2.511,-6.417 2.511,-2.511 6.417,-2.511 h 17.857 q 3.906,0 6.417,2.511 2.511,2.511 2.511,6.417 z m 35.715,202.009 V 142.857 h -250 v 264.509 q 0,6.138 1.953,11.3 1.953,5.162 4.046,7.534 2.093,2.372 2.93,2.372 h 232.143 q 0.837,0 2.93,-2.372 2.093,-2.372 4.046,-7.534 1.953,-5.162 1.953,-11.3 z m -187.5,-300.223 h 125 L 245.536,74.498 q -1.953,-2.511 -4.743,-3.069 h -88.449 q -2.79,0.558 -4.743,3.069 z m 258.928,8.928 v 17.857 q 0,3.906 -2.511,6.417 -2.511,2.511 -6.417,2.511 h -26.786 v 264.509 q 0,23.159 -13.114,40.039 -13.114,16.88 -31.529,16.88 H 80.357 q -18.415,0 -31.529,-16.323 Q 35.714,431.638 35.714,408.48 V 142.855 H 8.928 q -3.906,0 -6.417,-2.511 Q 0,137.833 0,133.927 V 116.07 q 0,-3.906 2.511,-6.417 2.511,-2.511 6.417,-2.511 h 86.216 l 19.531,-46.596 q 4.185,-10.324 15.067,-17.578 10.882,-7.254 22.042,-7.254 h 89.286 q 11.161,0 22.042,7.254 10.881,7.254 15.067,17.578 l 19.531,46.596 h 86.216 q 3.906,0 6.417,2.511 2.511,2.511 2.511,6.417 z" fill="%23000000" id="path2" style="display:inline;fill:%23000000;fill-opacity:1" /></svg>');
 			background-position: 5px 3px;
@@ -156,13 +140,6 @@
     		/* other styles: grayed background etc. */
 		}
 
-		#test .rs-seperator {
-			border-width: 0px;
-		}
-
-		#test .rs-handle {
-			background-color: #3080c0;
-		}
 	</style>
 	<script>
 		var serverSetting = false;
@@ -171,23 +148,34 @@
 
 		function updateElements(values) {
 			serverSetting = true;
-			var val = values["display_on"];
-			if (typeof val != 'undefined') {
-				var range = $('#on_range')
-				range.roundSlider("setValue", val, 1);
-				delete values["display_on"];
+			if (typeof values["connection_log"] != 'undefined') {
+				if ($("#connection_log").length) {
+					connectionLogReceived(values["connection_log"]);
+				}
+				delete values["connection_log"];
 			}
-			var val = values["display_off"];
-			if (typeof val != 'undefined') {
-				$('#on_range').roundSlider("setValue", val, 2);
-				delete values["display_off"];
+
+			// As text, since they can have anything in them
+			if ($("#clock-info").length) {
+				Object.keys(values).forEach(function (key) {
+					var cell = $("#clock-info #" + key);
+					if (cell.length) {
+						cell.text(values[key]);
+						delete values[key];
+					}
+				});
+				// The rows the clock sent nothing for
+				$("#clock-info .optional-row").filter(function () {
+					return $(this).find("td").text() == "...";
+				}).remove();
 			}
+
 			var val = values["face_files"];
 			if (typeof val != 'undefined') {
 				var listElement = $('#face_files');	// This shoud be the ul element
 				listElement.empty();
 				Object.keys(val).forEach(function (key, index) {
-					listElement.append('<li data-theme="c" id="face_item_' + key + '"><a href="#" onclick="setFace(\'' + key + '\');return false;"">' + key + '</a><a href="#" onclick="showDeletePopup(\'' + val[key] + '\');return false;" data-rel="popup" data-position-to="window" data-transition="pop">Delete Face</a></li>');
+					listElement.append('<li data-theme="c" id="face_item_' + key + '"><a href="#" onclick="setFace(\'' + key + '\');return false;"">' + key + '</a><a href="#" onclick="showDeletePopup(\'' + val[key] + '\');return false;" data-rel="popup" data-position-to="window" data-transition="pop">Löschen</a></li>');
 				});
 				listElement.listview('refresh');
 				listElement.Selected=true;
@@ -221,14 +209,6 @@
 					setFace(val);
 				}
 				delete values["weather_icons"];
-			}
-
-			var val = values["slide_show"];
-			if (typeof val != 'undefined') {
-				if (fileSet == 'slides') {
-					setFace(val);
-				}
-				delete values["slide_show"];
 			}
 
 			Object.keys(values).forEach(function (key, index) {
@@ -276,6 +256,10 @@
 				}
 			}, values);
 			serverSetting = false;
+
+			if (typeof values["time_zone"] != 'undefined' && $("#time_zone_place").length) {
+				showZonePlace();
+			}
 		}
 
 		function updateStatus(msg) {
@@ -297,10 +281,27 @@
 			}
 		}
 
-		var pageMap = {};
+		// The settings pages. Each has the id of its page and the number the clock knows it by.
+		var pages = [
+			{ id: "Clock", number: 1, url: "clock.html", title: "Uhr" },
+			{ id: "LEDs", number: 2, url: "leds.html", title: "LEDs" },
+			{ id: "Files", number: 3, url: "faces.html", title: "Dateien" },
+			{ id: "Weather", number: 7, url: "weather.html", title: "Wetter" },
+			{ id: "Buttons", number: 11, url: "buttons.html", title: "Tasten" },
+			{ id: "Screen Saver", number: 8, url: "matrix.html", title: "Schoner" },
+			{ id: "MQTT", number: 4, url: "mqtt.html", title: "MQTT" },
+			{ id: "Network", number: 6, url: "network.html", title: "Netzwerk" },
+			{ id: "Backup", number: 10, url: "backup.html", title: "Backup" },
+			{ id: "Info", number: 5, url: "info.html", title: "Info" }
+		];
 
-		function getPageId(pageName) {
-			return pageMap[pageName];
+		function findPage(id) {
+			return pages.filter(function (page) { return page.id == id; })[0];
+		}
+
+		function getPageId(id) {
+			var page = findPage(id);
+			return page && page.number;
 		}
 
 		function setVisibility(targetName, element, showVals) {
@@ -449,8 +450,6 @@
 			var configName = ':clock_face:';
 			if (fileSet == 'weather') {
 				configName = ':weather_icons:';
-			} else if (fileSet == "slides") {
-				configName = ':slide_show:';
 			}
 			var msg = '9:' + pageId + configName + key;
 			safeSend(msg);
@@ -468,7 +467,7 @@
 						},
 						error: function (error) {
 							$.mobile.loading("hide");
-							alert("Failed to delete file");
+							alert("Löschen fehlgeschlagen");
 						}
 					});
 					$("#delete_face_popup").popup("close");
@@ -481,7 +480,7 @@
 				var ofileInfo = '';
 				if (fileInfo.size > 0) {
 					$.mobile.loading("show", {
-						text : "Uploading face...",
+						text : "Wird hochgeladen...",
 						textVisible : true
 					});
 
@@ -504,7 +503,7 @@
 						},
 						error: function (error) {
 							$.mobile.loading("hide");
-							alert("Failed to upload file");
+							alert("Hochladen fehlgeschlagen");
 						}
 					});
 				}
@@ -512,55 +511,39 @@
 			$("#upload_face_popup").popup("close")
 		}
 
-		function initializeMenu(values) {
-			var htmlString = '<ul id="menuList" data-role="listview" data-inset="true">';
-			pageMap = {};
-			var activePageTitle = Cookies.get('activePageTitle');
-			var activeURL;
-
-			for (var i = 0; i < values.length; i++) {
-				var obj = values[i];
-				var key = Object.keys(obj)[0];
-				if (i == 0) {
-					activeURL = obj[key].url;
-				}
-				if (!obj[key].noNav) {
-					htmlString += '<li><a data-rel="close" href="' + obj[key].url + '" pageId="' + obj[key].title + '">' + obj[key].title + '</a></li>';
-				}
-				pageMap[obj[key].title] = key;
-				if (obj[key].title == activePageTitle) {
-					activeURL = obj[key].url;
-				}
-			}
-
-			htmlString += '</ul>';
-			$("#menuList").replaceWith(htmlString);
+		function showMenu() {
+			pages.forEach(function (page) {
+				$('<li><a data-rel="close" href="' + page.url + '" pageId="' + page.id + '">' + page.title + '</a></li>').appendTo("#menuList");
+			});
 			$("div[data-role='panel']").panel().enhanceWithin();
-			if (values.length > 0) {
-				$.mobile.changePage(activeURL);
+		}
+
+		// Asks the clock for what's on the page that's showing
+		function refreshPage() {
+			var number = getPageId($(".ui-page-active").attr("id"));
+			if (number) {
+				safeSend(number + ":");
 			}
 		}
 
-		function pageRefresh(activePage) {
-			if (typeof activePage != 'undefined') {
-				Cookies.set('activePageTitle', activePage);
-				safeSend(getPageId(activePage) + ':');
-			}
-		};
-
-		function getMenu() {
-			safeSend("0:");
+		// Once it's connected, the page that was open last
+		function openFirstPage() {
+			var page;
+			try {
+				page = findPage(localStorage.getItem("page"));
+			} catch (e) { }
+			$.mobile.changePage((page || pages[0]).url);
 		}
 
 		var ws;
 
 		var timeout = 500;	//ms
 
-		function startWebsocket(initialMsg) {
+		function startWebsocket() {
 
 			console.log('start websocket');
 			$.mobile.loading( "show", {
-	            text: "Trying to connect",
+	            text: "Verbinde mit der Uhr",
 	            textVisible: true
 	        });
 
@@ -571,37 +554,20 @@
 				$.mobile.loading("hide");
 				console.log('web socket opened: ', evt)
 				timeout = 500;
-				try {
-					safeSend(initialMsg);
-				} catch (e) {
-					(console.error || console.log).call(console, e.stack || e);
+				if (getPageId($(".ui-page-active").attr("id"))) {
+					refreshPage();
+				} else {
+					$(openFirstPage);
 				}
 			}
 
 			ws.onmessage = function (event) {
 				var msg = JSON.parse(event.data);
 
-				switch (msg.type) {
-					case "sv.update":
-					case "sv.init.clock":	// Received initialization object
-					case "sv.init.leds":	// Received initialization object
-					case "sv.init.faces":	// Received initialization object
-					case "sv.init.weather":	// Received initialization object
-					case "sv.init.matrix":	// Received initialization object
-					case "sv.init.mqtt":	// Received initialization object
-					case "sv.init.network":	// Received initialization object
-					case "sv.init.info":	// Received initialization object
-						console.log(msg.type);
-						updateElements(msg.value);
-						break;
-
-					case "sv.status":
-						updateStatus(msg.value);
-						break;
-
-					case "sv.init.menu":
-						initializeMenu(msg.value);
-						break;
+				if (msg.type == "sv.status") {
+					updateStatus(msg.value);
+				} else {
+					updateElements(msg.value);
 				}
 			}
 
@@ -610,7 +576,7 @@
 				console.log('websocket closed, ', evt);
 
 				ws = null;
-				setTimeout(startWebsocket, timeout, getPageId($(".ui-page-active").attr("id")) + ":");
+				setTimeout(startWebsocket, timeout);
 				if (timeout < 4000) {
 					timeout = timeout * 2;
 				}
@@ -626,14 +592,14 @@
 				if (!(ws.readyState == WebSocket.OPEN || ws.readyState == WebSocket.CONNECTING)) {
 					console.log('websocketstate=', ws.readyState);
 					ws = null;
-					startWebsocket(getPageId($(".ui-page-active").attr("id")) + ":");
+					startWebsocket();
 				}
 			} catch (e) {
 				console.log('Exception thrown while checking websocket state, ', e.stack || e);
 			}
 		}
 
-		startWebsocket("0:");
+		startWebsocket();
 
 		// subscribe to visibility change events
 		document.addEventListener('visibilitychange', function () {
@@ -657,7 +623,12 @@
 		$(document).ready(function () {
 			$(document).on('pagecontainerchange', function (event, ui) {
 				var current = ui.toPage[0].id;
-				pageRefresh(current);
+				if (getPageId(current)) {
+					try {
+						localStorage.setItem("page", current);
+					} catch (e) { }
+				}
+				refreshPage();
 				// Remove active class from nav buttons
 				$("#menuList a.ui-btn-active").removeClass("ui-btn-active");
 				// Add active class to current nav button
@@ -669,9 +640,6 @@
 				});
 
 			});
-		});
-
-		$(document).on("pagecontainerchange", function () {
 		});
 
 		$(document).on("pagecreate", function () {
@@ -687,7 +655,7 @@
 
 				cp.spectrum({
 					color: 180,
-					chooseText: "Close",
+					chooseText: "Schließen",
 					cancelText: "",
 					move: function(tinycolor) {
 						if (serverSetting) {
@@ -731,46 +699,19 @@
 				});
 			});
 
-			$.fn.roundSlider.prototype._invertRange = true;
-			$("#on_range").roundSlider({
-				sliderType: "range",
-				//showTooltip: false,
-				radius: 60,
-				width: 20,
-				min: 0,
-				max: 24,
-				step: 1,
-				value: "8,22",
-				startAngle: 0,
-				endAngle: "+360",
-				handleSize: "+8",
-
-				change: function (e) {
-					if (serverSetting) {
-						return;
-					}
-
-					var values = e.value.split(',');
-					var pageId = getPageId($(".ui-page-active").attr("id"));
-					var msg = '9:' + pageId + ':display_on:' + values[0];
-					safeSend(msg);
-					msg = '9:' + pageId + ':display_off:' + values[1];
-					safeSend(msg);
-				}
-			});
-
 			console.log("end_pagecreate");
 		});
 
 		$(function () {
-			$("div[data-role='panel']").panel().enhanceWithin();
+			showMenu();
 			$("#invalid_field_popup").enhanceWithin().popup();
 		});
 
 	</script>
-	<!-- From the firmware, see theme.css. theme.js is inlined. -->
-	<script src="/theme.js"></script>
 	<link href="/theme.css" rel="stylesheet" />
+	<link href="/secrets.css" rel="stylesheet" />
+	<script src="/secrets.js"></script>
+	<script src="/element-change-throttle.js"></script>
 </head>
 
 <body>
@@ -782,13 +723,13 @@
 	</div>
 	<div data-role="page" id="clock">
 		<div data-role="header" data-position="fixed">
-			<h1>EleksTube IPS</h1>
+			<h1>NovelLife</h1>
 		</div>
 		<div data-role="content">
 		</div>
 	</div>
 	<div data-role="popup" id="invalid_field_popup" class="ui-content" style="max-width:340px; padding-bottom:2em;">
-		<h3>Invalid Value</h3>
+		<h3>Ungültiger Wert</h3>
 		<p id="invalid_field_text">Some text</p>
 		<a href="#" data-role="button" data-rel="back" data-inline="true" data-mini="true">OK</a>
 	</div>

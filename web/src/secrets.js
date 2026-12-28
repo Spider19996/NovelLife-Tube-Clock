@@ -25,7 +25,7 @@ function addPasswordToggles() {
             }
         });
         
-        var $btn = $('<a href="#" class="password-toggle-btn ui-btn ui-icon-eye ui-btn-icon-notext ui-corner-all" title="Show password">Show</a>');
+        var $btn = $('<a href="#" class="password-toggle-btn ui-btn ui-icon-eye ui-btn-icon-notext ui-corner-all" title="Passwort zeigen">Zeigen</a>');
         $wrapper.append($btn);
         
         function toggleVisibility(e) {
@@ -34,10 +34,10 @@ function addPasswordToggles() {
             
             if ($input.attr("type") === "password") {
                 $input.attr("type", "text");
-                $btn.addClass("ui-btn-active").attr("title", "Hide password");
+                $btn.addClass("ui-btn-active").attr("title", "Passwort verbergen");
             } else {
                 $input.attr("type", "password");
-                $btn.removeClass("ui-btn-active").attr("title", "Show password");
+                $btn.removeClass("ui-btn-active").attr("title", "Passwort zeigen");
             }
         }
         

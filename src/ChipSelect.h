@@ -33,9 +33,6 @@ public:
   void setHoursTens()                             { setDigit(HOURS_TENS); }
 
 private:
-#if defined(TFT_DIRECT_SELECT)
-  static const int lcdEnablePins[NUM_DIGITS];
-#endif
   uint8_t digits_map;
   const uint8_t all_on = 0x3F;
   const uint8_t all_off = 0x00;

@@ -1,14 +1,7 @@
 #ifndef _IPSCLOCK_WEATHER
 #define _IPSCLOCK_WEATHER
 
-#if defined(USE_SYNC_CLIENT) || defined(USE_HTTPCLIENT)
 #include <WiFiClientSecure.h>
-#ifdef USE_HTTPCLIENT
-#include <HTTPClient.h>
-#endif
-#else
-#include <ESPAsyncHTTPClient.h>
-#endif
 #include <ConfigItem.h>
 #include <TimeSync.h>
 
@@ -47,13 +40,13 @@ private:
     };
     
     const char *daysOfWeek[7] = {
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday"
+        "Sonntag",
+        "Montag",
+        "Dienstag",
+        "Mittwoch",
+        "Donnerstag",
+        "Freitag",
+        "Samstag"
     };
 
     void drawDisplay(int index, int display, bool showDay = true);

@@ -1,18 +1,13 @@
         <div data-role="page" id="Network">
-            <link rel="stylesheet" href="/theme.css">
-            <script src="/theme.js"></script>
-            <link rel="stylesheet" href="/secrets.css">
-            <script src="/secrets.js"></script>
             <script>
 			(function () {
-				var startReasons = { 1: "power on", 2: "reset", 3: "restarted by the clock", 4: "crashed", 5: "stopped responding", 6: "stopped responding", 7: "stopped responding", 9: "power supply too weak" };
-				var lostReasons = { 8: "disconnected by the clock", 200: "no signal from the router", 201: "network not found", 255: "the clock couldn't send" };
+				var startReasons = { 1: "Strom eingeschaltet", 2: "zurückgesetzt", 3: "Neustart durch die Uhr", 4: "abgestürzt", 5: "hing fest", 6: "hing fest", 7: "hing fest", 9: "Stromversorgung zu schwach" };
+				var lostReasons = { 8: "von der Uhr getrennt", 200: "kein Signal vom Router", 201: "Netzwerk nicht gefunden", 255: "die Uhr konnte nicht senden" };
 
-				// Each part is an element of its own, so language.js can translate it
 				function showLog($cell, log) {
 					$cell.empty();
 					if (!log) {
-						$cell.text("Empty");
+						$cell.text("Leer");
 						return;
 					}
 					log.split(";").reverse().forEach(function (line) {
@@ -21,24 +16,21 @@
 						}
 						var entry = line.split(",").map(Number);
 						var reason = entry[2];
-						var parts = [entry[0] ? new Date(entry[0] * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + " " : ""];
+						var parts = [entry[0] ? new Date(entry[0] * 1000).toLocaleString("de", { dateStyle: "short", timeStyle: "short" }) + " " : ""];
 						if (entry[1] == 0) {
-							parts.push("Started", ", " + (startReasons[reason] || "reason " + reason));
+							parts.push("Gestartet", ", " + (startReasons[reason] || "Grund " + reason));
 						} else {
 							if (entry[1] == 2) {
-								parts.push("MQTT connection lost");
+								parts.push("MQTT-Verbindung verloren");
 							} else {
-								parts.push("Wi-Fi lost", ", " + (lostReasons[reason] || (reason < 10 ? "disconnected by the router" : "reason " + reason)));
+								parts.push("WLAN verloren", ", " + (lostReasons[reason] || (reason < 10 ? "vom Router getrennt" : "Grund " + reason)));
 							}
 							if (entry[3]) {
-								parts.push(", signal " + entry[3] + " dBm");
+								parts.push(", Signal " + entry[3] + " dBm");
 							}
-							parts.push(entry[4] == 0 ? ", not back" : entry[4] < 120 ? ", back after " + entry[4] + " s" : ", back after " + Math.round(entry[4] / 60) + " min");
+							parts.push(entry[4] == 0 ? ", nicht wiedergekommen" : entry[4] < 120 ? ", nach " + entry[4] + " s wieder da" : ", nach " + Math.round(entry[4] / 60) + " min wieder da");
 						}
-						var $line = $("<div>").appendTo($cell);
-						parts.forEach(function (part) {
-							$("<span>").text(part).appendTo($line);
-						});
+						$("<div>").text(parts.join("")).appendTo($cell);
 					});
 				}
 
@@ -49,7 +41,7 @@
 					safeSend("9:" + getPageId("Network") + ":" + key + ":");
 				};
 
-				// app.html would take the log for HTML
+				// Called by app.html
 				window.connectionLogReceived = function (log) {
 					showLog($("#connection_log"), log);
 					$("#clear_log").toggle(log != "");
@@ -64,88 +56,72 @@
 					}
 				};
 
-				if (!window.connectionLogPatched) {
-					window.connectionLogPatched = true;
-					var updateBeforeLog = window.updateElements;
-					window.updateElements = function (values) {
-						if (values && typeof values.connection_log == "string") {
-							if ($("#connection_log").length) {
-								connectionLogReceived(values.connection_log);
-							}
-							delete values.connection_log;
-						}
-						updateBeforeLog.call(this, values);
-					};
-					window.updateElements._infoPatched = updateBeforeLog._infoPatched;
-				}
 			})();
             </script>
             <div data-role="header" data-position="fixed">
-                <h1>Network</h1>
+                <h1>Netzwerk</h1>
 				<a href="#mainMenu" data-rel="main-menu-panel" class="ui-btn ui-btn-left ui-btn-icon-notext ui-icon-bars ui-corner-all"></a>
-			    <a href="https://github.com/judge2005/EleksTubeIPS/blob/main/docs/user-guide.md#network" target="_blank" title="Help" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-info ui-corner-all"></a>
-			    <a href="#" onclick="toggleTheme();return false;" title="Theme: light, dark, OLED, or follow system" class="ui-btn ui-btn-right ui-btn-icon-notext ui-icon-theme ui-corner-all"></a>
             </div>
             <div data-role="content">
                 <form action="/set_network" method="POST" id="network_form">
 					<div data-role="fieldcontain">
 						<label for="hostname">Hostname</label>
-						<input maxlength="63" onblur="elementBlur(this, 'Use only letters, digits and hyphens, without a hyphen at either end')" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" type="text" id="hostname" data-mini="true" />
+						<input maxlength="63" onblur="elementBlur(this, 'Nur Buchstaben, Ziffern und Bindestriche, kein Bindestrich am Anfang oder Ende')" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" type="text" id="hostname" data-mini="true" />
 					</div>
 					<div data-role="fieldcontain">
-						<label for="time_server">Time Server</label>
+						<label for="time_server">Zeitserver</label>
 						<input maxlength="63" onblur="elementBlur(this)" type="text" id="time_server" data-mini="true" />
 					</div>
 					<div data-role="fieldcontain">
-						<label for="web_user">Web UI User</label>
-						<input maxlength="31" onblur="elementBlur(this, 'Use only letters, digits and . _ - @')" pattern="[A-Za-z0-9._@\-]*" type="text" id="web_user" autocomplete="off" data-mini="true" />
+						<label for="web_user">Benutzer der Weboberfläche</label>
+						<input maxlength="31" onblur="elementBlur(this, 'Nur Buchstaben, Ziffern und . _ - @')" pattern="[A-Za-z0-9._@\-]*" type="text" id="web_user" autocomplete="off" data-mini="true" />
 					</div>
 					<!-- onchange, because the clock only sends a placeholder for the password -->
 					<div class="ui-field-contain">
-						<label for="web_password">Web UI Password</label>
-						<input maxlength="63" onchange="elementBlur(this, 'Use only letters, digits, spaces and punctuation, without accents')" pattern="[ -~]*" type="password" id="web_password" autocomplete="new-password" data-mini="true" />
+						<label for="web_password">Passwort der Weboberfläche</label>
+						<input maxlength="63" onchange="elementBlur(this, 'Nur Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Umlaute')" pattern="[ -~]*" type="password" id="web_password" autocomplete="new-password" data-mini="true" />
 					</div>
 					<div data-role="fieldcontain">
-						<label for="ap_password">WiFi AP Password</label>
-						<input maxlength="63" onblur="elementBlur(this, 'Use 8 to 63 letters, digits, spaces and punctuation, without accents, or clear it for a new random one')" pattern="([ -~]{8,63})?" type="password" id="ap_password" autocomplete="off" data-mini="true" />
+						<label for="ap_password">Passwort des Setup-WLANs</label>
+						<input maxlength="63" onblur="elementBlur(this, '8 bis 63 Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Umlaute, oder leer für ein neues zufälliges')" pattern="([ -~]{8,63})?" type="password" id="ap_password" autocomplete="off" data-mini="true" />
 					</div>
 					<div class="dispInlineLabel">
-						<label for="redact_passwords">Redact Passwords</label>
+						<label for="redact_passwords">Passwörter verbergen</label>
 					</div>
 					<div class="dispInline">
 						<input onchange="elementChange(this);safeSend(getPageId($('.ui-page-active').attr('id')) + ':')" type="checkbox"
 							data-role="flipswitch" name="redact_passwords" id="redact_passwords"
-							data-on-text="Yes" data-off-text="No"
+							data-on-text="Ja" data-off-text="Nein"
 							data-wrapper-class="custom-label-flipswitch">
 					</div>
 					<div class="clearFloats"></div>
 					<div class="dispInlineLabel">
-						<label for="wifi_ap">WiFi AP</label>
+						<label for="wifi_ap">Setup-WLAN</label>
 					</div>
 					<div class="dispInline">
 						<input onchange="elementChange(this)" type="checkbox"
 							data-role="flipswitch" name="wifi_ap" id="wifi_ap"
-							data-on-text="On" data-off-text="Off"
+							data-on-text="An" data-off-text="Aus"
 							data-wrapper-class="custom-label-flipswitch">
 					</div>
 					<div class="clearFloats"></div>
 					<div class="dispInlineLabel">
-						<label for="log_connections">Connection Log</label>
+						<label for="log_connections">Verbindungsprotokoll</label>
 					</div>
 					<div class="dispInline">
 						<input onchange="elementChange(this)" type="checkbox"
 							data-role="flipswitch" name="log_connections" id="log_connections"
-							data-on-text="On" data-off-text="Off"
+							data-on-text="An" data-off-text="Aus"
 							data-wrapper-class="custom-label-flipswitch">
-						<a href="#" onclick="askForLog('get_connection_log');return false;" id="show_log" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Show log</a>
+						<a href="#" onclick="askForLog('get_connection_log');return false;" id="show_log" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Protokoll anzeigen</a>
 					</div>
 					<input type="text" id="__hidden__" style="display:none"/>
                 </form>
 				<div data-role="popup" id="connection_log_popup" class="ui-content" data-overlay-theme="b" style="max-width:480px;">
-					<h3>Connection Log</h3>
+					<h3>Verbindungsprotokoll</h3>
 					<div id="connection_log" style="max-height:60vh; overflow-y:auto; margin-bottom:1em;"></div>
-					<a href="#" data-rel="back" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Close</a>
-					<a href="#" onclick="askForLog('clear_connection_log');return false;" id="clear_log" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Clear log</a>
+					<a href="#" data-rel="back" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Schließen</a>
+					<a href="#" onclick="askForLog('clear_connection_log');return false;" id="clear_log" class="ui-btn ui-btn-inline ui-mini ui-corner-all">Protokoll leeren</a>
 				</div>
             </div>
         </div>

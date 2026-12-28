@@ -3,11 +3,7 @@
 #include <ConfigItem.h>
 #include <ArduinoJson.h>
 #include <FS.h>
-#ifdef ASYNC_MQTT_HA_CLIENT
 #include <AsyncMqttClient.h>
-#else
-#include <espMqttClient.h>
-#endif
 #include "IRAMPtrArray.h"
 
 struct Setting;
@@ -51,13 +47,8 @@ public:
 
 private:
     void onConnect(bool sessionPresent);
-#ifdef ASYNC_MQTT_HA_CLIENT
     void onDisconnect(AsyncMqttClientDisconnectReason reason);
     void onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length);
-#else
-    void onDisconnect(espMqttClientTypes::DisconnectReason reason);
-    void onMessage(const espMqttClientTypes::MessageProperties& properties, const char* topic, const uint8_t*  payload, size_t length, size_t index, size_t total_length);
-#endif
 
     void publishDiscovery(const char *component, const char *objectId, JsonDocument &doc, const char *uniqueId = 0);
     void sendSettingDiscovery(const Setting &setting, JsonDocument &doc);
@@ -99,20 +90,11 @@ private:
     const char* matrixStateTopic = "~/set/matrix_state";
     const char* matrixHSTopic = "~/set/matrix_hs";
 
-    // A color for the LEDs behind the displays over the pattern, for clocks with others underneath
-    const char* backlightHSTopic = "~/set/backlight_hs";
-    const char* backlightStateTopic = "~/set/backlight_state";
-    const char* backlightBrightnessTopic = "~/set/backlight_brightness";
-
-    const char* underlightHSTopic = "~/set/underlight_hs";
-    const char* underlightStateTopic = "~/set/underlight_state";
-    const char* underlightBrightnessTopic = "~/set/underlight_brightness";
-
     const char* restartTopic = "~/set/restart";
     const char* faceTintTopic = "~/set/face_tint";
     const char* faceHSTopic = "~/set/face_hs";
 
-    // ~/files/<upload|delete>/<faces|weather|slides>/<name>
+    // ~/files/<upload|delete>/<faces|weather>/<name>
     const char* filesTopic = "~/files/";
 
     static IRAMPtrArray<const char*> displayStates;
@@ -133,10 +115,6 @@ private:
     uint32_t lastReconnect = 0;
     uint32_t lastHeartbeat = 0;
 
-#ifdef ASYNC_MQTT_HA_CLIENT
     AsyncMqttClient client;
-#else
-    espMqttClient client;
-#endif
 };
 #endif

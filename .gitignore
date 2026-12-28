@@ -9,5 +9,5 @@ __pycache__
 releases
 scratch
 web/node_modules
-data/*.gz
+web/dist
 
