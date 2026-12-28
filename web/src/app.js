@@ -244,7 +244,7 @@ function color(prefix, label, help, when = () => true, hasHue = () => true) {
 	});
 	return [
 		row(label, input, help, () => when() && hasHue()),
-		slider(prefix + "_saturation", "Sättigung", 0, 255, "", () => when() && !hasHue()),
+		slider(prefix + "_saturation", "Sättigung", 0, 255, "Niedrig = blasser", () => when() && !hasHue()),
 		slider(prefix + "_value", "Helligkeit der Farbe", 0, 255, "", when)
 	];
 }
@@ -502,7 +502,7 @@ function timeZone() {
 		select.value = (same().find(({ code }) => code == home) || same()[0] || { code: "" }).code;
 	});
 	return [
-		row("Zeitzone", select),
+		row("Zeitzone", select, "Für Uhrzeit und Sommerzeit"),
 		text("time_zone", "Zeitzonen-Regel", link("Liste der Regeln", "https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv"), { maxLength: 80 }, () => !same().length)
 	];
 }
@@ -631,41 +631,41 @@ updaters.push(() => weatherButton.disabled = /status-busy/.test(values.weather_s
 const tabs = {
 	"Uhr": [[1, 7], {
 		"Anzeige": () => [
-			pick("time_or_date", "Inhalt", { 0: "Uhrzeit", 1: "Datum", 2: "Wetter" }),
-			slider("display_cycle", "Automatischer Wechsel", 0, 240, "Sekunden, 0 = aus"),
-			slider("brightness_config", "Helligkeit", 10, 255)
+			pick("time_or_date", "Inhalt", { 0: "Uhrzeit", 1: "Datum", 2: "Wetter" }, "Was die Uhr gerade zeigt"),
+			slider("display_cycle", "Automatischer Wechsel", 0, 240, "Sekunden je Inhalt, 0 = aus"),
+			slider("brightness_config", "Helligkeit", 10, 255, "Nur Displays, nicht LEDs")
 		],
 		"Uhrzeit": () => [
-			pick("four_digit_display", "Ziffern", { 0: "Sechs", 1: "Vier", 2: "Vier + Wetter" }),
+			pick("four_digit_display", "Ziffern", { 0: "Sechs", 1: "Vier", 2: "Vier + Wetter" }, "Sechs = mit Sekunden"),
 			pick("hour_format", "Format", { false: "24 h", true: "12 h" }),
-			toggle("leading_zero", "Führende Null")
+			toggle("leading_zero", "Führende Null", "09:05 statt 9:05")
 		],
 		"Ziffernfarbe": () => [
 			pick("face_tint", "Farbe", { 0: "Original", 1: "Eine", 2: "Regenbogen", 3: "Zufällig" }, "Für Uhrzeit und Datum"),
-			color("face", "Eigene Farbe", "", () => values.face_tint == 1)
+			color("face", "Eigene Farbe", "Gilt für alle Ziffern", () => values.face_tint == 1)
 		],
 		"Wetterfarbe": () => color("weather", "Schrift", "Auch für einfarbige Symbole")
 	}],
 	"LEDs": [[2], {
 		"Beleuchtung": () => [
 			row("Muster", list("led_pattern", () => Object.entries({ 0: "Aus", 2: "Dauerhaft", 3: "Regenbogen", 4: "Puls", 5: "Atmen", 6: "Polarlicht" }).map(([value, text]) => option(value, text)))),
-			slider("breath_per_min", "Tempo", 1, 20, "", ledPattern(3, 4, 5, 6)),
-			slider("hue_per_led", "Farben pro LED", 1, 10, "", ledPattern(6)),
+			slider("breath_per_min", "Tempo", 1, 20, "Höher = schneller", ledPattern(3, 4, 5, 6)),
+			slider("hue_per_led", "Farbabstand", 1, 10, "Höher = mehr Farben gleichzeitig", ledPattern(6)),
 			color("led", "Farbe", "", ledPattern(2, 3, 4, 5, 6), ledPattern(2, 4, 5))
 		]
 	}],
 	"Matrix": [[8], {
 		"Matrix": () => [
 			slider("screen_saver_delay", "Startet nach", 0, 120, "Minuten ohne Bedienung, 0 = nie"),
-			slider("matrix_speed", "Tempo", 1, 50),
-			toggle("matrix_hue_cycling", "Farbwechsel"),
-			slider("matrix_hue_cycle_time", "Dauer", 1, 1200, "Sekunden", () => values.matrix_hue_cycling),
+			slider("matrix_speed", "Tempo", 1, 50, "Bilder pro Sekunde"),
+			toggle("matrix_hue_cycling", "Farbwechsel", "Durchläuft alle Farben"),
+			slider("matrix_hue_cycle_time", "Dauer", 1, 1200, "Sekunden für einen Durchlauf", () => values.matrix_hue_cycling),
 			color("matrix", "Farbe", "", undefined, () => !values.matrix_hue_cycling)
 		]
 	}],
 	"Dateien": [[3], {
 		"Dateien": () => [
-			pick("file_set", "Art", { faces: "Ziffernblätter", weather: "Wettersymbole" }),
+			pick("file_set", "Art", { faces: "Ziffernblätter", weather: "Wettersymbole" }, "Welche Dateien unten stehen"),
 			files(),
 			uploadRow(),
 			row("Mehr davon", make("div", { className: "buttons" },
@@ -676,15 +676,15 @@ const tabs = {
 	}],
 	"System": [[1, 4, 5, 6, 7, 11], {
 		"Netzwerk": () => [
-			text("hostname", "Hostname", "", { pattern: "[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?", required: true }),
+			text("hostname", "Hostname", "Name der Uhr im Netzwerk", { pattern: "[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?", required: true }),
 			text("web_password", "Passwort dieser Seite", "Leer = keine Anmeldung", { type: "password", pattern: printable }),
-			toggle("wifi_ap", "Setup-WLAN"),
+			toggle("wifi_ap", "Setup-WLAN", "Eigenes WLAN der Uhr zum Einrichten"),
 			text("ap_password", "Passwort des Setup-WLANs", "Mindestens 8 Zeichen", { type: "password", pattern: "([ -~]{8,63})?" }),
-			toggle("log_connections", "Protokoll", "", button("Anzeigen", () => askForLog("get")))
+			toggle("log_connections", "Protokoll", "Merkt sich Abbrüche", button("Anzeigen", () => askForLog("get")))
 		],
 		"Zeit": () => [
 			timeZone(),
-			text("time_server", "Zeitserver")
+			text("time_server", "Zeitserver", "Stellt die Uhr übers Internet")
 		],
 		"Wetter": () => [
 			status("Status", "weather_status", weatherButton),
@@ -693,21 +693,21 @@ const tabs = {
 		],
 		"MQTT": () => [
 			status("Status", "mqtt_status"),
-			text("mqtt_host", "Broker", "IP-Adresse", { pattern: "((\\d{1,2}|1\\d\\d|2[0-4]\\d|25[0-5])(\\.(?!$)|$)){4}" }),
-			text("mqtt_port", "Port", "", { pattern: "\\d{1,5}", required: true, inputMode: "numeric" }),
+			text("mqtt_host", "Broker", "IP-Adresse, leer = aus", { pattern: "((\\d{1,2}|1\\d\\d|2[0-4]\\d|25[0-5])(\\.(?!$)|$)){4}" }),
+			text("mqtt_port", "Port", "Meist 1883", { pattern: "\\d{1,5}", required: true, inputMode: "numeric" }),
 			text("mqtt_user", "Benutzer", "", { maxLength: 25 }),
 			text("mqtt_password", "Passwort", "", { type: "password", maxLength: 25, pattern: printable }),
 			text("connection_timeout", "Als getrennt melden nach", "30 bis 3600 Sekunden", { pattern: "[3-9]\\d|[1-9]\\d\\d|[12]\\d{3}|3[0-5]\\d\\d|3600", required: true, inputMode: "numeric" })
 		],
 		"Home Assistant": () => [
-			toggle("ha_clock", "Uhr"),
-			toggle("ha_content", "Anzeigeinhalt"),
-			toggle("ha_leds", "LEDs"),
-			toggle("ha_matrix", "Matrix"),
-			toggle("ha_pictures", "Wettersymbole"),
-			toggle("ha_clock_format", "Zeitformat"),
-			toggle("ha_displays", "Bildschirmschoner"),
-			toggle("ha_animations", "Animationen")
+			toggle("ha_clock", "Uhr", "An/aus, Helligkeit, Ziffernblatt, Farbe"),
+			toggle("ha_content", "Anzeigeinhalt", "Uhrzeit, Datum oder Wetter"),
+			toggle("ha_leds", "LEDs", "An/aus, Farbe, Muster"),
+			toggle("ha_matrix", "Matrix", "An/aus, Farbe"),
+			toggle("ha_pictures", "Wettersymbole", "Auswahl der Symbole"),
+			toggle("ha_clock_format", "Zeitformat", "12/24 h, Führende Null, Ziffern"),
+			toggle("ha_displays", "Bildschirmschoner", "Startzeit und automatischer Wechsel"),
+			toggle("ha_animations", "Animationen", "Tempo von LEDs und Matrix")
 		],
 		"Tasten": () => [
 			row("Im Menü", null, "Links daneben = hoch, rechts = runter, dieselbe = auswählen, halten = schließen"),

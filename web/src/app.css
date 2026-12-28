@@ -91,6 +91,7 @@ dialog p { margin: 0 0 8px; }
 @media (max-width: 759px) {
 	input:not([type=range]):not([type=checkbox]):not([type=color]), select { flex: 1 1 200px; }
 	input[type=range], .secret { flex: 1 1 180px; }
+	.pick button { padding: 5px 8px; }
 }
 
 @media (min-width: 760px) {
