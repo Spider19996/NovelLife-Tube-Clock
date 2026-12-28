@@ -114,10 +114,10 @@ function row(label, controls, help, when) {
 const link = (text, href) => make("a", { href, target: "_blank", rel: "noopener" }, text);
 const button = (text, onclick, className = "") => make("button", { onclick, className }, text);
 
-function toggle(name, label, help) {
+function toggle(name, label, help, control) {
 	const input = make("input", { type: "checkbox", onchange: () => set(name, input.checked) });
 	updaters.push(() => input.checked = values[name]);
-	return row(label, input, help);
+	return row(label, control ? make("div", { className: "buttons" }, control, input) : input, help);
 }
 
 function slider(name, label, min, max, help, when) {
@@ -675,8 +675,7 @@ const tabs = {
 			text("web_password", "Passwort dieser Seite", "Leer = keine Anmeldung", { type: "password", pattern: printable }),
 			toggle("wifi_ap", "Setup-WLAN"),
 			text("ap_password", "Passwort des Setup-WLANs", "Mindestens 8 Zeichen", { type: "password", pattern: "([ -~]{8,63})?" }),
-			toggle("log_connections", "Verbindungsprotokoll"),
-			row("Protokoll", button("Anzeigen", () => askForLog("get")))
+			toggle("log_connections", "Protokoll", "", button("Anzeigen", () => askForLog("get")))
 		],
 		"Zeit": () => [
 			timeZone(),

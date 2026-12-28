@@ -37,7 +37,7 @@ main { max-width: 1000px; margin: auto; padding: 14px 12px; }
 section { margin-bottom: 14px; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 122px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 54px; margin: 0 16px; padding: 9px 0; }
 .row + .row { border-top: 1px solid var(--line); }
-.row > :first-child { flex: 1 1 150px; }
+.row > :first-child { flex: 1 1 130px; }
 .row > .wide { flex: 1 1 100%; }
 .row > .text { overflow-wrap: anywhere; color: var(--dim); text-align: right; }
 small { display: block; margin-top: 3px; color: var(--dim); font-size: 13px; }
@@ -52,7 +52,7 @@ input:not([type=range]):not([type=checkbox]):not([type=color]), select { flex: 0
 button, .button { cursor: pointer; text-decoration: none; }
 button:disabled { opacity: .5; }
 .main { background: var(--fill) !important; border: 0 !important; color: #fff; font-weight: 600; }
-.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 input[type=range] { flex: 0 1 220px; min-width: 120px; accent-color: #b04be8; }
 input[type=range] + output { width: 34px; color: var(--dim); text-align: right; }
 input[type=color] { width: 70px; padding: 3px !important; cursor: pointer; }
