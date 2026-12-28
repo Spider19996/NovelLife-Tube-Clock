@@ -333,13 +333,13 @@ function files() {
 			return;
 		}
 		shown = now;
-		box.replaceChildren(...Object.entries(values.face_files || {}).map(([name, file]) => {
+		box.replaceChildren(...Object.entries(values.face_files || {}).map(([name, size]) => {
 			const used = name == values[setting];
 			return make("div", { className: used ? "row file on" : "row file" },
-				make("b", { onclick: () => set(setting, name) }, name.replace(/_/g, " ")),
+				make("b", { onclick: () => set(setting, name) }, name.replace(/_/g, " "), make("small", {}, size)),
 				make("div", { className: "buttons" },
 					button(used ? "Aktiv" : "Benutzen", () => set(setting, name)),
-					button("Löschen", () => confirm(`${file} löschen?`) && request("/delete_face/" + encodeURIComponent(file), { method: "DELETE" }))));
+					button("Löschen", () => confirm(`${name} löschen?`) && request(`/delete_face/${encodeURIComponent(name)}.tar.gz`, { method: "DELETE" }))));
 		}));
 		(box.querySelector(".on button") || {}).disabled = true;
 	});
@@ -629,7 +629,7 @@ const weatherButton = button("Abrufen", () => set("get_weather", ""));
 updaters.push(() => weatherButton.disabled = /status-busy/.test(values.weather_status));
 
 const tabs = {
-	"Uhr": [[1, 7, 8], {
+	"Uhr": [[1, 7], {
 		"Anzeige": () => [
 			pick("time_or_date", "Inhalt", { 0: "Uhrzeit", 1: "Datum", 2: "Wetter" }),
 			slider("display_cycle", "Automatischer Wechsel", 0, 240, "Sekunden, 0 = aus"),
@@ -644,14 +644,7 @@ const tabs = {
 			pick("face_tint", "Farbe", { 0: "Original", 1: "Eine", 2: "Regenbogen", 3: "Zufällig" }, "Für Uhrzeit und Datum"),
 			color("face", "Eigene Farbe", "", () => values.face_tint == 1)
 		],
-		"Wetterfarbe": () => color("weather", "Schrift", "Auch für einfarbige Symbole"),
-		"Schoner": () => [
-			slider("screen_saver_delay", "Startet nach", 0, 120, "Minuten, 0 = nie"),
-			slider("matrix_speed", "Tempo", 1, 50),
-			toggle("matrix_hue_cycling", "Farbwechsel"),
-			slider("matrix_hue_cycle_time", "Dauer", 1, 1200, "Sekunden", () => values.matrix_hue_cycling),
-			color("matrix", "Farbe", "", undefined, () => !values.matrix_hue_cycling)
-		]
+		"Wetterfarbe": () => color("weather", "Schrift", "Auch für einfarbige Symbole")
 	}],
 	"LEDs": [[2], {
 		"Beleuchtung": () => [
@@ -661,26 +654,27 @@ const tabs = {
 			color("led", "Farbe", "", ledPattern(2, 3, 4, 5, 6), ledPattern(2, 4, 5))
 		]
 	}],
-	"Wetter": [[7], {
-		"Wetterdaten": () => [
-			status("Status", "weather_status", weatherButton),
-			placeSearch(),
-			text("weather_token", "API-Schlüssel", link("Kostenlos bei OpenWeatherMap", "https://openweathermap.org/"), { type: "password", pattern: "[A-Za-z0-9*]*" })
+	"Schoner": [[8], {
+		"Bildschirmschoner": () => [
+			slider("screen_saver_delay", "Startet nach", 0, 120, "Minuten, 0 = nie"),
+			slider("matrix_speed", "Tempo", 1, 50),
+			toggle("matrix_hue_cycling", "Farbwechsel"),
+			slider("matrix_hue_cycle_time", "Dauer", 1, 1200, "Sekunden", () => values.matrix_hue_cycling),
+			color("matrix", "Farbe", "", undefined, () => !values.matrix_hue_cycling)
 		]
 	}],
 	"Dateien": [[3], {
 		"Dateien": () => [
 			pick("file_set", "Art", { faces: "Ziffernblätter", weather: "Wettersymbole" }),
 			files(),
-			uploadRow()
-		],
-		"Mehr davon": () => [
-			row("Ziffernblätter", link("Spider19996/Tube-Clock-Faces", "https://github.com/Spider19996/Tube-Clock-Faces")),
-			row("Ziffernblätter", link("judge2005/more_faces", "https://github.com/judge2005/EleksTubeIPS/tree/main/more_faces")),
-			row("Wettersymbole", link("judge2005/weather_icons", "https://github.com/judge2005/EleksTubeIPS/tree/main/weather_icons"))
+			uploadRow(),
+			row("Mehr davon", make("div", { className: "buttons" },
+				link("Ziffernblätter", "https://github.com/judge2005/EleksTubeIPS/tree/main/more_faces"),
+				link("mehr", "https://github.com/Spider19996/Tube-Clock-Faces"),
+				link("Wettersymbole", "https://github.com/judge2005/EleksTubeIPS/tree/main/weather_icons")))
 		]
 	}],
-	"System": [[1, 4, 5, 6, 11], {
+	"System": [[1, 4, 5, 6, 7, 11], {
 		"Netzwerk": () => [
 			text("hostname", "Hostname", "", { pattern: "[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?", required: true }),
 			text("web_password", "Passwort dieser Seite", "Leer = keine Anmeldung", { type: "password", pattern: printable }),
@@ -691,6 +685,11 @@ const tabs = {
 		"Zeit": () => [
 			timeZone(),
 			text("time_server", "Zeitserver")
+		],
+		"Wetter": () => [
+			status("Status", "weather_status", weatherButton),
+			placeSearch(),
+			text("weather_token", "API-Schlüssel", link("Kostenlos bei OpenWeatherMap", "https://openweathermap.org/"), { type: "password", pattern: "[A-Za-z0-9*]*" })
 		],
 		"MQTT": () => [
 			status("Status", "mqtt_status"),

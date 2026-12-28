@@ -79,6 +79,8 @@ input[type=checkbox]:checked::before { left: 21px; }
 
 .file.on b { color: var(--accent); }
 .file b { cursor: pointer; }
+.file small { font-weight: normal; }
+.file > :first-child { flex-basis: 90px; overflow-wrap: anywhere; }
 
 #toast { position: fixed; bottom: 86px; left: 50%; z-index: 3; max-width: 90vw; padding: 11px 18px; background: #26262c; border-radius: 10px; opacity: 0; pointer-events: none; transform: translateX(-50%); transition: opacity .2s; }
 #toast.on { opacity: 1; }

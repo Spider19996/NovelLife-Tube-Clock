@@ -49,7 +49,7 @@ var uploadHandler = function (req, res) {
 			var fileName = files.file[0].originalFilename;
 			var key = fileName.substring(0, fileName.indexOf('.'));
 			console.log(fileName);
-			state['3']['face_files'][key] = fileName;
+			state['3']['face_files'][key] = Math.round(files.file[0].size / 1000) + ' KB';
 			setTimeout(function sendUpdate() {
 				sendFacesValues(wssConn);
 			}, 200);			
@@ -288,9 +288,9 @@ var state = {
 		'clock_face': 'divergence',
 		'weather_icons': 'yahoo',
 		'face_files' : {
-			'blue_ribbon': 'blue_ribbon.tar.gz',
-			'divergence': 'divergence.tar.gz',
-			'dots': 'dots.tar.gz'
+			'blue_ribbon': '132 KB',
+			'divergence': '87 KB',
+			'dots': '45 KB'
 		},
 		'fs_free': '1.3 MB',
 		'file_set':'faces',	// Deliberately out of order

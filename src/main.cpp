@@ -1946,36 +1946,23 @@ String wifiCallback() {
 	return wifiStatus;
 }
 
+// The current file set's files, without .tar.gz, and their sizes
 String clockFacesCallback() {
-	const String postfix(".tar.gz");
-	const String quote("\"");
-	const String quoteColonQuote("\":\"");
-	const String comma_quote(",\"");
-
-	String freeSpace = sizeText(fsFreeBytes());
-	String options = "\"fs_free\":\"" + freeSpace + quote + comma_quote
-	 ;
-	options += "face_files\":{";
-	String sep = quote;
+	String options = "\"fs_free\":\"" + sizeText(fsFreeBytes()) + "\",\"face_files\":{";
+	String sep = "\"";
 	String dirName = "/ips/" + fileSet->value;
 	fs::File dir = LittleFS.open(dirName);
-    String name = dir.getNextFileName();
-    while(name.length() > 0){
-		String fileName = name.substring(dirName.length() + 1, name.length());
-		String option = fileName.substring(0, fileName.lastIndexOf(postfix));
-		options += sep;
-		options += option;
-		options += quoteColonQuote;
-		options += fileName;
-		options += quote;
-		sep = comma_quote;
-        name = dir.getNextFileName();
-    }
+	String path = dir.getNextFileName();
+	while (path.length() > 0) {
+		struct stat info;
+		size_t size = stat((fsMountPoint + path).c_str(), &info) == 0 ? info.st_size : 0;
+		options += sep + path.substring(dirName.length() + 1, path.lastIndexOf(".tar.gz")) + "\":\"" + sizeText(size) + "\"";
+		sep = ",\"";
+		path = dir.getNextFileName();
+	}
 	dir.close();
 
-	options += "}";
-
-	return options;
+	return options + "}";
 }
 
 void ledTaskFn(void *pArg) {
