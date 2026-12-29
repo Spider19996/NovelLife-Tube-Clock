@@ -85,7 +85,7 @@ var findSetting = function(name) {
 }
 
 app.get('/settings.json', function (req, res) {
-	var file = { file: 'EleksTubeIPS settings', format: 1, firmware: 'mock', clock: state['5'].description, clock_id: 'MOCK01', settings: {} };
+	var file = { file: 'EleksTubeIPS settings', clock_id: 'MOCK01', settings: {} };
 	for (var group in settingsPages) {
 		var values = file.settings[group] = {};
 		var page = state[settingsPages[group]];
@@ -110,9 +110,6 @@ app.post('/settings.json', express.json({ limit: '8kb' }), function (req, res) {
 	}
 
 	var report = { same_clock: file.clock_id == 'MOCK01', on_ap: onAP, warnings: [], changes: [], refused: [], skipped: [], kept: [], blank: [], unchanged: 0 };
-	if (file.firmware != 'mock') {
-		report.warnings.push('Sie stammt von Firmware ' + file.firmware + ', diese Uhr hat mock.');
-	}
 	if (!report.same_clock) {
 		report.warnings.push('Sie stammt von einer anderen Uhr.');
 	}
@@ -307,7 +304,6 @@ var state = {
 		'mqtt_status' : "<b class=status-off>Nicht verbunden</b>, der Broker antwortet nicht"
 	},
 	"5": {
-		'description' : "NovelLife Replacement Firmware",
 		'esp_free_heap' : "76 KB",
 		'esp_free_heap_min' : "57 KB",
 		'esp_max_alloc_heap' : "66 KB",

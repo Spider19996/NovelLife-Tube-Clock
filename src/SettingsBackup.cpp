@@ -25,7 +25,6 @@
 #include <EEPROMConfig.h>
 
 #include "SettingsBackup.h"
-#include "GLOBAL_DEFINES.h"
 #include "IPSClock.h"
 #include "ImageUnpacker.h"
 #include "mqttBroker.h"
@@ -41,9 +40,8 @@ extern SemaphoreHandle_t wsMutex;
 extern SemaphoreHandle_t memMutex;
 bool validHostname(const String &name);
 
-// So a file can be recognised, and told apart from one a later version writes differently
+// Says what the file is
 static const char *const fileType = "EleksTubeIPS settings";
-static const int fileFormat = 1;
 
 // Never in a backup. A restore only changes them if the file has them: empty leaves
 // them as they are.
@@ -234,9 +232,6 @@ static bool validWiFiPassword(const String &password) {
 static String exportSettings() {
 	JsonDocument doc;
 	doc["file"] = fileType;
-	doc["format"] = fileFormat;
-	doc["firmware"] = FIRMWARE_VERSION;
-	doc["clock"] = FIRMWARE_NAME;
 	doc["clock_id"] = chipId;
 
 	JsonObject settings = doc["settings"].to<JsonObject>();
@@ -435,19 +430,6 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	report["on_ap"] = onAP;
 
 	JsonArray warnings = report["warnings"].to<JsonArray>();
-	String firmware = file["firmware"] | "";
-	if (firmware.length() == 0) {
-		warnings.add(String("Es steht nicht drin, von welcher Firmware sie stammt. Diese Uhr hat ") + FIRMWARE_VERSION + ".");
-	} else if (firmware != FIRMWARE_VERSION) {
-		warnings.add("Sie stammt von Firmware " + firmware + ", diese Uhr hat " + FIRMWARE_VERSION + ".");
-	}
-	if ((file["format"] | 0) > fileFormat) {
-		warnings.add("Sie stammt von einer neueren Firmware, die manches vielleicht anders speichert, als diese Uhr es versteht.");
-	}
-	String clock = file["clock"] | "";
-	if (clock.length() > 0 && clock != FIRMWARE_NAME) {
-		warnings.add("Sie stammt von einem anderen Uhrenmodell: " + clock + ".");
-	}
 	if (!sameClock) {
 		warnings.add("Sie stammt von einer anderen Uhr. Was sich zwischen Uhren unterscheiden sollte, wird nur wiederhergestellt, wenn du es unten einschaltest.");
 	}
