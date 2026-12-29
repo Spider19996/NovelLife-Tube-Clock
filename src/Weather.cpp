@@ -376,11 +376,10 @@ void Weather::drawStartLog() {
             wifiError();
             bottom = barTextTop;
         }
-        sprite.setCursor(0, bottom - sprite.fontHeight());
-        if (WiFi.isConnected()) {
-            print(TFT_GREEN, "WLAN verbunden!");
-        } else if (problem != NULL) {
-            print(TFT_RED, problem);
+        const char *text = WiFi.isConnected() ? "WLAN verbunden!" : problem;
+        if (text != NULL) {
+            sprite.setCursor((sprite.width() - sprite.textWidth(text)) / 2, bottom - sprite.fontHeight());
+            print(WiFi.isConnected() ? TFT_GREEN : TFT_RED, text);
         }
     };
 
