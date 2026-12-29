@@ -13,6 +13,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+html { scrollbar-width: none; }
 body { margin: 0; padding-bottom: 76px; background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent); }
 h1, h2 { margin: 0; font-size: 18px; }
