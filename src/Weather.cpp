@@ -188,9 +188,9 @@ static const char *startReason() {
         case ESP_RST_WDT:
             return "Absturz!";
         case ESP_RST_BROWNOUT:
-            return "Strom zu schwach!";
+            return "Unterspannung!";
         case ESP_RST_POWERON:
-            return "Strom war weg";
+            return "Kaltstart";
         default:
             return "Neustart";
     }
@@ -324,25 +324,21 @@ void Weather::drawStartLog() {
         if (fetchFailed && !print(TFT_RED, "Wetter-Fehler!")) {
             return false;
         }
-        // Nothing is drawn while it's fetched, so the last second already says so
-        long seconds = (long)(nextFetch - nowMs) / 1000;
-        return print(TFT_CYAN, seconds > 0 ? "Wetter in " + String(seconds) + " s" : String("Wetter laden..."));
+        return print(TFT_CYAN, fetchFailed ? "Neuer Versuch..." : "Wetter laden...");
     };
 
     bool waiting = printLines();
-    int barTop = sprite.height() - BAR_HEIGHT;
-    if (waiting && sprite.getCursorY() + sprite.fontHeight() <= barTop) {
+    // The weather isn't fetched while the access point is on, or without a key
+    if (!wifiManager->isAP() && WeatherService::getWeatherToken().value.length() > 0) {
+        int top = sprite.height() - BAR_HEIGHT;
+        uint16_t color = tfts->dimColor(TFT_GREEN);
+        sprite.drawRect(0, top, sprite.width(), BAR_HEIGHT, color);
+        sprite.fillRect(2, top + 2, (sprite.width() - 4) * startProgress(nowMs), BAR_HEIGHT - 4, color);
+    } else if (waiting) {
         sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
         for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {
             sprite.print('>');
         }
-    }
-
-    // The weather isn't fetched while the access point is on, or without a key
-    if (!wifiManager->isAP() && WeatherService::getWeatherToken().value.length() > 0) {
-        uint16_t color = tfts->dimColor(TFT_GREEN);
-        sprite.drawRect(0, barTop, sprite.width(), BAR_HEIGHT, color);
-        sprite.fillRect(2, barTop + 2, (sprite.width() - 4) * startProgress(nowMs), BAR_HEIGHT - 4, color);
     }
 
     tfts->chip_select.setDigit(SECONDS_ONES);
