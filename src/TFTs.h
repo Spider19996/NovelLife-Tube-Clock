@@ -50,6 +50,7 @@ public:
   StaticSprite& getSprite();
 
   void animateRain();
+  void pushAroundStatus(TFT_eSprite &sprite);
 
   // Images are drawn in the middle of this many rows from the top of the display
   void setImageRows(uint16_t rows) { imageRows = rows; }
@@ -90,7 +91,6 @@ private:
   DigitalRainAnimation& getMatrixAnimator();
   void drawStatus(uint8_t digit);
   void drawStatusEverywhere();
-  void pushRain(TFT_eSprite &sprite);
 
   byte showDigits = 0;
   uint16_t imageRows = TFT_HEIGHT;

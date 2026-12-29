@@ -26,6 +26,7 @@ public:
     void loop(uint8_t dimming);
     void drawSingleDay(uint8_t dimming, int day, int display);
     void redraw() { _redraw = true; }
+    void fetched(bool success);     // A forecast, or it failed
 private:
     const int indexToScreen[NUM_DIGITS] = {
         SECONDS_ONES,
@@ -46,6 +47,7 @@ private:
         "Samstag"
     };
 
+    void drawStartLog(int display);
     void drawDisplay(int index, int display, bool showDay = true);
     bool preDraw(uint8_t dimming, unsigned long redrawMs);
     void postDraw();
@@ -58,6 +60,10 @@ private:
     int shownDay = -1;      // Day of the month drawSingleDay() last saw
     ImageUnpacker *imageUnpacker;
     bool _redraw = false;
+    volatile bool hasForecast = false;
+    volatile bool fetchFailed = false;  // The last time
+    ClockTimer::Timer startLogTimer;
+    unsigned int startLogFrame = 0;
     uint8_t lastDimming = 0;
     bool lastBackground = true;
 	TimeSync *pTimeSync = 0;

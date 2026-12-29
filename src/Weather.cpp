@@ -1,4 +1,5 @@
 #include <ArduinoJson.h>
+#include <WiFi.h>
 
 #include "TFTs.h"
 #include "weather.h"
@@ -14,6 +15,7 @@ Weather::Weather(WeatherService *weatherService) {
     this->weatherService = weatherService;
     oldIcons = getIconPack().value;
 	displayTimer.init(millis(), 0);
+	startLogTimer.init(millis(), 0);
 }
 
 static void formatTemp(float temp, char (&text)[10]) {
@@ -138,10 +140,74 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     sprite.pushSprite(0, 0);
 }
 
+void Weather::fetched(bool success) {
+    hasForecast = hasForecast || success;
+    fetchFailed = !success;
+    _redraw = true;     // Even a failed update can have changed part of the forecast
+}
+
+// How far the clock has got with starting, line by line like on a terminal, until there's a forecast to show.
+// Call it often. It stops at the first thing the clock is still waiting for.
+void Weather::drawStartLog(int display) {
+    static const uint8_t FRAMES_PER_LINE = 3;
+    static const uint8_t MAX_ARROWS = 12;
+
+    unsigned long nowMs = millis();
+    if (!startLogTimer.expired(nowMs)) {
+        return;
+    }
+    startLogTimer.init(nowMs, 200);
+    startLogFrame++;
+
+    tfts->claim();
+    tfts->setDimming(IPSClock::getBrightnessConfig());
+    TFT_eSprite &sprite = tfts->getSprite();
+    sprite.fillSprite(TFT_BLACK);
+    sprite.setTextFont(2);
+    sprite.setCursor(0, 0);
+
+    unsigned int lines = startLogFrame / FRAMES_PER_LINE;   // To show so far
+    auto print = [&](uint16_t color, const String &text) {
+        if (lines == 0) {
+            return false;
+        }
+        lines--;
+        sprite.setTextColor(tfts->dimColor(color));
+        sprite.println(text);
+        return true;
+    };
+
+    // The font only has ASCII
+    bool connected = WiFi.isConnected();
+    bool hasKey = WeatherService::getWeatherToken().value.length() > 0;
+    bool waiting = print(TFT_WHITE, "Uhr startet...")
+        && print(TFT_GREENYELLOW, connected ? "WLAN verbunden!" : "WLAN verbinden...")
+        && (!connected || (print(TFT_WHITE, WiFi.localIP().toString())
+            && print(TFT_MAGENTA, WeatherService::timeIsSet() ? "Uhrzeit fertig!" : "Uhrzeit holen...")
+            && (!WeatherService::timeIsSet() || (print(TFT_CYAN, "Wetter laden...")
+                && (hasKey || !print(TFT_RED, "API-Key fehlt!"))
+                && (!fetchFailed || print(TFT_RED, "Wetter-Fehler!"))))));
+    if (waiting) {
+        sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
+        for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {
+            sprite.print('>');
+        }
+    }
+
+    tfts->chip_select.setDigit(indexToScreen[display]);
+    tfts->pushAroundStatus(sprite);
+    tfts->release();
+}
+
 void Weather::drawSingleDay(uint8_t dimming, int day, int display) {
     // Nothing can be drawn while the displays are off or show custom data, so redraw once they don't
     if (!tfts->isEnabled() || IPSClock::getCustomData().value.length() > 0) {
         _redraw = true;
+        return;
+    }
+
+    if (!hasForecast) {
+        drawStartLog(display);
         return;
     }
 

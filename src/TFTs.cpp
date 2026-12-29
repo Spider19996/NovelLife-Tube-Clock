@@ -352,7 +352,7 @@ void TFTs::animateRain() {
     TFT_eSprite& sprite = getSprite();
     sprite.setFreeFont(MATRIX_FONT);                   // Select the font
     animator.animate(dimming);
-    pushRain(sprite);
+    pushAroundStatus(sprite);
     drawStatusEverywhere();
 
     chip_select.setDigitMap(saved, true);
@@ -361,10 +361,10 @@ void TFTs::animateRain() {
   }
 }
 
-// Pushes a frame of rain to every display, except where a status is on the displays that show one.
-// Rain there would cover the status until drawStatusEverywhere() draws it again, which flickers, and
-// more so on the displays it draws last. Call it with every display selected.
-void TFTs::pushRain(TFT_eSprite &sprite) {
+// Pushes a frame of an animation to the selected displays, except where a status is on those that show one.
+// A frame there would cover the status until it's drawn again, which flickers, and with the rain more so on
+// the displays it's drawn on last.
+void TFTs::pushAroundStatus(TFT_eSprite &sprite) {
   if (!statusSet || statusSprite == NULL || !statusSprite->created()) {
     sprite.pushSprite(0, 0);
     return;
@@ -373,7 +373,7 @@ void TFTs::pushRain(TFT_eSprite &sprite) {
   int16_t statusTop = height() - statusSprite->height();
   sprite.pushSprite(0, 0, 0, 0, width(), statusTop);
 
-  // The rest of the rain goes on the displays without a status
+  // The rest of the frame goes on the displays without a status
   uint8_t all = chip_select.getDigitMap();
   uint8_t without = 0;
   if (statusCount > 0) {

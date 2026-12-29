@@ -1130,7 +1130,7 @@ void weatherTaskFn(void *pArg) {
 				displayBufferLent = true;
 			}
 			xSemaphoreGive(memMutex);
-			weather->redraw();	// Even a failed update can have changed part of the forecast
+			weather->fetched(gotWeather);
 			if (gotWeather) {
 				weatherUpdated = time(nullptr);
 			}
