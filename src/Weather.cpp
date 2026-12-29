@@ -213,7 +213,6 @@ float Weather::startProgress(unsigned long nowMs) {
 // first thing the clock is still waiting for.
 void Weather::drawStartLog() {
     static const uint8_t FRAMES_PER_LINE = 3;
-    static const uint8_t MAX_ARROWS = 12;
     static const int8_t WEAK_SIGNAL = -75;  // dBm
     static const uint8_t BAR_HEIGHT = 8;
 
@@ -259,21 +258,21 @@ void Weather::drawStartLog() {
         return sprite.textWidth(text) > sprite.width() ? address.toString() : text;
     };
 
-    // Whether there's something to wait for below the last line. The font only has ASCII.
+    // The font only has ASCII
     auto printLines = [&]() {
         // How to join the access point comes first, so nothing can push it off the display
         if (wifiManager->isAP()) {
             if (!print(TFT_CYAN, "Setup-WLAN:") || !print(TFT_WHITE, ssid)
                     || !print(TFT_CYAN, "Passwort:") || !print(TFT_WHITE, apPassword.value)
                     || !print(TFT_CYAN, "Im Browser:") || !print(TFT_WHITE, url(WiFi.softAPIP()))) {
-                return false;
+                return;
             }
         } else if (!hasForecast) {
             if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)
                     || !print(TFT_RED, startReason())
                     || !print(TFT_PINK, fit("Blatt: " + IPSClock::getClockFace().value))
                     || !print(TFT_PINK, fit("Icons: " + getIconPack().value))) {
-                return false;
+                return;
             }
         }
 
@@ -282,31 +281,35 @@ void Weather::drawStartLog() {
             if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, fit(WiFi.SSID()))
                     || !print(TFT_WHITE, url(WiFi.localIP()))
                     || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
-                return false;
+                return;
             }
         } else {
             if (!print(TFT_GREENYELLOW, "WLAN verbinden...")) {
-                return false;
+                return;
             }
             const char *problem = wifiProblem();
             if (problem != NULL && !print(TFT_RED, problem)) {
-                return false;
+                return;
             }
         }
 
         // The weather isn't fetched while it's on
         if (wifiManager->isAP()) {
-            return !waitingForTimeWithFlatRTCBattery() || print(TFT_RED, "RTC-Batterie leer?");
+            if (waitingForTimeWithFlatRTCBattery()) {
+                print(TFT_RED, "RTC-Batterie leer?");
+            }
+            return;
         }
         if (!WiFi.isConnected()) {
-            return true;
+            return;
         }
 
         if (!WeatherService::timeIsSet()) {
-            return print(TFT_MAGENTA, "Uhrzeit holen...");
+            print(TFT_MAGENTA, "Uhrzeit holen...");
+            return;
         }
         if (!print(TFT_MAGENTA, "Uhrzeit fertig!")) {
-            return false;
+            return;
         }
 
         // The weather doesn't wait for it
@@ -315,21 +318,22 @@ void Weather::drawStartLog() {
                 : mqttBroker->hasProblem() ? print(TFT_RED, "MQTT-Fehler!")
                 : print(TFT_ORANGE, "MQTT verbinden...");
             if (!shown) {
-                return false;
+                return;
             }
         }
 
         if (WeatherService::getWeatherToken().value.length() == 0) {
             print(TFT_RED, "API-Key fehlt!");
-            return false;
+            return;
         }
         if (fetchFailed && !print(TFT_RED, "Wetter-Fehler!")) {
-            return false;
+            return;
         }
-        return print(TFT_CYAN, "Wetter laden...");
+        print(TFT_CYAN, "Wetter laden...");
     };
 
-    bool waiting = printLines();
+    printLines();
+
     // The weather isn't fetched while the access point is on, or without a key
     if (!wifiManager->isAP() && WeatherService::getWeatherToken().value.length() > 0) {
         int top = sprite.height() - BAR_HEIGHT;
@@ -342,11 +346,6 @@ void Weather::drawStartLog() {
         sprite.setTextColor(color);
         sprite.setCursor((sprite.width() - sprite.textWidth(percent)) / 2, top - sprite.fontHeight() - 2);
         sprite.print(percent);
-    } else if (waiting && hasRoom()) {
-        sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
-        for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {
-            sprite.print('>');
-        }
     }
 
     tfts->chip_select.setDigit(SECONDS_ONES);
