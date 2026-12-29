@@ -192,7 +192,7 @@ void Weather::drawStartLog(int display) {
             return print(TFT_GREENYELLOW, "WLAN verbinden...");
         }
         int8_t signal = WiFi.RSSI();
-        if (!print(TFT_GREENYELLOW, "WLAN verbunden!") || !print(TFT_WHITE, WiFi.localIP().toString())
+        if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, WiFi.localIP().toString())
                 || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
             return false;
         }
