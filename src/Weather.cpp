@@ -17,6 +17,7 @@ extern AsyncWiFiManager *wifiManager;
 extern String ssid;     // The access point's
 extern StringConfigItem apPassword;
 const char *wifiProblem();
+extern volatile uint8_t wifiErrorCode;
 bool waitingForTimeWithFlatRTCBattery();
 
 Weather::Weather(WeatherService *weatherService) {
@@ -154,9 +155,9 @@ void Weather::fetched(bool success) {
     _redraw = true;     // Even a failed update can have changed part of the forecast
 }
 
-// Until it has run through and there's a forecast to show, which can come first, and whenever the access point is on, as it says how to join it. If it covers
-// a digit rather than the weather, only for a minute once there's Wi-Fi, as there may never be a forecast, such
-// as without an API key.
+// Until it has run through and there's a forecast to show, which can come first, and whenever the access point is
+// on, as it says how to join it. If it covers a digit rather than the weather, only for a minute once there's
+// Wi-Fi, as there may never be a forecast, such as without an API key.
 bool Weather::showStartLog(bool coversDigit) {
     static const unsigned long MAX_ON_DIGIT_MS = 60000;
     static const uint8_t FULL_BAR_FRAMES = 3;   // Long enough to see that it got there
@@ -263,6 +264,15 @@ void Weather::drawStartLog() {
         return sprite.textWidth(text) > sprite.width() ? address.toString() : text;
     };
 
+    // What the bar says instead of the percentage if something failed, with the code the Wi-Fi chip or
+    // OpenWeather gave for it, if any
+    String error;
+    auto wifiError = [&]() {
+        char text[16];
+        snprintf(text, sizeof(text), wifiErrorCode != 0 ? "Fehler 0x%02X" : "Fehler", wifiErrorCode);
+        error = text;
+    };
+
     // The font only has ASCII
     auto printLines = [&]() {
         if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)
@@ -284,8 +294,11 @@ void Weather::drawStartLog() {
                 return;
             }
             const char *problem = wifiProblem();
-            if (problem != NULL && !print(TFT_RED, problem)) {
-                return;
+            if (problem != NULL) {
+                if (!print(TFT_RED, problem)) {
+                    return;
+                }
+                wifiError();
             }
         }
 
@@ -326,16 +339,25 @@ void Weather::drawStartLog() {
             return;
         }
         if (WeatherService::getWeatherToken().value.length() == 0) {
-            print(TFT_RED, "API-Key fehlt!");
+            if (print(TFT_RED, "API-Key fehlt!")) {
+                error = "Fehler";
+            }
             return;
         }
-        if (fetchFailed && !print(TFT_RED, "Wetter-Fehler!")) {
-            return;
+        if (fetchFailed) {
+            if (!print(TFT_RED, "Wetter-Fehler!")) {
+                return;
+            }
+            int status = weatherService->getHTTPError();
+            error = status != 0 ? "Fehler " + String(status) : String("Fehler");
         }
         print(TFT_CYAN, "Wetter laden...");
     };
 
-    // Even the longest name and password leave room for all of it
+    const int barTop = sprite.height() - BAR_HEIGHT;
+    const int barTextTop = barTop - sprite.fontHeight() - 2;
+
+    // Even the longest name and password leave room for all of it but the bar
     auto printAccessPoint = [&]() {
         auto gap = [&]() { sprite.setCursor(0, sprite.getCursorY() + sprite.fontHeight() / 2); };
         print(TFT_CYAN, "Setup-WLAN:");
@@ -348,8 +370,13 @@ void Weather::drawStartLog() {
         print(TFT_WHITE, url(WiFi.softAPIP()));
 
         // At the bottom, whether the clock could join a network by now
-        sprite.setCursor(0, sprite.height() - sprite.fontHeight());
         const char *problem = wifiProblem();
+        int bottom = sprite.height();
+        if (!WiFi.isConnected() && problem != NULL && sprite.getCursorY() + sprite.fontHeight() <= barTextTop) {
+            wifiError();
+            bottom = barTextTop;
+        }
+        sprite.setCursor(0, bottom - sprite.fontHeight());
         if (WiFi.isConnected()) {
             print(TFT_GREEN, "WLAN verbunden!");
         } else if (problem != NULL) {
@@ -364,25 +391,25 @@ void Weather::drawStartLog() {
         startLogDone = lines > 0;
     }
 
-    // The weather isn't fetched while the access point is on, or without a key
-    if (!wifiManager->isAP() && WeatherService::getWeatherToken().value.length() > 0) {
-        int top = sprite.height() - BAR_HEIGHT;
-        uint16_t color = tfts->dimColor(TFT_GREEN);
-        sprite.drawRect(0, top, sprite.width(), BAR_HEIGHT, color);
+    // The weather isn't fetched while the access point is on, so then it's only for errors
+    bool failed = error.length() > 0;
+    if (failed || !wifiManager->isAP()) {
+        uint16_t color = tfts->dimColor(failed ? TFT_RED : TFT_GREEN);
+        sprite.drawRect(0, barTop, sprite.width(), BAR_HEIGHT, color);
         // It moves on a bit with each line, and rushes to the end once there's nothing left to wait for
         const uint8_t allLines = mqttBroker->isConfigured() ? 12 : 11;
         bool finished = hasForecast && startLogDone;
-        float progress = finished ? 1 : min(startLogLines - lines, (unsigned int)allLines) / (allLines + 1.0f);
+        float progress = finished ? 1 : failed ? 0 : min(startLogLines - lines, (unsigned int)allLines) / (allLines + 1.0f);
         shownProgress = max(shownProgress, min(progress, shownProgress + (finished ? 0.12f : 0.04f)));
         if (shownProgress >= 1) {
             fullBarFrames++;
         }
-        sprite.fillRect(2, top + 2, (sprite.width() - 4) * shownProgress, BAR_HEIGHT - 4, color);
+        sprite.fillRect(2, barTop + 2, (sprite.width() - 4) * shownProgress, BAR_HEIGHT - 4, color);
 
-        String percent = String((int)(shownProgress * 100)) + "%";
+        String text = failed ? error : String((int)(shownProgress * 100)) + "%";
         sprite.setTextColor(color);
-        sprite.setCursor((sprite.width() - sprite.textWidth(percent)) / 2, top - sprite.fontHeight() - 2);
-        sprite.print(percent);
+        sprite.setCursor((sprite.width() - sprite.textWidth(text)) / 2, barTextTop);
+        sprite.print(text);
     }
 
     tfts->chip_select.setDigit(SECONDS_ONES);

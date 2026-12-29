@@ -191,6 +191,7 @@ bool OpenWeatherMapWeatherService::sendRequest(WiFiClientSecure &client, const c
     const char *space = strchr(statusLine, ' ');
     int status = space != NULL ? atoi(space + 1) : 0;
     if (status != 200) {
+        httpError = status;
         switch (status) {
             case 401: problem = "OpenWeather hat den API-Schlüssel abgelehnt"; break;
             case 400: case 404: problem = "OpenWeather kennt diesen Breiten- und Längengrad nicht"; break;
@@ -430,6 +431,7 @@ bool OpenWeatherMapWeatherService::getForecastWeatherInfo(WiFiClientSecure &clie
 bool OpenWeatherMapWeatherService::getWeatherInfo() {
     bool ret = false;
     problem = "die Antwort war nicht lesbar";     // Unless it's something else
+    httpError = 0;
 
     // Don't bother connecting, which needs a lot of memory, if the request can't work
     if (getWeatherToken().value.length() == 0) {

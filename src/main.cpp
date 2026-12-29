@@ -884,6 +884,21 @@ void showRTCBattery() {
 	tfts->setStatus(rtcBatteryText);
 }
 
+// The chip's own number for why it couldn't, one of wifi_err_reason_t. 0 once it could.
+volatile uint8_t wifiErrorCode = 0;
+
+void watchWiFiErrors() {
+	WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+		uint8_t reason = info.wifi_sta_disconnected.reason;
+		if (reason != WIFI_REASON_ASSOC_LEAVE) {	// That's the Wi-Fi manager giving up on a try
+			wifiErrorCode = reason;
+		}
+	}, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+	WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+		wifiErrorCode = 0;
+	}, ARDUINO_EVENT_WIFI_STA_CONNECTED);
+}
+
 // Why the clock couldn't join its network, or NULL. The Wi-Fi manager says it in English.
 const char *wifiProblem() {
 	const char *problem = wifiManager->connectProblem();
@@ -2304,6 +2319,7 @@ void setup() {
 	ConnectionLog::setEnabled(logConnections);
 	logConnections.setCallback([](ConfigItem<boolean> &item) { ConnectionLog::setEnabled(item); });
 	ConnectionLog::begin();
+	watchWiFiErrors();
 	WiFi.mode(WIFI_STA);
 	esp_wifi_set_max_tx_power(WIFI_POWER_19_5dBm);
 	// When this runs out, opening the access point cancels the connection and starts it again, so allow
