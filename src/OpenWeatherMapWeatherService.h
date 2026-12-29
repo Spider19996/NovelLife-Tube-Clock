@@ -14,6 +14,7 @@ public:
 
     virtual bool            getWeatherInfo();
     virtual const char*     getProblem() { return problem; }
+    virtual const char*     getShortProblem() { return shortProblem; }
     virtual int             getHTTPError() { return httpError; }
     virtual const String&   getIconName(int day);
     virtual float           getHigh(int day);
@@ -52,7 +53,13 @@ private:
 
     float temp = NAN;
 
+    void setProblem(const char *text, const char *shortText) {
+        problem = text;
+        shortProblem = shortText;
+    }
+
     const char *problem = "";
+    const char *shortProblem = "";
     volatile int httpError = 0;
 };
 #endif

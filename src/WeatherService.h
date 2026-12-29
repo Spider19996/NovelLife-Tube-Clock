@@ -18,6 +18,7 @@ public:
 
     virtual bool            getWeatherInfo() = 0;
     virtual const char*     getProblem() = 0;   // Why getWeatherInfo() returned false
+    virtual const char*     getShortProblem() = 0;  // The same in a word or two, only ASCII
     virtual int             getHTTPError() = 0; // The status that came with it, 0 if it was something else
     virtual const String&   getIconName(int day) = 0;
     virtual float           getHigh(int day) = 0;
