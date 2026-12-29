@@ -140,7 +140,8 @@ StringConfigItem apPassword("ap_password", 63, "");
 
 enum WEATHER_MESSAGE {
 	WEATHER_UPDATE = 1,
-	COORDINATES_UPDATE = 2
+	COORDINATES_UPDATE = 2,
+	WEATHER_NOW = 3
 };
 
 // Set by any task, acted on by the clock task. Flags rather than a queue so nothing ever waits.
@@ -1043,7 +1044,6 @@ void clockTaskFn(void *pArg) {
 }
 
 #define DEFAULT_WEATHER_SLEEP (pdMS_TO_TICKS(15 * 60 * 1000))
-#define FIRST_WEATHER_UPTIME (10 * 1000UL)	// ms. About when the start log has shown its lines.
 
 
 // How fetching the weather is going, for the web UI's Weather page
@@ -1090,12 +1090,9 @@ void weatherTaskFn(void *pArg) {
 			if (value == COORDINATES_UPDATE) {	// Location coordinates changed
 				DEBUG("Weather task sleeping 30 seconds");
 				value = 0;
-				Weather::fetchIn(30000);
 				delay(30000);	// In case user is changing latitude and longitude, i.e. wait for both to possibly change
 			} else if (value == WEATHER_UPDATE) {
 				value = 0;
-				unsigned long uptime = millis();
-				Weather::fetchIn(uptime + 5000 < FIRST_WEATHER_UPTIME ? FIRST_WEATHER_UPTIME - uptime : 5000);
 				delay(5000);	// Give memory some time to free
 			}
 			DEBUG("Weather task getting right to it");
@@ -1113,19 +1110,10 @@ void weatherTaskFn(void *pArg) {
 				continue;	// Setting a key wakes this task, see onWeatherConfigChanged()
 			}
 
-			// Not on top of starting up, or of browsers reconnecting after a restart. Read once, since if it
-			// passed 10 s between two reads, the subtraction would wrap round to over an hour's sleep.
-			unsigned long uptime = millis();
-			if (uptime < FIRST_WEATHER_UPTIME) {
-				toSleep = pdMS_TO_TICKS(FIRST_WEATHER_UPTIME - uptime);
-				Weather::fetchIn(FIRST_WEATHER_UPTIME - uptime);
-				continue;
-			}
-
 			if (!WeatherService::timeIsSet()) {
 				// NTP usually answers within a few seconds of connecting
 				setWeatherStatus(false, "die Uhr kennt das Datum noch nicht");
-				toSleep = pdMS_TO_TICKS(2000);
+				toSleep = pdMS_TO_TICKS(500);
 				continue;
 			}
 
@@ -1157,7 +1145,6 @@ void weatherTaskFn(void *pArg) {
 			if (!gotWeather) {
 				DEBUG("Failed to get weather");
 				toSleep = pdMS_TO_TICKS(180000);	// Try again in 3 minutes
-				Weather::fetchIn(180000);
 			}
 		} else {
 			setWeatherStatus(false, wifiManager->isAP() ? "das Setup-WLAN der Uhr ist an" : "die Uhr ist nicht im WLAN");
@@ -2066,7 +2053,7 @@ void connectedHandler() {
 	startMDNS();
 
 	if (!wifiManager->isAP()) {
-		uint32_t value = WEATHER_UPDATE;
+		uint32_t value = WEATHER_NOW;
 		xQueueSend(weatherQueue, &value, 0);	// May not work if AP is active
 	}
 }

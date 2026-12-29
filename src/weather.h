@@ -29,7 +29,6 @@ public:
     bool showStartLog(bool coversDigit);
     bool isStartLogShown() { return startLogShown; }
     void redraw() { _redraw = true; }
-    static void fetchIn(unsigned long ms) { fetchDelay = ms; nextFetch = millis() + ms; }   // For the start log
     void fetched(bool success);     // A forecast, or it failed
 private:
     const int indexToScreen[NUM_DIGITS] = {
@@ -52,7 +51,6 @@ private:
     };
 
     void drawStartLog();
-    float startProgress(unsigned long nowMs);
     void drawDisplay(int index, int display, bool showDay = true);
     bool preDraw(uint8_t dimming, unsigned long redrawMs);
     void postDraw();
@@ -65,12 +63,18 @@ private:
     int shownDay = -1;      // Day of the month drawSingleDay() last saw
     ImageUnpacker *imageUnpacker;
     bool _redraw = false;
-    static volatile unsigned long nextFetch;
-    static volatile unsigned long fetchDelay;   // How long that was away when it was set
     volatile bool hasForecast = false;
     volatile bool fetchFailed = false;  // The last time
     ClockTimer::Timer startLogTimer;
     unsigned int startLogFrame = 0;
+    unsigned int startLogChanged = 0;   // The frame of the last new line
+    unsigned int startLogLines = 0;     // To show so far
+    bool startLogDone = false;  // Nothing more to show for now
+    float shownProgress = 0;
+    uint8_t fullBarFrames = 0;
+    bool startLogOver = false;  // For good
+    bool accessPointPage = false;
+    unsigned int accessPointOff = 0;    // The last frame it was
     bool startLogShown = false;
     unsigned long lastOffline = 0;
     uint8_t lastDimming = 0;
