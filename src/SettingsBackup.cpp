@@ -25,14 +25,14 @@
 #include <EEPROMConfig.h>
 
 #include "SettingsBackup.h"
-#include "IRAMPtrArray.h"
+#include "GLOBAL_DEFINES.h"
 #include "IPSClock.h"
 #include "ImageUnpacker.h"
 #include "mqttBroker.h"
 #include "ButtonActions.h"
 #include "WeatherService.h"
 
-extern IRAMPtrArray<const char*> manifest;
+extern bool isSettingsGroup(const BaseConfigItem *item);
 extern CompositeConfigItem rootConfig;
 extern EEPROMConfig config;
 extern String chipId;
@@ -139,11 +139,6 @@ static void putValue(JsonVariant dest, ItemKind kind, const String &value) {
 	}
 }
 
-// A group, like "web_login", rather than a setting. A group is a JSON object, and a setting never is.
-static bool isGroup(const BaseConfigItem *item) {
-	return item->toJSON().startsWith("{");
-}
-
 struct GroupedItem {
 	const char *group;
 	BaseConfigItem *item;
@@ -233,21 +228,15 @@ static bool validWiFiPassword(const String &password) {
 		return true;
 	}
 
-	for (int i = 0; i < password.length(); i++) {
-		if (password[i] < ' ' || password[i] > '~') {
-			return false;
-		}
-	}
-
-	return password.length() >= 8 && password.length() <= 63;
+	return password.length() >= 8 && password.length() <= 63 && SettingsBackup::isPrintable(password);
 }
 
 static String exportSettings() {
 	JsonDocument doc;
 	doc["file"] = fileType;
 	doc["format"] = fileFormat;
-	doc["firmware"] = manifest[1];
-	doc["clock"] = manifest[0];
+	doc["firmware"] = FIRMWARE_VERSION;
+	doc["clock"] = FIRMWARE_NAME;
 	doc["clock_id"] = chipId;
 
 	JsonObject settings = doc["settings"].to<JsonObject>();
@@ -330,11 +319,9 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 		why = String("Höchstens ") + item->maxSize + " Zeichen";
 		return REFUSE;
 	}
-	for (int i = 0; i < value.length(); i++) {
-		if (value[i] < ' ' || value[i] > '~') {
-			why = "Nur Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Umlaute";
-			return REFUSE;
-		}
+	if (!SettingsBackup::isPrintable(value)) {
+		why = "Nur Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Umlaute";
+		return REFUSE;
 	}
 
 	const char *group = carefulGroup(name);
@@ -450,15 +437,15 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 	JsonArray warnings = report["warnings"].to<JsonArray>();
 	String firmware = file["firmware"] | "";
 	if (firmware.length() == 0) {
-		warnings.add(String("Es steht nicht drin, von welcher Firmware sie stammt. Diese Uhr hat ") + manifest[1] + ".");
-	} else if (firmware != manifest[1]) {
-		warnings.add("Sie stammt von Firmware " + firmware + ", diese Uhr hat " + manifest[1] + ".");
+		warnings.add(String("Es steht nicht drin, von welcher Firmware sie stammt. Diese Uhr hat ") + FIRMWARE_VERSION + ".");
+	} else if (firmware != FIRMWARE_VERSION) {
+		warnings.add("Sie stammt von Firmware " + firmware + ", diese Uhr hat " + FIRMWARE_VERSION + ".");
 	}
 	if ((file["format"] | 0) > fileFormat) {
 		warnings.add("Sie stammt von einer neueren Firmware, die manches vielleicht anders speichert, als diese Uhr es versteht.");
 	}
 	String clock = file["clock"] | "";
-	if (clock.length() > 0 && clock != manifest[0]) {
+	if (clock.length() > 0 && clock != FIRMWARE_NAME) {
 		warnings.add("Sie stammt von einem anderen Uhrenmodell: " + clock + ".");
 	}
 	if (!sameClock) {
@@ -482,7 +469,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 		for (JsonPairConst pair : values) {
 			const char *name = pair.key().c_str();
 			BaseConfigItem *item = rootConfig.get(name);
-			if (item == 0 || isGroup(item)) {
+			if (item == 0 || isSettingsGroup(item)) {
 				addReason(skipped, name, "Gibt es auf dieser Uhr nicht");
 				continue;
 			}
@@ -678,6 +665,10 @@ static void handlePost(AsyncWebServerRequest *request) {
 	String json;
 	serializeJson(report, json);
 	request->send(200, "application/json", json);
+}
+
+bool SettingsBackup::isPrintable(const String &text) {
+	return std::all_of(text.begin(), text.end(), [](char c) { return c >= ' ' && c <= '~'; });
 }
 
 void SettingsBackup::begin(AsyncWebServer &server) {

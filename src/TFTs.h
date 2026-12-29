@@ -1,22 +1,15 @@
 #ifndef TFTS_H
 #define TFTS_H
 
-// Call up the LittleFS FLASH filing system this is part of the ESP Core
-#define FS_NO_GLOBALS
 #include <FS.h>
 #include <TFT_eSPI.h>
 #include "ChipSelect.h"
 #include "DigitalRainAnimation.h"
 
-#define TFT_PWM_CHANNEL 0
-#define TFT_PWM_FREQ 20000   // PWM frequency for TFT dimming (Hz)
-#define TFT_PWM_RESOLUTION 8 // PWM resolution for TFT dimming (bits)
-
 class StaticSprite : public TFT_eSprite {
 public:
   StaticSprite(TFT_eSPI *tft) : TFT_eSprite(tft) {}
-  void pushImageWithTransparency(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data, uint16_t transparentColor = 0);
-  void pushImageWithAlpha(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data, uint8_t *alpha, uint8_t opaque);
+  void pushRowWithAlpha(int32_t x, int32_t y, int32_t w, const uint16_t *data, const uint8_t *alpha);
   void init();
 
   static uint8_t output_buffer[(TFT_HEIGHT * TFT_WIDTH + 1) * sizeof(uint16_t)];
@@ -38,9 +31,6 @@ public:
   TFTs() : TFT_eSPI(), chip_select(), enabled(false)
     {}
 
-  // no == Do not send to TFT. yes == Send to TFT if changed. force == Send to TFT.
-  enum show_t { no, yes, force };
-  enum image_justification_t { TOP_LEFT, TOP_CENTER, TOP_RIGHT, MIDDLE_LEFT, MIDDLE_CENTER, MIDDLE_RIGHT, BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT };
   static const char* INVALID_DIGIT;
 
   void claim();
@@ -50,24 +40,22 @@ public:
   void clear();
   void setShowDigits(byte);
 
-  void setDigit(uint8_t digit, const char* name, show_t show=yes);
-  const char* getDigitName(uint8_t index) { return icons[index]; }
+  // Which image a digit shows. It's only drawn if that's a different one.
+  void setDigit(uint8_t digit, const char* name, bool show=true);
 
   void invalidateAllDigits();
 
-  void showAllDigits() { for (uint8_t digit=0; digit < NUM_DIGITS; digit++) showDigit(digit); }
   void showDigit(uint8_t digit);
   TFT_eSprite& drawImage(uint8_t digit);
   StaticSprite& getSprite();
 
   void animateRain();
 
-  void setImageJustification(image_justification_t value) { imageJustification = value; }
-  void setBox(uint16_t w, uint16_t h) { boxWidth = w; boxHeight = h; }
+  // Images are drawn in the middle of this many rows from the top of the display
+  void setImageRows(uint16_t rows) { imageRows = rows; }
   // Controls the power to all displays
   void enableAllDisplays();
   void disableAllDisplays();
-  void toggleAllDisplays()           { if (enabled) disableAllDisplays(); else enableAllDisplays(); }
   bool isEnabled()                   { return enabled; }
   void setDimming(uint8_t dimming);
 
@@ -77,16 +65,12 @@ public:
   void setStatus(const char*);
   void setStatus(const String& s) { setStatus(s.c_str()); }
   // A small label above a value in bigger text. The value can have line breaks, or if split, a value
-  // too long for one line can go on more.
-  void setStatus(const char *label, const char *value, bool split = false);
-  // A different one of those on each of the first count displays from the left, so all of them can be read
-  // at once. The displays after them show as they are.
+  // too long for one line can go on more. There's a different one on each of the first count displays from
+  // the left, so all of them can be read at once. The displays after them show as they are.
   struct DisplayStatus { const char *label; const char *value; bool split; };
   void setStatus(const DisplayStatus *statuses, uint8_t count);
   bool checkStatus();
   bool hasStatus() { return statusSet; }  // Until checkStatus() finds it has run out
-  void printlnAll(const char* s);
-  void printAll(const char* s);
   void drawMeter(int val, bool first, const char *legend);
 
   uint16_t dimColor(uint16_t pixel);
@@ -109,9 +93,7 @@ private:
   void pushRain(TFT_eSprite &sprite);
 
   byte showDigits = 0;
-  image_justification_t imageJustification = MIDDLE_CENTER;
-  uint16_t boxWidth = TFT_WIDTH;
-  uint16_t boxHeight = TFT_HEIGHT;
+  uint16_t imageRows = TFT_HEIGHT;
   uint8_t dimming = 255; // amount of dimming graphics
   int monochromeColor = -1;
   uint16_t tints[NUM_DIGITS] = {};  // White leaves a white face as it is
@@ -132,7 +114,6 @@ private:
 
   uint16_t defaultTextColor = TFT_WHITE;
   uint16_t defaultTextBackground = TFT_BLACK;
-  uint8_t current_graphic = 1;
   char icons[NUM_DIGITS][16];
 
   bool enabled;
@@ -145,9 +126,6 @@ private:
 
   uint16_t read16(fs::File &f);
   uint32_t read32(fs::File &f);
-
-  uint8_t FileInBuffer=255; // invalid, always load first image
-  uint8_t NextFileRequired = 0; 
 };
 
 extern TFTs *tfts;

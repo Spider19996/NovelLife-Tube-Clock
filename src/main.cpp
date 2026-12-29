@@ -16,7 +16,6 @@
 #include <EspRX8025TTimeSync.h>
 #include <ConfigItem.h>
 #include <EEPROMConfig.h>
-#include <ImprovWiFiDevice.h>
 #include <eSPI_Menu.h>
 
 #include "TFTs.h"
@@ -43,24 +42,11 @@
 #define DEBUG(...) {  }
 #endif
 
-#define SMALL_FONT  2        // font for menus
-#define ITEM_FONT   2        // font for menus
-#define TITLE_FONT  4        // font for all headings
-
-IRAMPtrArray<const char*> manifest {
-	// Firmware name
-	"NovelLife Replacement Firmware",
-	// Firmware version, from version.py
-	FIRMWARE_VERSION,
-	// Hardware chip/variant
-	"ESP32",
-	// Device name
-	"IPS Clock"
-};
+#define MENU_FONT 4
 
 String getChipId(void);
 void setWiFiAP(bool on);
-void infoCallback();
+void infoCallback(JsonObject value);
 String wifiCallback();
 String clockFacesCallback();
 String clockCallback();
@@ -118,7 +104,6 @@ Uptime uptime;
 
 TaskHandle_t wifiManagerTask;
 TaskHandle_t clockTask;
-TaskHandle_t improvTask;
 TaskHandle_t ledTask;
 TaskHandle_t commitEEPROMTask;
 TaskHandle_t weatherTask;
@@ -341,28 +326,21 @@ ByteConfigItem *const buttonSettings = new ByteConfigItem[NUM_BUTTON_SETTINGS] {
 	BUTTON_SETTINGS("power", START_SCREEN_SAVER, DISPLAYS_ON_OFF, NO_ACTION)
 };
 
-BaseConfigItem **buttonItems() {
-	BaseConfigItem **items = (BaseConfigItem**)heap_caps_malloc(sizeof(BaseConfigItem*) * (NUM_BUTTON_SETTINGS + 1), MALLOC_CAP_32BIT);
-	for (int i = 0; i < NUM_BUTTON_SETTINGS; i++) {
-		items[i] = &buttonSettings[i];
+// A group's list of settings, for settings that are in an array
+template<class T>
+BaseConfigItem **itemList(T *settings, int count) {
+	BaseConfigItem **items = (BaseConfigItem**)heap_caps_malloc(sizeof(BaseConfigItem*) * (count + 1), MALLOC_CAP_32BIT);
+	for (int i = 0; i < count; i++) {
+		items[i] = &settings[i];
 	}
-	items[NUM_BUTTON_SETTINGS] = 0;
+	items[count] = 0;
 	return items;
 }
 
-CompositeConfigItem buttonConfig("buttons", 0, buttonItems());
+CompositeConfigItem buttonConfig("buttons", 0, itemList(buttonSettings, NUM_BUTTON_SETTINGS));
 
 // Which groups of entities Home Assistant gets, see MQTTBroker::EntityGroup
-BaseConfigItem **homeAssistantItems() {
-	BaseConfigItem **items = (BaseConfigItem**)heap_caps_malloc(sizeof(BaseConfigItem*) * (MQTTBroker::NUM_ENTITY_GROUPS + 1), MALLOC_CAP_32BIT);
-	for (int i = 0; i < MQTTBroker::NUM_ENTITY_GROUPS; i++) {
-		items[i] = &MQTTBroker::getEntityGroups()[i];
-	}
-	items[MQTTBroker::NUM_ENTITY_GROUPS] = 0;
-	return items;
-}
-
-CompositeConfigItem homeAssistantConfig("home_assistant", 0, homeAssistantItems());
+CompositeConfigItem homeAssistantConfig("home_assistant", 0, itemList(MQTTBroker::getEntityGroups(), MQTTBroker::NUM_ENTITY_GROUPS));
 
 // Whether the clock keeps a connection log, see ConnectionLog.h
 BooleanConfigItem logConnections("log_connections", false);
@@ -384,7 +362,7 @@ IRAMPtrArray<BaseConfigItem*> faceColorSet {
 
 CompositeConfigItem faceColorConfig("face_color", 0, faceColorSet);
 
-// Not in mqttSet or homeAssistantItems(), as settings have to be added after all those already stored
+// Not in mqttSet, as settings have to be added after all those already stored
 IRAMPtrArray<BaseConfigItem*> connectionSet {
 	&MQTTBroker::getConnectionTimeout(),
 	0
@@ -494,23 +472,28 @@ void onWeatherConfigChanged(ConfigItem<String> &item) {
 	xQueueSend(weatherQueue, &value, 0);
 }
 
+// Tells the web UI about new values, given as the inside of a JSON object
+String updateMessage(const String &values) {
+	return "{\"type\":\"sv.update\",\"value\":{" + values + "}}";
+}
+
+void broadcastValues(const String &values) {
+	broadcastUpdate(updateMessage(values));
+}
+
 void broadcastFSChange() {
 	String freeSpace = sizeText(fsFreeBytes());
-	String msg = "{\"type\":\"sv.update\",\"value\":{\"fs_free\":\"" + freeSpace + "\",\"fs_size\":\"" + sizeText(fsTotalBytes()) + "\"}}";
-	broadcastUpdate(msg);
+	broadcastValues("\"fs_free\":\"" + freeSpace + "\",\"fs_size\":\"" + sizeText(fsTotalBytes()) + "\"");
 }
 
 void onFileSetChanged(ConfigItem<String> &item) {
-	String msg = "{\"type\":\"sv.update\",\"value\":{\"clock_face\":\""
+	broadcastValues("\"clock_face\":\""
 		 + IPSClock::getClockFace().value
 		 + "\""
 		 + ",\"weather_icons\":\""
 		 + Weather::getIconPack()
 		 + "\","
-		 + clockFacesCallback()
-		 + "}}";
-
-	broadcastUpdate(msg);
+		 + clockFacesCallback());
 }
 
 // Also called every second while the hue cycles. Only the web UI follows that, publishing the whole
@@ -631,9 +614,7 @@ void stepFile(bool next) {
 	String first, last, before, after;
 	bool found = false;
 
-	fs::File dir = LittleFS.open(dirName);
-	for (String path = dir.getNextFileName(); path.length() > 0; path = dir.getNextFileName()) {
-		String name = path.substring(dirName.length() + 1, path.lastIndexOf(".tar.gz"));
+	ImageUnpacker::forEachSet(dirName, [&](const String &name, const String &path) {
 		if (first.length() == 0) {
 			first = name;
 		}
@@ -644,8 +625,7 @@ void stepFile(bool next) {
 			after = name;
 		}
 		last = name;
-	}
-	dir.close();
+	});
 
 	String chosen = next ? (after.length() > 0 ? after : first) : (before.length() > 0 ? before : last);
 	if (chosen.length() > 0) {
@@ -987,7 +967,7 @@ void clockTaskFn(void *pArg) {
 	screenSaver = new ScreenSaver();
 
 	for (uint8_t i = 0; i < NUM_BUTTONS; i++) {
-		buttons[i] = new GPIOButton(buttonPins[i], false);
+		buttons[i] = new GPIOButton(buttonPins[i]);
 		buttons[i]->setCallback([i](const Button *button, Button::Event evt) { queueButtonEvent(i, evt); });
 	}
 
@@ -1078,7 +1058,7 @@ String weatherStatusJSON() {
 void setWeatherStatus(bool fetching, const char *problem) {
 	weatherProblem = problem;
 	weatherFetching = fetching;
-	broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + weatherStatusJSON() + "}}");
+	broadcastValues(weatherStatusJSON());
 }
 
 void weatherTaskFn(void *pArg) {
@@ -1198,7 +1178,7 @@ WSInfoHandler wsInfoHandler(infoCallback);
 class WSButtonsHandler : public WSHandler {
 public:
 	virtual void handle(AsyncWebSocketClient *client, char *data) {
-		client->text("{\"type\":\"sv.update\",\"value\":{" + buttonConfig.toJSON(true) + "}}");
+		client->text(updateMessage(buttonConfig.toJSON(true)));
 	}
 };
 
@@ -1222,25 +1202,23 @@ IRAMPtrArray<WSHandler*> wsHandlers {
 };
 
 
-void infoCallback() {
-	wsInfoHandler.setSsid(ssid);
-	wsInfoHandler.setMqttId(mqttId);
-	wsInfoHandler.setDescription(manifest[0]);
-	wsInfoHandler.setRevision(manifest[1]);
-	wsInfoHandler.setUptime(uptime.uptime());
+void infoCallback(JsonObject value) {
+	value["wifi_ap_ssid"] = ssid;
+	value["mqtt_id"] = mqttId;
+	value["software_revision"] = FIRMWARE_VERSION;
+	value["fs_size"] = sizeText(fsTotalBytes());
+	value["fs_free"] = sizeText(fsFreeBytes());
 
-	const char* rtcState = rtcTimeSync->lostPower() ? "Batterie prüfen" : rtcTimeSync->getStats().lastFailedMessage.c_str();
-	DEBUG(rtcState);
+	String rtcState = rtcTimeSync->lostPower() ? String("Batterie prüfen") : String(rtcTimeSync->getStats().lastFailedMessage);
+	if (rtcState.length() > 0) {
+		value["rtc_state"] = rtcState;
+	}
+	value["up_time"] = uptime.uptime();
 
-	wsInfoHandler.setRTCState(rtcState);
-	wsInfoHandler.setFSSize(sizeText(fsTotalBytes()));
-	wsInfoHandler.setFSFree(sizeText(fsFreeBytes()));
 	TimeSync::SyncStats &syncStats = timeSync->getStats();
-
-	wsInfoHandler.setFailedCount(syncStats.failedCount);
-	wsInfoHandler.setLastFailedMessage(syncStats.lastFailedMessage);
-	wsInfoHandler.setLastUpdateTime(syncStats.lastUpdateTime);
-	wsInfoHandler.setHostname(hostName);
+	value["sync_time"] = String(syncStats.lastUpdateTime);
+	value["sync_failed_msg"] = String(syncStats.lastFailedMessage);
+	value["sync_failed_cnt"] = String(syncStats.failedCount);
 }
 
 /*
@@ -1303,18 +1281,7 @@ String passwordJSON(const StringConfigItem &password) {
 // Refuses anything a login couldn't match. Stored settings stop at the first character that isn't
 // ASCII, so a password would stop matching after a restart.
 bool validPassword(const StringConfigItem &item, const String &value) {
-	if (value.length() > item.maxSize) {
-		return false;
-	}
-
-	for (int i = 0; i < value.length(); i++) {
-		char c = value[i];
-		if (c < ' ' || c > '~') {
-			return false;
-		}
-	}
-
-	return true;
+	return value.length() <= item.maxSize && SettingsBackup::isPrintable(value);
 }
 
 void setWebPassword(const String &value) {
@@ -1324,7 +1291,7 @@ void setWebPassword(const String &value) {
 		webPassword.put();
 	}
 
-	broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + passwordJSON(webPassword) + "}}");	// Also puts back anything refused
+	broadcastValues(passwordJSON(webPassword));	// Also puts back anything refused
 
 	// Web sockets are only checked when they connect, so ones opened before the login was set or
 	// changed must connect again with it
@@ -1343,7 +1310,7 @@ void setSecret(StringConfigItem &item, const String &value) {
 		item.notify();	// Connects to the broker again, or fetches the weather, with it
 	}
 
-	broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + passwordJSON(item) + "}}");	// Also puts back anything refused
+	broadcastValues(passwordJSON(item));	// Also puts back anything refused
 }
 
 String randomAPPassword();
@@ -1448,7 +1415,7 @@ void updateValue(int screen, String pair) {
 		if (_key == "clear_connection_log") {
 			ConnectionLog::clear();
 		}
-		broadcastUpdate("{\"type\":\"sv.update\",\"value\":{\"connection_log\":\"" + ConnectionLog::toString() + "\"}}");
+		broadcastValues("\"connection_log\":\"" + ConnectionLog::toString() + "\"");
 	} else if (_key == "wifi_ap") {
 		setWiFiAP(value == "true" ? true : false);
 	}
@@ -1870,21 +1837,17 @@ String currentFiles(String &current) {
 }
 
 void initFacesMenu() {
-	String postfix(".tar.gz");
-
-	uint8_t font = TITLE_FONT;
-
 	menu->reset();
 	menu->setTitle(IPSClock::getTimeOrDate() == IPSClock::WEATHER ? "Symbole" : "Ziffernblatt");
 	eSPIMenu::Spec& itemSpec = menu->getItemSpec();
-	itemSpec.setFont(TITLE_FONT);
+	itemSpec.setFont(MENU_FONT);
 	itemSpec.setItemColors(MENU_ITEM_BACKGROUND, MENU_TEXT_ITEM, MENU_ITEM_HILIGHT_BACKGROUND, MENU_TEXT_HILIGHT, MENU_ITEM_BACKGROUND, MENU_TEXT_DISABLED);
 	itemSpec.setMargins(1, 1, 2, 2);
 	itemSpec.setBorder(0, 2, 0, 0);
 	itemSpec.setBorderColors(MENU_ITEM_BACKGROUND, ITEM_BORDER_COLOR, MENU_ITEM_BACKGROUND);
 
 	eSPIMenu::Spec& titleSpec = menu->getTitleSpec();
-	titleSpec.setFont(TITLE_FONT);
+	titleSpec.setFont(MENU_FONT);
 	titleSpec.setItemColors(MENU_TITLE_BACKGROUND, MENU_TEXT_TITLE, MENU_ITEM_HILIGHT_BACKGROUND, MENU_TEXT_HILIGHT, MENU_ITEM_BACKGROUND, MENU_TEXT_DISABLED);
 	titleSpec.setMargins(2, 2, 2, 2);
 	titleSpec.setBorder(0, 0, 1, 0);
@@ -1893,17 +1856,12 @@ void initFacesMenu() {
 	String current;
 	String dirName = currentFiles(current);
 
-	fs::File dir = LittleFS.open(dirName);
-    String name = dir.getNextFileName();
-	int optIndex = 0;
-	bool selected = false;
-    while(name.length() > 0 && optIndex < ESPI_MENU_MAX_ITEMS){
-		String fileName = name.substring(dirName.length() + 1, name.length());
-		String option = fileName.substring(0, fileName.lastIndexOf(postfix));
-		menu->addItem(option.c_str(), option == current ? eSPIMenu::selected : eSPIMenu::none);
-		optIndex++;
-        name = dir.getNextFileName();
-	}
+	int count = 0;
+	ImageUnpacker::forEachSet(dirName, [&](const String &name, const String &path) {
+		if (count++ < ESPI_MENU_MAX_ITEMS) {
+			menu->addItem(name.c_str(), name == current ? eSPIMenu::selected : eSPIMenu::none);
+		}
+	});
 	tfts->fillScreen(MENU_ITEM_BACKGROUND);
 }
 
@@ -1954,17 +1912,12 @@ String wifiCallback() {
 String clockFacesCallback() {
 	String options = "\"fs_free\":\"" + sizeText(fsFreeBytes()) + "\",\"face_files\":{";
 	String sep = "\"";
-	String dirName = "/ips/" + fileSet->value;
-	fs::File dir = LittleFS.open(dirName);
-	String path = dir.getNextFileName();
-	while (path.length() > 0) {
+	ImageUnpacker::forEachSet("/ips/" + fileSet->value, [&](const String &name, const String &path) {
 		struct stat info;
 		size_t size = stat((fsMountPoint + path).c_str(), &info) == 0 ? info.st_size : 0;
-		options += sep + path.substring(dirName.length() + 1, path.lastIndexOf(".tar.gz")) + "\":\"" + sizeText(size) + "\"";
+		options += sep + name + "\":\"" + sizeText(size) + "\"";
 		sep = ",\"";
-		path = dir.getNextFileName();
-	}
-	dir.close();
+	});
 
 	return options + "}";
 }
@@ -1979,59 +1932,6 @@ void ledTaskFn(void *pArg) {
 			backlights->loop();
 		}
 		delay(16);
-	}
-}
-
-void setWiFiCredentials(const char *ssid, const char *password)
-{
-	WiFi.disconnect();
-	wifiManager->setRouterCredentials(ssid, password);
-	wifiManager->connect();
-}
-
-class EleksTubeImprovWiFiDevice : public ImprovWiFiDevice {
-public:
-	EleksTubeImprovWiFiDevice(const char *deviceName, const char *deviceType, const char *deviceId, const char *deviceSecret)
-		: ImprovWiFiDevice(deviceName, deviceType, deviceId, deviceSecret) {}
-protected:
-    void connectWiFi(const char *ssid, const char *password) override {
-        setWiFiCredentials(ssid, password);
-    }
-
-    bool getHostName(String &hostName) override {
-        hostName = ::hostName.value;
-        return true;
-    }
-
-    /**
-     * Override the setHostName method to save the device's hostname to preferences.
-     * This method is called when the device receives a SET_HOSTNAME command from the Improv protocol.
-     */
-    improv::Error setHostName(const char *hostName) override {
-		::hostName = hostName;
-		::hostName.put();
-		::hostName.notify();
-
-        return improv::Error::ERROR_NONE;
-    }
-};
-
-void improvTaskFn(void *pArg) {
-	EleksTubeImprovWiFiDevice improvWiFi(
-        manifest[0],
-        manifest[1],
-        manifest[2],
-        manifest[3]
-	);
-
-	DEBUG("Running improv");
-
-	while (true) {
-		xSemaphoreTake(wsMutex, portMAX_DELAY);
-		improvWiFi.loop();
-		xSemaphoreGive(wsMutex);
-		
-		delay(10);
 	}
 }
 
@@ -2124,12 +2024,16 @@ void initFromEEPROM() {
 		"required pattern='[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?' title='Buchstaben, Ziffern und Bindestriche, aber keiner am Anfang oder Ende'");
 }
 
-void connectedHandler() {
-	tfts->setStatus(WiFi.localIP().toString());
-	DEBUG("connectedHandler");
+void startMDNS() {
 	MDNS.end();
 	MDNS.begin(hostName.value.c_str());
 	MDNS.addService("http", "tcp", 80);
+}
+
+void connectedHandler() {
+	tfts->setStatus(WiFi.localIP().toString());
+	DEBUG("connectedHandler");
+	startMDNS();
 
 	if (!wifiManager->isAP()) {
 		uint32_t value = WEATHER_UPDATE;
@@ -2149,7 +2053,7 @@ void apChange(AsyncWiFiManager *wifiManager) {
 	}
 
 	// So the Network page's switch doesn't go on saying otherwise when the access point closes by itself
-	broadcastUpdate(String("{\"type\":\"sv.update\",\"value\":{\"wifi_ap\":") + (wifiManager->isAP() ? "true" : "false") + "}}");
+	broadcastValues(String("\"wifi_ap\":") + (wifiManager->isAP() ? "true" : "false"));
 }
 
 // An access point that's forgotten about keeps the weather from updating and its name and password on
@@ -2248,10 +2152,7 @@ void SetupServer() {
 	config.commit();
 	createSSID();
 	wifiManager->setAPCredentials(ssid.c_str(), apPassword.value.c_str());
-	DEBUG(hostName.value.c_str());
-	MDNS.begin(hostName.value.c_str());
-	MDNS.addService("http", "tcp", 80);
-//	getTime();
+	startMDNS();
 }
 
 void wifiManagerTaskFn(void *pArg) {
@@ -2285,17 +2186,6 @@ void setup() {
     wsPendingQueue = xQueueCreate(8, sizeof(String*));
 
 	tfts = new TFTs();
-
-	// Has to be early in the initialization so improv gets a quick response after the install.
-	xTaskCreatePinnedToCore(
-		improvTaskFn, /* Function to implement the task */
-		"Improv task", /* Name of the task */
-		4096,  /* Stack size in bytes. Answering the web installer needed about 2.2K, more than 2K */
-		NULL,  /* Task input parameter */
-		tskIDLE_PRIORITY + 3,  /* So improv is snappy */
-		&improvTask,  /* Task handle. */
-		0
-	);
 
 	LittleFS.begin(false);
 

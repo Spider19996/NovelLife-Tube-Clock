@@ -16,6 +16,14 @@ Weather::Weather(WeatherService *weatherService) {
 	displayTimer.init(millis(), 0);
 }
 
+static void formatTemp(float temp, char (&text)[10]) {
+    if (isnan(temp)) {
+        strcpy(text, "--");
+    } else {
+        snprintf(text, sizeof(text), "%.0f", round(temp));
+    }
+}
+
 void Weather::drawDisplay(int index, int display, bool showDay) {
     if (!tfts->isEnabled() || IPSClock::getCustomData().value.length() > 0) {
         return;
@@ -25,13 +33,12 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
 
     // Load 'space' glyph if any
     tfts->setShowDigits(IPSClock::TIME);
-    tfts->setImageJustification(TFTs::MIDDLE_CENTER);
-    tfts->setDigit(SECONDS_ONES, "space", TFTs::no);
+    tfts->setImageRows(TFT_HEIGHT);
+    tfts->setDigit(SECONDS_ONES, "space", false);
     TFT_eSprite &sprite = tfts->drawImage(SECONDS_ONES);
     tfts->setShowDigits(IPSClock::WEATHER);
 
-    tfts->setImageJustification(TFTs::TOP_CENTER);
-    tfts->setBox(128, 128);
+    tfts->setImageRows(128);
 
     uint16_t rgb565 = hsv2rgb565(getWeatherHue(), getWeatherSaturation(), getWeatherValue());
 
@@ -52,21 +59,14 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     uint16_t DAY_BG_COLOR = tfts->dimColor(TFT_RED);
     // Monochrome icons are drawn in the weather color, but nothing else is
 	tfts->setMonochromeColor(rgb565);
-    tfts->setDigit(indexToScreen[display], weatherService->getIconName(index).c_str(), TFTs::no);
+    tfts->setDigit(indexToScreen[display], weatherService->getIconName(index).c_str(), false);
     tfts->drawImage(indexToScreen[display]);
     tfts->setMonochromeColor(-1);
-
-    float val = NAN;
 
     if (index == 5) {
         sprite.setTextFont(6);
         sprite.setTextDatum(BC_DATUM);
-        val = weatherService->getNowTemp();
-        if (isnan(val)) {
-            strcpy(txt, "--");
-        } else {
-            sprintf(txt, "%.0f", round(val));
-        }
+        formatTemp(weatherService->getNowTemp(), txt);
         drawText(txt, sprite.width()/2, sprite.height()*3/4 - 2);
     }
 
@@ -80,12 +80,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     int arrowTop = baseline - textHeight + 2;
 
     sprite.setTextDatum(BL_DATUM);
-    val = round(weatherService->getHigh(index));
-    if (isnan(val)) {
-        strcpy(txt, "--");
-    } else {
-        sprintf(txt, "%.0f", round(val));
-    }
+    formatTemp(weatherService->getHigh(index), txt);
     drawText(txt, tempInset + arrowWidth + arrowPadding, baseline);
 
     // Draw up-arrow
@@ -95,12 +90,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
                 TEMP_COLOR);
 
 
-    val = round(weatherService->getLow(index));
-    if (isnan(val)) {
-        strcpy(txt, "--");
-    } else {
-        sprintf(txt, "%.0f", round(val));
-    }
+    formatTemp(weatherService->getLow(index), txt);
     int textWidth=sprite.textWidth(txt, 4);
     sprite.setTextDatum(BL_DATUM);
     drawText(txt, sprite.width() - tempInset - textWidth, baseline);
@@ -201,7 +191,6 @@ bool Weather::preDraw(uint8_t dimming, unsigned long redrawMs) {
 
         tfts->claim();
     	tfts->setShowDigits(IPSClock::WEATHER);
-        // tfts->invalidateAllDigits();
         tfts->setDimming(dimming);
 
         displayTimer.init(nowMs, redrawMs);

@@ -47,12 +47,15 @@ private:
     void onDisconnect(AsyncMqttClientDisconnectReason reason);
     void onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length);
 
-    void publishDiscovery(const char *component, const char *objectId, JsonDocument &doc, const char *uniqueId = 0);
+    void publishDiscovery(const char *component, const char *objectId, JsonDocument &doc);
+    void publishControl(const char *component, const char *objectId, JsonDocument &doc);
+    void describeLight(JsonDocument &doc, const char *name, const char *icon, const String &group, const String &prefix);
     void sendSettingDiscovery(const Setting &setting, JsonDocument &doc);
     void sendClockDiscovery(JsonDocument &doc);
+    void handleMessage(const char *topic, const char *message, bool retained);
     void setSetting(const char *topic, const char *value);
     void setConfigItem(BaseConfigItem &item, const char *value);
-    void setConfigNumber(BaseConfigItem &item, const char *value, int min, int max);
+    void setConfigNumber(BaseConfigItem &item, int value, int min, int max);
 
     String id;
     char home[40];
@@ -86,7 +89,6 @@ private:
     static IRAMPtrArray<const char*> displayStates;
 
     void broadcastStatus();
-    void removeEntity(const char *component, const char *objectId);
 
     bool configured = false;        // Whether there's a broker to connect to
     const char *problem = 0;        // Why it couldn't connect

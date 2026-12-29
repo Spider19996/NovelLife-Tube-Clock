@@ -7,7 +7,7 @@
 
 extern void fsChanged();
 extern size_t fsFreeBytes();
-extern void broadcastUpdate(String msg);
+extern void broadcastValues(const String &values);
 extern volatile bool displayBufferLent;
 
 // LittleFS hands out space in blocks of this size, a flash sector
@@ -31,6 +31,16 @@ bool ImageUnpacker::isValidName(const String &name) {
     }
 
     return true;
+}
+
+void ImageUnpacker::forEachSet(const String &dirName, std::function<void(const String &name, const String &path)> use) {
+    fs::File dir = LittleFS.open(dirName);
+    for (String path = dir.getNextFileName(); path.length() > 0; path = dir.getNextFileName()) {
+        if (path.endsWith(".tar.gz")) {
+            use(path.substring(dirName.length() + 1, path.length() - 7), path);
+        }
+    }
+    dir.close();
 }
 
 // Where the compressed data starts in a gzip file, or 0 if it isn't one
@@ -200,7 +210,7 @@ static void showError(const String &message) {
     html.replace(">", "&gt;");
     html.replace("'", "&#39;");
 
-    broadcastUpdate("{\"type\":\"sv.update\",\"value\":{\"file_error\":\"" + html + "\"}}");
+    broadcastValues("\"file_error\":\"" + html + "\"");
 }
 
 // Tells the clock's displays too, for a set chosen with the buttons

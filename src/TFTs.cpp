@@ -5,134 +5,28 @@
 #include "matrix-code-14.h"
 #include <byteswap.h>
 
-  #define TFT_BACKLIGHT_OFF  digitalWrite(TFT_BACKLIGHT_PIN, TFT_BACKLIGHT_OFF_VALUE);
-  #define TFT_BACKLIGHT_ON   digitalWrite(TFT_BACKLIGHT_PIN, TFT_BACKLIGHT_ON_VALUE);
-  #define TFT_BACKLIGHT_INIT pinMode(TFT_BACKLIGHT_PIN, OUTPUT);
-
-  #define SET_DIMMING(lvl) invalidateAllDigits();
-
 #define MATRIX_FONT &matrix_code_nfi14pt7b
 
 #define DARKER_GREY 0x18E3
-
-// Clipping macro for pushImage
-#define PI_CLIP                                        \
-  if (_vpOoB) return;                                  \
-  x+= _xDatum;                                         \
-  y+= _yDatum;                                         \
-                                                       \
-  if ((x >= _vpW) || (y >= _vpH)) return;              \
-                                                       \
-  int32_t dx = 0;                                      \
-  int32_t dy = 0;                                      \
-  int32_t dw = w;                                      \
-  int32_t dh = h;                                      \
-                                                       \
-  if (x < _vpX) { dx = _vpX - x; dw -= dx; x = _vpX; } \
-  if (y < _vpY) { dy = _vpY - y; dh -= dy; y = _vpY; } \
-                                                       \
-  if ((x + dw) > _vpW ) dw = _vpW - x;                 \
-  if ((y + dh) > _vpH ) dh = _vpH - y;                 \
-                                                       \
-  if (dw < 1 || dh < 1) return;
 
 SemaphoreHandle_t TFTs::tftMutex = 0;
 const char *TFTs::INVALID_DIGIT = "nosuchfile";
 
 uint8_t StaticSprite::output_buffer[(TFT_HEIGHT * TFT_WIDTH + 1) * sizeof(uint16_t)];
 
-void StaticSprite::pushImageWithTransparency(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data, uint16_t transparentColor)
-{
-  if (data == nullptr) return;
-
-  PI_CLIP;
-
-  // Pointer within original image
-  uint16_t *ptro = data + dx + dy * w;
-  // Pointer within sprite image
-  uint16_t *ptrs = _img + x + y * _iwidth;
-
-  uint16_t oPixel;
-
-  if(_swapBytes)
-  {
-    while (dh--)
-    {
-      for (int pixelX = 0; pixelX < dw; pixelX++) {
-        oPixel = ptro[pixelX];
-        if (oPixel != transparentColor) {
-          ptrs[pixelX] = __bswap_16(oPixel);
-        }
-      }
-      ptro += w;
-      ptrs += _iwidth;
-    }
+// Draws one row of an image, blended with what's there already where alpha is less than 255
+void StaticSprite::pushRowWithAlpha(int32_t x, int32_t y, int32_t w, const uint16_t *data, const uint8_t *alpha) {
+  if (y < 0 || y >= _iheight) {
+    return;
   }
-  else
-  {
-    while (dh--)
-    {
-      for (int pixelX = 0; pixelX < dw; pixelX++) {
-        oPixel = ptro[pixelX];
-        if (oPixel != transparentColor) {
-          ptrs[pixelX] = oPixel;
-        }
-      }
-      ptro += w;
-      ptrs += _iwidth;
-    }
-  }
-}
 
-void StaticSprite::pushImageWithAlpha(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t *data, uint8_t *alpha, uint8_t opaque)
-{
-  if (data == nullptr || alpha == nullptr) return;
-
-  PI_CLIP;
-
-  // Pointer within original image
-  uint16_t *ptro = data + dx + dy * w;
-  uint8_t *ptra = alpha + dx + dy * w;
-  // Pointer within sprite image
-  uint16_t *ptrs = _img + x + y * _iwidth;
-
-  uint16_t oPixel;
-  uint8_t alphaValue;
-
-  if(_swapBytes)
-  {
-    while (dh--)
-    {
-      for (int pixelX = 0; pixelX < dw; pixelX++) {
-        oPixel = ptro[pixelX];
-        alphaValue = ptra[pixelX];
-        if (alphaValue == opaque) {
-          ptrs[pixelX] = __bswap_16(oPixel);
-        } else if (alphaValue != 0) {
-          ptrs[pixelX] = __bswap_16(fastBlend(alphaValue, oPixel, __bswap_16(ptrs[pixelX])));
-        }
-      }
-      ptro += w;
-      ptra += w;
-      ptrs += _iwidth;
-    }
-  }
-  else
-  {
-    while (dh--)
-    {
-      for (int pixelX = 0; pixelX < dw; pixelX++) {
-        oPixel = ptro[pixelX];
-        alphaValue = ptra[pixelX];
-        if (alphaValue == opaque) {
-          ptrs[pixelX] = oPixel;
-        } else if (alphaValue != 0) {
-          ptrs[pixelX] = fastBlend(alphaValue, oPixel, ptrs[pixelX]);
-        }
-      }
-      ptro += w;
-      ptra += w;
-      ptrs += _iwidth;
+  uint16_t *row = _img + y * _iwidth;
+  for (int32_t i = std::max(0, -x); i < w && x + i < _iwidth; i++) {
+    uint16_t &pixel = row[x + i];
+    if (alpha[i] == 255) {
+      pixel = __bswap_16(data[i]);
+    } else if (alpha[i] != 0) {
+      pixel = __bswap_16(fastBlend(alpha[i], data[i], __bswap_16(pixel)));
     }
   }
 }
@@ -179,8 +73,7 @@ DigitalRainAnimation& TFTs::getMatrixAnimator() {
   static DigitalRainAnimation *animator = NULL;
 
   if (animator == NULL) {
-    animator = new DigitalRainAnimation();
-    animator->init(&getSprite());
+    animator = new DigitalRainAnimation(&getSprite());
   }
 
   return *animator;
@@ -365,19 +258,7 @@ static void drawLabelled(TFT_eSPI& tft, TFT_eSprite& sprite, const char *label, 
   }
 }
 
-void TFTs::setStatus(const char *label, const char *value, bool split) {
-  claim();
-
-  statusCount = 0;
-  TFT_eSprite& sprite = getStatusSprite(labelledHeight(*this, value, split));
-  drawLabelled(*this, sprite, label, value, split);
-
-  showStatus(6000);  // Longer, as there's more to read
-
-  release();
-}
-
-// The displays in order from the left. Their numbers run the other way on some clocks, see GLOBAL_DEFINES.h.
+// The displays in order from the left
 static const uint8_t displaysFromLeft[NUM_DIGITS] =
   { HOURS_TENS, HOURS_ONES, MINUTES_TENS, MINUTES_ONES, SECONDS_TENS, SECONDS_ONES };
 
@@ -405,7 +286,7 @@ void TFTs::setStatus(const DisplayStatus *statuses, uint8_t count) {
   statusCount = count;
   getStatusSprite(height);
 
-  showStatus(6000);
+  showStatus(6000);  // Longer, as there's more to read
 
   release();
 }
@@ -419,40 +300,6 @@ void TFTs::showStatus(unsigned long duration) {
   uint8_t saved = chip_select.getDigitMap();
   drawStatusEverywhere();
   chip_select.setDigitMap(saved, true);
-}
-
-void TFTs::printlnAll(const char* s) {
-  claim();
-
-  uint8_t saved = chip_select.getDigitMap();
-  chip_select.setAll();
-
-  if (getCursorY() >= height() - 10) {
-    setCursor(0,0);
-    fillRect(0, 0, width(), height(), TFT_BLACK);
-  }
-  println(s);
-
-  chip_select.setDigitMap(saved, true);
-
-  release();
-}
-
-void TFTs::printAll(const char* s) {
-  claim();
-
-  uint8_t saved = chip_select.getDigitMap();
-  chip_select.setAll();
-
-  if (getCursorY() >= height() - 10) {
-    setCursor(0,0);
-    fillRect(0, 0, width(), height(), TFT_BLACK);
-  }
-  print(s);
-
-  chip_select.setDigitMap(saved, true);
-
-  release();
 }
 
 // Draws the status on digit's display, which is selected. One status on every display can be drawn on
@@ -614,14 +461,14 @@ void TFTs::setShowDigits(byte show) {
 
 void TFTs::setDimming(uint8_t dimming) {
   if (dimming != this->dimming) {
-    SET_DIMMING(dimming);
+    invalidateAllDigits();
     this->dimming = dimming;
   }
 }
 
 void TFTs::invalidateAllDigits() {
   for (uint8_t digit=0; digit < NUM_DIGITS; digit++) {
-    setDigit(digit, INVALID_DIGIT, TFTs::no);
+    setDigit(digit, INVALID_DIGIT, false);
   }
 }
 
@@ -647,7 +494,7 @@ void TFTs::begin(fs::FS& fs) {
   invalidateAllDigits();
 
   // Turn power on to displays.
-  TFT_BACKLIGHT_INIT; // Set pin for turning tft backlight on and off.
+  pinMode(TFT_BACKLIGHT_PIN, OUTPUT);
 
   enableAllDisplays();
 }
@@ -655,14 +502,14 @@ void TFTs::begin(fs::FS& fs) {
 void TFTs::enableAllDisplays() {
   chip_select.setAll();
   writecommand(0x29); // Display ON
-  TFT_BACKLIGHT_ON;
+  digitalWrite(TFT_BACKLIGHT_PIN, TFT_BACKLIGHT_ON_VALUE);
   enabled = true;
 }
 
 void TFTs::disableAllDisplays() {
   chip_select.setAll();
   writecommand(0x28); // Display OFF
-  TFT_BACKLIGHT_OFF;
+  digitalWrite(TFT_BACKLIGHT_PIN, TFT_BACKLIGHT_OFF_VALUE);
   enabled = false;
 }
 
@@ -672,11 +519,11 @@ void TFTs::clear() {
   enableAllDisplays();
 }
 
-void TFTs::setDigit(uint8_t digit, const char *name, show_t show) {
+void TFTs::setDigit(uint8_t digit, const char *name, bool show) {
   bool changed = strcmp(icons[digit], name) != 0;
   strcpy(icons[digit], name);
   
-  if (show != no && (changed || show == force)) {
+  if (show && changed) {
     showDigit(digit);
   }
 }
@@ -694,11 +541,7 @@ void TFTs::showDigit(uint8_t digit) {
     fillScreen(TFT_BLACK);
     drawStatus(digit);
   } else {
-    unsigned long start = millis();
     TFT_eSprite& sprite = drawImage(digit);
-#ifdef DEBUG_OUTPUT
-    Serial.printf("Draw image took %d ms\n", millis() - start);
-#endif
     sprite.pushSprite(0,0);
     drawStatus(digit);
   }
@@ -737,8 +580,8 @@ uint16_t rotate_right(uint16_t value, int count) {
 // I've modified DrawImage to buffer the whole image at once instead of doing it line-by-line.
 bool TFTs::LoadBMPImageIntoBuffer(fs::File &bmpFile) {
   uint32_t bmpStart, headerSize, paletteSize = 0;
-  int16_t w, h, row, col;
-  uint16_t  r, g, b, bitDepth;
+  int16_t w, h;
+  uint16_t bitDepth;
   
   // First two bytes should already have been read
   bmpFile.seek(8, fs::SeekCur); // Skip file size and a reserved word
@@ -756,34 +599,16 @@ bool TFTs::LoadBMPImageIntoBuffer(fs::File &bmpFile) {
   h = bmpHeight;
   uint16_t planes = read16(bmpFile); // color planes (must be 1)
   if (planes != 1) {
-#ifdef DEBUG_OUTPUT
-    Serial.print("Bad color planes: ");
-    Serial.println(planes);
-#endif
     return false;
   }
 
   bitDepth = read16(bmpFile);
   if (bitDepth != 24 && bitDepth != 16 && bitDepth != 1 && bitDepth != 4 && bitDepth != 2 && bitDepth != 8) {
-#ifdef DEBUG_OUTPUT
-    Serial.print("Bad bit depth: ");
-    Serial.println(bitDepth);
-#endif
     return false;
   }
 
   int32_t compression = read32(bmpFile);
 
-#ifdef DEBUG_OUTPUT
-  Serial.print("image W, H, BPP: ");
-  Serial.print(w); 
-  Serial.print(", "); 
-  Serial.print(h);
-  Serial.print(", "); 
-  Serial.println(bitDepth);
-  Serial.print("dimming: ");
-  Serial.println(dimming);
-#endif
   uint32_t *palette = NULL;
   MaskData maskData;
   if (bitDepth <= 8) // 1,2,4,8 bit bitmap: read color palette
@@ -827,11 +652,6 @@ bool TFTs::LoadBMPImageIntoBuffer(fs::File &bmpFile) {
         maskData.aMask = read32(bmpFile);
         maskData.aShift = calc_shift(maskData.aMask);
       }
-#ifdef DEBUG_OUTPUT
-      Serial.printf("rMask=%04x, rShift=%04x, gMask=%04x, gShift=%04x, bMask=%04x, bShift=%04x, aMask=%04x, aShift=%04x\n",
-        maskData.rMask, maskData.rShift, maskData.gMask, maskData.gShift, maskData.bMask, maskData.bShift, maskData.aMask, maskData.aShift
-      );
-#endif
     }
   }
 
@@ -854,14 +674,6 @@ bool TFTs::LoadCLKImageIntoBuffer(fs::File &clkFile) {
   if (w <= 0 || w > TFT_WIDTH || h <= 0 || h > TFT_HEIGHT) {
     return false;
   }
-#ifdef DEBUG_OUTPUT
-  Serial.print("image W, H: ");
-  Serial.print(w); 
-  Serial.print(", "); 
-  Serial.println(h);
-  Serial.print("dimming: ");
-  Serial.println(dimming);
-#endif
 
   MaskData maskData;
 
@@ -872,8 +684,6 @@ uint16_t TFTs::dimColor(uint16_t color) {
   if (dimming == 255) {
     return color;
   }
-
-#define TFT_RED         0xF800      /* 255,   0,   0 */
 
   // 16 BPP pixel format: R5, G6, B5 ; bin: RRRR RGGG GGGB BBBB
   // align to 8-bit value (MSB left aligned)
@@ -920,27 +730,8 @@ void TFTs::setTintMode(tint_t mode, bool changed) {
 }
 
 bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int16_t rowSize, bool reversed, MaskData *pMaskData, uint32_t *palette, fs::File &file) {
-  // Calculate top left coords of box - default to MIDDLE_CENTER
-  int16_t x = (TFT_WIDTH - boxWidth) / 2;
-  int16_t y = (TFT_HEIGHT - boxHeight) / 2;
-
-  switch (imageJustification) {
-    case TOP_LEFT: x = y = 0; break;
-    case TOP_CENTER: y = 0; break;
-    case TOP_RIGHT: x = (TFT_WIDTH - boxWidth); y = 0; break;
-    case MIDDLE_LEFT: x = 0; break;
-    case MIDDLE_RIGHT: x = (TFT_WIDTH - boxWidth); break;
-    case BOTTOM_LEFT: x = 0; y = (TFT_HEIGHT - boxHeight); break;
-    case BOTTOM_CENTER: y = (TFT_HEIGHT - boxHeight); break;
-    case BOTTOM_RIGHT: x = (TFT_WIDTH - boxWidth); y = (TFT_HEIGHT - boxHeight); break;
-  }
-
-  // Center image in box
-  int16_t imgXOffset = (boxWidth - w) / 2;
-  int16_t imgYOffset = (boxHeight - h) / 2;
-
-  x += imgXOffset;
-  y += imgYOffset;
+  int16_t x = (TFT_WIDTH - w) / 2;
+  int16_t y = (imageRows - h) / 2;
 
   uint32_t outputBufferSize = w * 2;
   if (outputBufferSize < rowSize) {
@@ -963,10 +754,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
   if (bitDepth == 1 && monochromeColor >= 0) {
     opaque = 1;
   }
-#ifdef DEBUG_OUTPUT
-  Serial.printf("image w=%d, h=%d, dimming=%d, rowSize=%d, reversed=%d, inputBufferSize=%d, outputBufferSize=%d\n", w, h, dimming, rowSize, reversed, inputBufferSize, outputBufferSize);
-  Serial.printf("bitDepth=%d, opaque=%d, aMask=%04x, aShift=%d\n", bitDepth, opaque, pMaskData->aMask, pMaskData->aShift);
-#endif
   StaticSprite& sprite = getSprite();
   bool leaveBackground = opaque != 0;
   leaveBackground = leaveBackground || (w == TFT_WIDTH && h == TFT_HEIGHT);
@@ -978,19 +765,12 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
   sprite.setSwapBytes(true);
 
   // 0,0 coordinates are top left
-  int spriteRow = 0;
   // dimColor() takes a uint16_t, so keep -1 meaning 'use the palette'
   int oneBitColor = monochromeColor >= 0 ? dimColor(monochromeColor) : -1;
 
   for (int row = 0; row < h; row++) {
     size_t read = file.read(inputBuffer, inputBufferSize);
     if (read != inputBufferSize) {
-#ifdef DEBUG_OUTPUT
-      Serial.println("Bytes read, bytes asked for:");
-      Serial.print(read);
-      Serial.print(", ");
-      Serial.println(inputBufferSize);
-#endif
       break;
     }
     
@@ -1010,8 +790,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
         int pixel = 0;
 
         switch (bitDepth) {
-          case 32:
-            inputPtr++;
           case 24:
             b = *inputPtr++;
             g = *inputPtr++;
@@ -1035,7 +813,6 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
           case 8:
             c = palette[*inputPtr++];
             b = (c >> 3) & 0x1f; g = (c >> 10) & 0x3f; r = (c >> 19) & 0x1f;
-            // b = c & 0xff; g = (c >> 8) & 0xff; r = (c >> 16) & 0xff;
             break;
           case 4:
             c = palette[(*inputPtr >> ((col & 0x01)?0:4)) & 0x0F];
@@ -1090,7 +867,7 @@ bool TFTs::LoadImageBytesIntoSprite(int16_t w, int16_t h, uint8_t bitDepth, int1
 
     int spriteRow = reversed ? (h-row-1) + y : row + y;
     if (opaque != 0) {
-      sprite.pushImageWithAlpha(x, spriteRow, w, 1, (uint16_t*)outputBuffer, alphaBuffer, 255);
+      sprite.pushRowWithAlpha(x, spriteRow, w, (uint16_t*)outputBuffer, alphaBuffer);
     } else {
       sprite.pushImage(x, spriteRow, w, 1, (uint16_t*)outputBuffer);
     }
@@ -1135,9 +912,6 @@ bool TFTs::LoadImageIntoBuffer(const char* filename) {
 }
 
 TFT_eSprite& TFTs::drawImage(uint8_t digit) {
-#ifdef DEBUG_OUTPUT
-  uint32_t StartTime = millis();
-#endif
   char filename[255];
 
   yield();
@@ -1163,13 +937,8 @@ TFT_eSprite& TFTs::drawImage(uint8_t digit) {
   }
   LoadImageIntoBuffer(filename);
   tint = -1;
-  // }
 
   return getSprite();
-#ifdef DEBUG_OUTPUT
-  Serial.print("img transfer: ");  
-  Serial.println(millis() - StartTime);  
-#endif
 }
 
 

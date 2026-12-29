@@ -3,9 +3,7 @@
 
 #include "GLOBAL_DEFINES.h"
 
-/*
- * `digit`s are as defined in Hardware.h, 0 == seconds ones, 5 == hours tens.
- */
+// Chooses which displays get what is sent to them. Digits are numbered as in GLOBAL_DEFINES.h.
 class ChipSelect {
 public:
   ChipSelect() : digits_map(all_off) {}
@@ -13,9 +11,7 @@ public:
   void begin();
   void update();
 
-  // These speak the indexes defined in Hardware.h.
-  // So 0 is disabled, 1 is enabled (even though CS is active low, this gets mapped.)
-  // So bit 0 (LSB), is index 0, is SECONDS_ONES
+  // A 1 is enabled, even though CS is active low. Bit 0 is SECONDS_ONES.
   // Translation to what the 74HC595 uses is done in update()
   void setDigitMap(uint8_t map, bool update_=true)   { digits_map = map; if (update_) update(); }
   uint8_t getDigitMap()                        { return digits_map; }
@@ -25,12 +21,6 @@ public:
   void setDigit(uint8_t digit, bool update_=true) { setDigitMap(0x01 << digit, update_); }
   void setAll(bool update_=true)                  { setDigitMap(all_on,  update_); }
   void clear(bool update_=true)                   { setDigitMap(all_off, update_); }
-  void setSecondsOnes()                           { setDigit(SECONDS_ONES); }
-  void setSecondsTens()                           { setDigit(SECONDS_TENS); }
-  void setMinutesOnes()                           { setDigit(MINUTES_ONES); }
-  void setMinutesTens()                           { setDigit(MINUTES_TENS); }
-  void setHoursOnes()                             { setDigit(HOURS_ONES); }
-  void setHoursTens()                             { setDigit(HOURS_TENS); }
 
 private:
   uint8_t digits_map;

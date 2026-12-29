@@ -1,11 +1,4 @@
-/*
- * Author: Aljaz Ogrin
- * Project: Alternative firmware for EleksTube IPS clock
- * Hardware: ESP32
- * File description: Hardware Global configuration for the complete project
- * Should only need editing for a new version of the clock
- * User defines are located in "USER_DEFINES.h"
- */
+// The NovelLife clock's hardware: an ESP32 with six displays, six LEDs and six buttons
 
 #ifndef GLOBAL_DEFINES_H_
 #define GLOBAL_DEFINES_H_
@@ -13,9 +6,13 @@
 #include <stdint.h>
 #include <Arduino.h>
 
+// How it introduces itself. FIRMWARE_VERSION comes from version.py.
+#define FIRMWARE_NAME "NovelLife Replacement Firmware"
+#define DEVICE_NAME "IPS Clock"
+
 // ************ Hardware definitions *********************
 
-// Common indexing scheme, used to identify the digit
+// The displays, from right to left
 #define NUM_DIGITS   (6)
   #define SECONDS_ONES (0)
   #define SECONDS_TENS (1)
@@ -23,13 +20,6 @@
   #define MINUTES_TENS (3)
   #define HOURS_ONES   (4)
   #define HOURS_TENS   (5)
-
-#define SECONDS_ONES_MAP (0x01 << SECONDS_ONES)
-#define SECONDS_TENS_MAP (0x01 << SECONDS_TENS)
-#define MINUTES_ONES_MAP (0x01 << MINUTES_ONES)
-#define MINUTES_TENS_MAP (0x01 << MINUTES_TENS)
-#define HOURS_ONES_MAP   (0x01 << HOURS_ONES)
-#define HOURS_TENS_MAP   (0x01 << HOURS_TENS)
 
   // WS2812 (or compatible) LEDs on the back of the display modules.
   #define BACKLIGHTS_PIN (12)

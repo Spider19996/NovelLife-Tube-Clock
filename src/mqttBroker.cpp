@@ -13,6 +13,8 @@
 #include "mqttBroker.h"
 #include "IPSClock.h"
 #include "weather.h"
+#include "ImageUnpacker.h"
+#include "GLOBAL_DEFINES.h"
 
 extern AsyncWiFiManager *wifiManager;
 extern CompositeConfigItem rootConfig;
@@ -21,10 +23,9 @@ extern ScreenSaver *screenSaver;
 extern IPSClock *ipsClock;
 extern bool matrixShowing();
 extern void broadcastUpdate(const BaseConfigItem&);
-extern void broadcastUpdate(String msg);
+extern void broadcastValues(const String &values);
 extern void requestMqttPublish();
 extern void requestMqttDiscovery();
-extern IRAMPtrArray<const char*> manifest;
 extern SemaphoreHandle_t memMutex;
 
 IRAMPtrArray<const char*> MQTTBroker::displayStates {
@@ -45,6 +46,7 @@ enum SettingType { NUMBER, SELECT, SWITCH };
 struct Setting {
     SettingType type;
     const char *item;       // Also the entity's object id
+    // These three are for its entity, if it has one
     const char *group;      // The config group the item is in, see configSetRoot in main.cpp
     const char *name;
     const char *icon;
@@ -58,11 +60,11 @@ struct Setting {
 // Home Assistant lists entities by name, so the names of those that belong together start the same.
 // Const so it lives in flash, DRAM is full
 static const Setting settings[] = {
-    { SELECT, "led_pattern", "leds", "LED Pattern", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, ledPatterns },
+    { SELECT, "led_pattern", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 0, 0, ledPatterns },
     // Used by the Constant, Pulse and Breath patterns. Rainbow and Aurora cycle through the hues.
-    { NUMBER, "led_hue", "leds", "LED Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "led_saturation", "leds", "LED Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "led_value", "leds", "LED Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "led_hue", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "led_saturation", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "led_value", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
     // Used by the Rainbow, Pulse, Breath and Aurora patterns
     { NUMBER, "breath_per_min", "leds", "LEDs Speed", "mdi:speedometer", MQTTBroker::CONFIGURATION, 1, 20 },
     // Used by the Aurora pattern
@@ -72,24 +74,24 @@ static const Setting settings[] = {
     { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", MQTTBroker::CONFIGURATION, 0, 120 },
 
     // The matrix animation, shown by the screen saver
-    { NUMBER, "matrix_hue", "matrix", "Matrix Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, MQTTBroker::NO_ENTITY },
+    { NUMBER, "matrix_hue", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "matrix_saturation", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "matrix_value", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { SWITCH, "matrix_hue_cycling", 0, 0, 0, MQTTBroker::NO_ENTITY },
     { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::CONFIGURATION, 1, 1200, "s" },
     { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::CONFIGURATION, 1, 50, "fps" },
 
-    { SELECT, "face_tint", "face_color", "Clock Face Color", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, faceTints },
-    { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "face_value", "face_color", "Clock Face Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { SELECT, "face_tint", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 0, 0, faceTints },
+    { NUMBER, "face_hue", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "face_saturation", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "face_value", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
     // Seconds on each of time, date and weather, 0 stays on one
     { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", MQTTBroker::CONFIGURATION, 0, 240, "s" },
 
     // The color of the weather's text and monochrome icons
-    { NUMBER, "weather_hue", "weather", "Weather Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "weather_saturation", "weather", "Weather Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "weather_value", "weather", "Weather Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 }
+    { NUMBER, "weather_hue", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "weather_saturation", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 },
+    { NUMBER, "weather_value", 0, 0, 0, MQTTBroker::NO_ENTITY, 0, 255 }
 };
 
 // The directories under /ips whose files can be chosen over MQTT, and the config item that selects one of them
@@ -98,12 +100,11 @@ struct FileSet {
     const char *item;
     const char *name;
     const char *icon;
-    MQTTBroker::EntityGroup entity;
 };
 
 static const FileSet fileSets[] = {
-    { "faces", "clock_face", "Clock Face", "mdi:clock-digital", MQTTBroker::CONTROLS },
-    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::CONTROLS }
+    { "faces", "clock_face", "Clock Face", "mdi:clock-digital" },
+    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy" }
 };
 
 // The last of the Clock light's effects, which are the face's colors otherwise. A light has no button to put it on.
@@ -119,17 +120,18 @@ static const FileSet *findFileSet(const String &dir) {
     return 0;
 }
 
-// Reads a light's "hue,saturation" from Home Assistant, such as "120.5,80", as sscanf's "%f,%f" did. sscanf
-// would bring in 10 KB of the C library that only it uses, to read floats. strtod is in the firmware anyway.
-static bool readHueSaturation(const char *message, float &hue, float &saturation) {
+// Reads a light's "hue,saturation" from Home Assistant, such as "120.5,80", which are up to 360 and 100, as
+// the clock's 0 to 255. Not with sscanf, which would bring in 10 KB of the C library that only it uses, to
+// read floats. strtod is in the firmware anyway.
+static bool readHueSaturation(const char *message, int &hue, int &saturation) {
     char *end;
-    hue = strtod(message, &end);
+    hue = lround(strtod(message, &end) * 255 / 360);
     if (end == message || *end != ',') {
         return false;
     }
 
     const char *rest = end + 1;
-    saturation = strtod(rest, &end);
+    saturation = lround(strtod(rest, &end) * 255 / 100);
     return end != rest;
 }
 
@@ -196,115 +198,101 @@ void MQTTBroker::onDisconnect(AsyncMqttClientDisconnectReason reason)
 
 void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length)
 {
-	uint8_t mqttMessageBuffer[32];
+	char message[32];
 
-		// payload is bigger then max: return chunked
-	if (total_length >= sizeof(mqttMessageBuffer)) {
+	if (total_length >= sizeof(message)) {
 		Serial.printf("MQTT message too large (%d): topic=%s\n", total_length, topic);	// payload isn't null terminated
 		return;
 	}
 
-	// add data and dispatch when done
-	memcpy(&mqttMessageBuffer[index], payload, length);
+	// It can come in pieces
+	memcpy(&message[index], payload, length);
 	if (index + length == total_length) {
-		// message is complete here
-		mqttMessageBuffer[total_length] = 0;
-
-        /*
-         e.g. home = "/fred"
-         topic = "/fred/topic"
-         topicIndex = 5
-         */
-        int topicIndex = strlen(home);
-        if (strcmp(topic, "homeassistant/status") == 0) {
-            if (strcmp("online", (const char*)mqttMessageBuffer) == 0) {
-                Serial.println("HA online");
-                requestMqttDiscovery();
-            }
-        } else if (strcmp(topic + topicIndex, powerTopic + 1) == 0) {
-            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
-                ipsClock->setPower(false);
-            } else {
-                screenSaver->reset();
-                ipsClock->setPower(true);
-            }
-        } else if (strcmp(topic + topicIndex, ledsStateTopic + 1) == 0) {
-            bool on = strcmp((const char*)mqttMessageBuffer, "OFF") != 0;
-            if (on) {
-                ipsClock->switchLEDsOn();   // In case a button switched them off
-            }
-            if (on != (Backlights::getLEDPattern().value != Backlights::dark)) {
-                setConfigItem(Backlights::getLEDPattern(), String(on ? Backlights::lastPattern : (byte)Backlights::dark).c_str());
-            }
-        } else if (strcmp(topic + topicIndex, ledsHSTopic + 1) == 0) {
-            float hue, sat;
-
-            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
-                setConfigNumber(Backlights::getLEDHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
-                setConfigNumber(Backlights::getLEDSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
-                // Rainbow and Aurora go through every hue, so they wouldn't show it
-                byte pattern = Backlights::getLEDPattern().value;
-                if (pattern != Backlights::pulse && pattern != Backlights::breath && pattern != Backlights::constant) {
-                    setConfigItem(Backlights::getLEDPattern(), String((int)Backlights::constant).c_str());
-                }
-            }
-        } else if (strcmp(topic + topicIndex, faceHSTopic + 1) == 0) {
-            float hue, sat;
-
-            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
-                // White is the face as it is. A light has no other way to say that.
-                bool white = sat < 1;
-                if (!white) {
-                    setConfigNumber(IPSClock::getFaceHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
-                    setConfigNumber(IPSClock::getFaceSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
-                }
-                setConfigItem(IPSClock::getFaceTint(), String((int)(white ? IPSClock::ORIGINAL : IPSClock::ONE_COLOR)).c_str());
-            }
-        } else if (strcmp(topic + topicIndex, matrixStateTopic + 1) == 0) {
-            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) {
-                screenSaver->reset();
-            } else if (!ipsClock->isPoweredOff()) {
-                screenSaver->start();
-            }
-        } else if (strcmp(topic + topicIndex, matrixHSTopic + 1) == 0) {
-            float hue, sat;
-
-            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
-                // Or it would go straight on to other colors
-                setConfigItem(DigitalRainAnimation::getMatrixHueCycling(), "false");
-                setConfigNumber(DigitalRainAnimation::getMatrixHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
-                setConfigNumber(DigitalRainAnimation::getMatrixSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
-            }
-        } else if (strcmp(topic + topicIndex, screenSaverTopic + 1) == 0) {
-            if (strcmp((const char*)mqttMessageBuffer, "OFF") == 0) { 
-                screenSaver->reset();
-            } else {
-                screenSaver->start();
-            }
-        } else if (strcmp(topic + topicIndex, brightnessTopic + 1) == 0) {
-            setConfigNumber(IPSClock::getBrightnessConfig(), (const char*)mqttMessageBuffer, 10, 255);
-        } else if (strcmp(topic + topicIndex, displayTopic + 1) == 0) {
-            setConfigNumber(IPSClock::getTimeOrDate(), (const char*)mqttMessageBuffer, IPSClock::TIME, IPSClock::WEATHER);
-        } else if (strcmp(topic + topicIndex, weatherHSTopic + 1) == 0) {
-            float hue, sat;
-
-            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
-                setConfigNumber(Weather::getWeatherHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
-                setConfigNumber(Weather::getWeatherSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
-            }
-        } else if (strcmp(topic + topicIndex, restartTopic + 1) == 0
-                || (strcmp(topic + topicIndex, faceTintTopic + 1) == 0 && strcmp((const char*)mqttMessageBuffer, restartEffect) == 0)) {
-            // A retained restart message would be redelivered on every connect, causing a reboot loop
-            if (!properties.retain) {
-                config.commit();
-                ESP.restart();
-            }
-        } else {
-            setSetting(topic + topicIndex, (const char*)mqttMessageBuffer);
-        }
+		message[total_length] = 0;
+		handleMessage(topic, message, properties.retain);
 	}
 
-    requestMqttPublish();
+	requestMqttPublish();
+}
+
+void MQTTBroker::handleMessage(const char *topic, const char *message, bool retained) {
+    if (strcmp(topic, "homeassistant/status") == 0) {
+        if (strcmp(message, "online") == 0) {
+            Serial.println("HA online");
+            requestMqttDiscovery();
+        }
+        return;
+    }
+
+    // The topics here start with ~, which stands for home
+    const char *subtopic = topic + strlen(home);
+    auto isFor = [subtopic](const char *name) { return strcmp(subtopic, name + 1) == 0; };
+    bool on = strcmp(message, "OFF") != 0;
+    int hue, sat;
+
+    if (isFor(powerTopic)) {
+        if (on) {
+            screenSaver->reset();
+        }
+        ipsClock->setPower(on);
+    } else if (isFor(ledsStateTopic)) {
+        if (on) {
+            ipsClock->switchLEDsOn();   // In case a button switched them off
+        }
+        if (on != (Backlights::getLEDPattern().value != Backlights::dark)) {
+            setConfigItem(Backlights::getLEDPattern(), String(on ? Backlights::lastPattern : (byte)Backlights::dark).c_str());
+        }
+    } else if (isFor(ledsHSTopic)) {
+        if (readHueSaturation(message, hue, sat)) {
+            setConfigNumber(Backlights::getLEDHue(), hue, 0, 255);
+            setConfigNumber(Backlights::getLEDSaturation(), sat, 0, 255);
+            // Rainbow and Aurora go through every hue, so they wouldn't show it
+            byte pattern = Backlights::getLEDPattern().value;
+            if (pattern != Backlights::pulse && pattern != Backlights::breath && pattern != Backlights::constant) {
+                setConfigItem(Backlights::getLEDPattern(), String((int)Backlights::constant).c_str());
+            }
+        }
+    } else if (isFor(faceHSTopic)) {
+        if (readHueSaturation(message, hue, sat)) {
+            // White is the face as it is. A light has no other way to say that.
+            bool white = sat < 3;
+            if (!white) {
+                setConfigNumber(IPSClock::getFaceHue(), hue, 0, 255);
+                setConfigNumber(IPSClock::getFaceSaturation(), sat, 0, 255);
+            }
+            setConfigItem(IPSClock::getFaceTint(), String((int)(white ? IPSClock::ORIGINAL : IPSClock::ONE_COLOR)).c_str());
+        }
+    } else if (isFor(matrixHSTopic)) {
+        if (readHueSaturation(message, hue, sat)) {
+            // Or it would go straight on to other colors
+            setConfigItem(DigitalRainAnimation::getMatrixHueCycling(), "false");
+            setConfigNumber(DigitalRainAnimation::getMatrixHue(), hue, 0, 255);
+            setConfigNumber(DigitalRainAnimation::getMatrixSaturation(), sat, 0, 255);
+        }
+    } else if (isFor(weatherHSTopic)) {
+        if (readHueSaturation(message, hue, sat)) {
+            setConfigNumber(Weather::getWeatherHue(), hue, 0, 255);
+            setConfigNumber(Weather::getWeatherSaturation(), sat, 0, 255);
+        }
+    } else if (isFor(matrixStateTopic) || isFor(screenSaverTopic)) {
+        if (!on) {
+            screenSaver->reset();
+        } else if (isFor(screenSaverTopic) || !ipsClock->isPoweredOff()) {
+            screenSaver->start();
+        }
+    } else if (isFor(brightnessTopic)) {
+        setConfigNumber(IPSClock::getBrightnessConfig(), atoi(message), 10, 255);
+    } else if (isFor(displayTopic)) {
+        setConfigNumber(IPSClock::getTimeOrDate(), atoi(message), IPSClock::TIME, IPSClock::WEATHER);
+    } else if (isFor(restartTopic) || (isFor(faceTintTopic) && strcmp(message, restartEffect) == 0)) {
+        // A retained restart message would be redelivered on every connect, causing a reboot loop
+        if (!retained) {
+            config.commit();
+            ESP.restart();
+        }
+    } else {
+        setSetting(subtopic, message);
+    }
 }
 
 // Same as a change from the web UI
@@ -316,8 +304,8 @@ void MQTTBroker::setConfigItem(BaseConfigItem &item, const char *value) {
 }
 
 // Keeps the number in range like the web UI does, the rest of the clock assumes it is
-void MQTTBroker::setConfigNumber(BaseConfigItem &item, const char *value, int min, int max) {
-    setConfigItem(item, String(constrain(atoi(value), min, max)).c_str());
+void MQTTBroker::setConfigNumber(BaseConfigItem &item, int value, int min, int max) {
+    setConfigItem(item, String(constrain(value, min, max)).c_str());
 }
 
 // A whole number, without anything after it
@@ -393,7 +381,7 @@ void MQTTBroker::setSetting(const char *topic, const char *value) {
                 if (setting.type == SELECT) {
                     for (max = 0; setting.options[max + 1] != 0; max++);
                 }
-                setConfigNumber(*item, value, setting.min, max);
+                setConfigNumber(*item, atoi(value), setting.min, max);
             }
             return;
         }
@@ -417,7 +405,7 @@ String MQTTBroker::statusJSON() {
 }
 
 void MQTTBroker::broadcastStatus() {
-    broadcastUpdate("{\"type\":\"sv.update\",\"value\":{" + statusJSON() + "}}");
+    broadcastValues(statusJSON());
 }
 
 bool MQTTBroker::init(const String& id) {
@@ -540,17 +528,11 @@ bool MQTTBroker::sendHADiscoveryMessage() {
 
     JsonDocument doc;
 
-    doc["name"] = "LEDs";
-    doc["icon"] = "mdi:television-ambient-light";
+    describeLight(doc, "LEDs", "mdi:television-ambient-light", "leds", "led");
     doc["cmd_t"] = ledsStateTopic;
     doc["stat_t"] = volatileStateTopic;
     doc["stat_val_tpl"] = "{{value_json.leds}}";
-    doc["bri_stat_t"] = persistentStateTopic;
-    doc["bri_cmd_t"] = "~/set/led_value";
-    doc["bri_val_tpl"] = "{{value_json.leds.led_value}}";
-    doc["hs_stat_t"] = persistentStateTopic;
     doc["hs_cmd_t"] = ledsHSTopic;
-    doc["hs_val_tpl"] = "{{value_json.leds.led_hue * 360 / 255}},{{value_json.leds.led_saturation * 100 / 255}}";
     doc["fx_stat_t"] = persistentStateTopic;
     doc["fx_cmd_t"] = "~/set/led_pattern";
     String names;
@@ -568,22 +550,13 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     doc["fx_val_tpl"] = String("{{ [") + names + "][value_json.leds.led_pattern] }}";
     doc["fx_cmd_tpl"] = String("{{ {") + values + "}[value] }}";
 
-    if (!isShown(CONTROLS)) {
-        doc.clear();
-    }
-    publishDiscovery("light", "leds", doc);
+    publishControl("light", "leds", doc);
 
-    doc["name"] = "Matrix";
-    doc["icon"] = "mdi:matrix";
+    describeLight(doc, "Matrix", "mdi:matrix", "matrix", "matrix");
     doc["cmd_t"] = matrixStateTopic;
     doc["stat_t"] = volatileStateTopic;
     doc["stat_val_tpl"] = "{{value_json.matrix}}";
-    doc["bri_stat_t"] = persistentStateTopic;
-    doc["bri_cmd_t"] = "~/set/matrix_value";
-    doc["bri_val_tpl"] = "{{value_json.matrix.matrix_value}}";
-    doc["hs_stat_t"] = persistentStateTopic;
     doc["hs_cmd_t"] = matrixHSTopic;
-    doc["hs_val_tpl"] = "{{value_json.matrix.matrix_hue * 360 / 255}},{{value_json.matrix.matrix_saturation * 100 / 255}}";
     doc["fx_stat_t"] = persistentStateTopic;
     doc["fx_cmd_t"] = "~/set/matrix_hue_cycling";
     doc["fx_val_tpl"] = "{{ 'Color Cycle' if value_json.matrix.matrix_hue_cycling else 'One Color' }}";
@@ -592,28 +565,16 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     matrixArray.add("One Color");
     matrixArray.add("Color Cycle");
 
-    if (!isShown(CONTROLS)) {
-        doc.clear();
-    }
-    publishDiscovery("light", "matrix", doc);
+    publishControl("light", "matrix", doc);
 
     // Always on, as it only has a color. Switching it off does nothing but send this state again.
-    doc["name"] = "Weather Color";
-    doc["icon"] = "mdi:palette";
+    describeLight(doc, "Weather Color", "mdi:palette", "weather", "weather");
     doc["cmd_t"] = "~/set/weather_state";
     doc["stat_t"] = persistentStateTopic;
     doc["stat_val_tpl"] = "ON";
-    doc["bri_stat_t"] = persistentStateTopic;
-    doc["bri_cmd_t"] = "~/set/weather_value";
-    doc["bri_val_tpl"] = "{{value_json.weather.weather_value}}";
-    doc["hs_stat_t"] = persistentStateTopic;
     doc["hs_cmd_t"] = weatherHSTopic;
-    doc["hs_val_tpl"] = "{{value_json.weather.weather_hue * 360 / 255}},{{value_json.weather.weather_saturation * 100 / 255}}";
 
-    if (!isShown(CONTROLS)) {
-        doc.clear();
-    }
-    publishDiscovery("light", "weather", doc);
+    publishControl("light", "weather", doc);
 
     doc["name"] = "Display Content";
     doc["icon"] = "mdi:view-carousel-outline";
@@ -628,10 +589,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
         optArray.add(displayStates[i]);
     }
 
-    if (!isShown(CONTROLS)) {
-        doc.clear();
-    }
-    publishDiscovery("select", "display", doc);
+    publishControl("select", "display", doc);
 
     sendClockDiscovery(doc);
 
@@ -664,9 +622,26 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     return true;
 }
 
-void MQTTBroker::removeEntity(const char *component, const char *objectId) {
-    JsonDocument empty;
-    publishDiscovery(component, objectId, empty);
+// For an entity that's one of the CONTROLS, which is removed if they aren't shown
+void MQTTBroker::publishControl(const char *component, const char *objectId, JsonDocument &doc) {
+    if (!isShown(CONTROLS)) {
+        doc.clear();
+    }
+    publishDiscovery(component, objectId, doc);
+}
+
+// The parts that the lights for a color have in common. Its settings are <prefix>_hue, <prefix>_saturation and
+// <prefix>_value, in the config group.
+void MQTTBroker::describeLight(JsonDocument &doc, const char *name, const char *icon, const String &group, const String &prefix) {
+    String value = "{{value_json." + group + "." + prefix;
+
+    doc["name"] = name;
+    doc["icon"] = icon;
+    doc["bri_stat_t"] = persistentStateTopic;
+    doc["bri_cmd_t"] = "~/set/" + prefix + "_value";
+    doc["bri_val_tpl"] = value + "_value}}";
+    doc["hs_stat_t"] = persistentStateTopic;
+    doc["hs_val_tpl"] = value + "_hue * 360 / 255}}," + value + "_saturation * 100 / 255}}";
 }
 
 // The settings with an entity are all numbers, the others are part of a light
@@ -723,10 +698,7 @@ void MQTTBroker::sendClockDiscovery(JsonDocument &doc) {
     // White unless it's in one color, see onMessage()
     doc["hs_val_tpl"] = "{% set c = value_json.face_color %}{% if c.face_tint == 1 %}{{c.face_hue * 360 / 255}},{{c.face_saturation * 100 / 255}}{% else %}0,0{% endif %}";
 
-    if (!isShown(CONTROLS)) {
-        doc.clear();
-    }
-    publishDiscovery("light", "clock", doc);
+    publishControl("light", "clock", doc);
 }
 
 /*
@@ -742,23 +714,8 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
 
     JsonDocument doc;
 
-    if (!isShown(fileSet->entity)) {
-        removeEntity("select", fileSet->item);
-        return;
-    }
-
     JsonArray optArray = doc["options"].to<JsonArray>();
-
-    String dirName = "/ips/" + dir;
-    fs::File dirFile = LittleFS.open(dirName);
-    String name = dirFile.getNextFileName();
-    while (name.length() > 0) {
-        if (name.endsWith(".tar.gz")) {
-            optArray.add(name.substring(dirName.length() + 1, name.length() - 7));
-        }
-        name = dirFile.getNextFileName();
-    }
-    dirFile.close();
+    ImageUnpacker::forEachSet("/ips/" + dir, [&optArray](const String &name, const String &path) { optArray.add(name); });
 
     if (optArray.size() > 0) {
         doc["name"] = fileSet->name;
@@ -771,29 +728,29 @@ void MQTTBroker::sendFileDiscovery(const String& dir) {
         doc.clear();
     }
 
-    publishDiscovery("select", fileSet->item, doc);
+    publishControl("select", fileSet->item, doc);
 }
 
 /*
  * Adds the fields every entity shares to doc, publishes it as the entity's discovery message
  * and clears doc ready for the next entity. An empty doc removes the entity.
  */
-void MQTTBroker::publishDiscovery(const char *component, const char *objectId, JsonDocument &doc, const char *uniqueId) {
+void MQTTBroker::publishDiscovery(const char *component, const char *objectId, JsonDocument &doc) {
     char discoveryTopic[128];
     sprintf(discoveryTopic, "homeassistant/%s/%s/%s/config", component, id.c_str(), objectId);
 
     String payload;
     if (doc.size() > 0) {
         doc["~"] = home;
-        doc["unique_id"] = String(uniqueId != 0 ? uniqueId : objectId) + id;
+        doc["unique_id"] = String(objectId) + id;
         doc["dev"]["identifiers"][0] = WiFi.macAddress();
         // Home Assistant only needs the device details once, the rest just say which device they belong to
         if (!deviceDescribed) {
             deviceDescribed = true;
             doc["dev"]["configuration_url"] = "http://" + WiFi.localIP().toString() + "/";
-            doc["dev"]["name"] = manifest[3];
-            doc["dev"]["model"] = manifest[0];
-            doc["dev"]["sw_version"] = manifest[1];
+            doc["dev"]["name"] = DEVICE_NAME;
+            doc["dev"]["model"] = FIRMWARE_NAME;
+            doc["dev"]["sw_version"] = FIRMWARE_VERSION;
         }
 
         serializeJson(doc, payload);

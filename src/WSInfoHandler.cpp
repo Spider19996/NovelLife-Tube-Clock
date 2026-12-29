@@ -1,6 +1,4 @@
 #include <WSInfoHandler.h>
-// #include <Uptime.h>
-#include <ArduinoJson.h>
 #include <AsyncWebSocket.h>
 extern "C" {
 #include "esp_ota_ops.h"
@@ -10,52 +8,44 @@ extern "C" {
 
 String sizeText(size_t bytes);	// main.cpp
 
-static uint32_t sketchSize(sketchSize_t response) {
-    // Verifying the image reads and hashes all of it, which takes a while,
-    // and the running image can't change until the next restart
-    static uint32_t imageLen = 0;
-    static uint32_t partitionSize = 0;
+// The running firmware's size, and the size of its partition
+static void sketchSize(uint32_t &size, uint32_t &available) {
+	// Verifying the image reads and hashes all of it, which takes a while,
+	// and the running image can't change until the next restart
+	static uint32_t imageSize = 0;
+	static uint32_t partitionSize = 0;
 
-    if (partitionSize == 0) {
-        esp_image_metadata_t data;
-        const esp_partition_t *running = esp_ota_get_running_partition();
-        if (!running) return 0;
-        const esp_partition_pos_t running_pos  = {
-            .offset = running->address,
-            .size = running->size,
-        };
-        data.start_addr = running_pos.offset;
-        esp_image_verify(ESP_IMAGE_VERIFY, &running_pos, &data);
-        imageLen = data.image_len;
-        partitionSize = running_pos.size;
-    }
+	const esp_partition_t *running = esp_ota_get_running_partition();
+	if (partitionSize == 0 && running) {
+		esp_image_metadata_t data;
+		const esp_partition_pos_t position = {
+			.offset = running->address,
+			.size = running->size,
+		};
+		data.start_addr = position.offset;
+		esp_image_verify(ESP_IMAGE_VERIFY, &position, &data);
+		imageSize = data.image_len;
+		partitionSize = position.size;
+	}
 
-    if (response) {
-        return partitionSize - imageLen;
-    } else {
-        return imageLen;
-    }
+	size = imageSize;
+	available = partitionSize;
 }
-    
+
 void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
-	cbFunc();
-
-	// static Uptime uptime;
 	JsonDocument doc;
-	JsonObject root = doc.to<JsonObject>();
+	doc["type"] = "sv.init.info";
+	JsonObject value = doc["value"].to<JsonObject>();
 
-	root["type"] = "sv.init.info";
+	const uint32_t heap = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+	value["esp_free_heap"] = sizeText(heap_caps_get_free_size(heap));
+	value["esp_free_heap_min"] = sizeText(heap_caps_get_minimum_free_size(heap));
+	value["esp_max_alloc_heap"] = sizeText(heap_caps_get_largest_free_block(heap));
 
-	size_t free8bitHeap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-
-	JsonObject value = root["value"].to<JsonObject>();
-
-	value["esp_free_heap"] = sizeText(free8bitHeap);
-	value["esp_free_heap_min"] = sizeText(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-	value["esp_max_alloc_heap"] = sizeText(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-	
-	value["esp_sketch_size"] = sizeText(sketchSize(SKETCH_SIZE_TOTAL));
-	value["esp_sketch_space"] = sizeText(sketchSize(SKETCH_SIZE_FREE));
+	uint32_t size, available;
+	sketchSize(size, available);
+	value["esp_sketch_size"] = sizeText(size);
+	value["esp_sketch_space"] = sizeText(available - size);
 
 	value["wifi_ip_address"] = WiFi.localIP().toString();
 	value["wifi_mac_address"] = WiFi.macAddress();
@@ -63,35 +53,10 @@ void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
 	if (WiFi.isConnected()) {
 		value["wifi_signal"] = String(WiFi.RSSI()) + " dBm";
 	}
-	value["wifi_ap_ssid"] = ssid;
-	value["mqtt_id"] = mqttId;
-	value["hostname"] = hostname;
-	value["software_revision"] = revision;
-	value["description"] = description;
 
-    value["fs_size"] = fsSize;
-    value["fs_free"] = fsFree;
-	if (rtcState.length() > 0) {
-		value["rtc_state"] = rtcState;
-	}
-	value["up_time"] = uptime;
-	value["sync_time"] = lastUpdateTime;
-	value["sync_failed_msg"] = lastFailedMessage;
-	value["sync_failed_cnt"] = failedCount;
+	addValues(value);
 
-	String serializedJSON;
-
-	for (JsonPair kv : value) {
-		if (kv.value().is<const char*>()) {
-			String s = kv.value().as<const char*>();
-			if (s.indexOf('\'') != -1) {
-				s.replace("'", "\u2019");
-				kv.value().set(s);
-			}
-		}
-	}
-	serializeJson(root, serializedJSON);
-	client->text(serializedJSON);
+	String json;
+	serializeJson(doc, json);
+	client->text(json);
 }
-
-

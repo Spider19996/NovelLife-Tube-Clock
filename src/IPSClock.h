@@ -6,7 +6,6 @@
 
 #include "ClockTimer.h"
 #include "ImageUnpacker.h"
-#include "IRAMPtrArray.h"
 
 class IPSClock {
 public:
@@ -57,8 +56,6 @@ public:
     void switchLEDsOn() { ledsOff = false; }
     bool ledsOn() { return !ledsOff; }
 private:
-    static IRAMPtrArray<const char*> digitToName;
-
     ClockTimer::Timer displayTimer;
     String oldClockFace;
     bool reloadFace = false;

@@ -7,18 +7,23 @@ extern void broadcastUpdate(const BaseConfigItem& item);
 extern void broadcastFSChange();
 extern void requestMqttPublish();
 
-IRAMPtrArray<const char*> IPSClock::digitToName {
-    "0",
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9"
-};
+static const char *const digitToName[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+
+// Shows a number of two digits. The digit for the tens is the one after the digit for the ones.
+static void showNumber(uint8_t onesDigit, uint8_t number, bool leadingZero = true) {
+    tfts->setDigit(onesDigit, digitToName[number % 10]);
+    tfts->setDigit(onesDigit + 1, number < 10 && !leadingZero ? "space" : digitToName[number / 10]);
+}
+
+// The image for a character of the user's own text, see setCustomData()
+static const char *customImage(char c) {
+    switch (c) {
+        case ':': return "colon";
+        case 'a': return "am";
+        case 'p': return "pm";
+        default: return c >= '0' && c <= '9' ? digitToName[c - '0'] : "space";
+    }
+}
 
 // The color last used with each clock face, in flash of its own as there can be any number of faces
 static const char *const faceColorsName = "face_colors";
@@ -186,104 +191,34 @@ void IPSClock::loop() {
 
         tfts->claim();
         tfts->setDimming(getBrightnessConfig());
-        tfts->setImageJustification(TFTs::MIDDLE_CENTER);
-        tfts->setBox(tfts->width(), tfts->height());
+        tfts->setImageRows(TFT_HEIGHT);
         tfts->checkStatus();
         tfts->enableAllDisplays();
-        // tfts->invalidateAllDigits();
 
-        // Display custom data if available: 
-        uint8_t customDataLength = getCustomData().value.length();
         startFaceTint(now);
-        if (customDataLength > 0) {
-            for (uint8_t i = 0; i < NUM_DIGITS; i++) {
-                char name[10];
-                // no letter found for this digit -> use space
-                if (i >= customDataLength) {
-                    strcpy(name, "space");
-                }
-                else 
-                {
-                    char value = getCustomData().value[i];
-                    if (value == '_' or value == ' ') {
-                        strcpy(name, "space");
-                    } else if (value == ':') {
-                        strcpy(name, "colon");
-                    } else if (value == 'a') {
-                        strcpy(name, "am");
-                    } else if (value == 'p') {
-                        strcpy(name, "pm"); 
-                    } else if (value >= '0' && value <= '9') {
-                        name[0] = value;
-                        name[1] = 0;
-                    } 
-                    // not a digit colon or space -> show as space
-                    else {
-                        strcpy(name, "space");
-                    }
-
-                }
-                uint8_t DIGITS[NUM_DIGITS] = {
-                    HOURS_TENS,
-                    HOURS_ONES,
-                    MINUTES_TENS,
-                    MINUTES_ONES,
-                    SECONDS_TENS,
-                    SECONDS_ONES
-                };
-                tfts->setDigit(DIGITS[i], name, TFTs::yes);
+        const String &customData = getCustomData().value;
+        if (customData.length() > 0) {
+            for (uint8_t i = 0; i < NUM_DIGITS; i++) {  // From the left, which is the highest digit
+                tfts->setDigit(HOURS_TENS - i, customImage(i < customData.length() ? customData[i] : ' '));
             }
-        }
-        // Display time: 
-        else if (getTimeOrDate().value == TIME) {
-            uint8_t hour = now.tm_hour;
-
-            // refresh starting on seconds
+        } else if (getTimeOrDate().value == TIME) {
             if (getFourDigitDisplay() == SIX) {
-                tfts->setDigit(SECONDS_ONES, digitToName[now.tm_sec % 10], TFTs::yes);
-                tfts->setDigit(SECONDS_TENS, digitToName[now.tm_sec / 10], TFTs::yes);
-                tfts->setDigit(MINUTES_ONES, digitToName[now.tm_min % 10], TFTs::yes);
-                tfts->setDigit(MINUTES_TENS, digitToName[now.tm_min / 10], TFTs::yes);
+                showNumber(SECONDS_ONES, now.tm_sec);
+                showNumber(MINUTES_ONES, now.tm_min);
             } else {
-                tfts->setDigit(SECONDS_TENS, digitToName[now.tm_min % 10], TFTs::yes);
-                tfts->setDigit(MINUTES_ONES, digitToName[now.tm_min / 10], TFTs::yes);
-                if (now.tm_sec % 2 == 0) {
-                    tfts->setDigit(MINUTES_TENS, "space", TFTs::yes);
-                } else {
-                    tfts->setDigit(MINUTES_TENS, "colon", TFTs::yes);
-                }
+                showNumber(SECONDS_TENS, now.tm_min);
+                tfts->setDigit(MINUTES_TENS, now.tm_sec % 2 == 0 ? "space" : "colon");
             }
 
+            uint8_t hour = now.tm_hour;
             if (getHourFormat()) {  // true = 12 hour display
-                if (now.tm_hour > 12) {
-                    hour = now.tm_hour - 12;
-                } else if (now.tm_hour == 0) {
-                    hour = 12;
-                }
+                hour = hour % 12 == 0 ? 12 : hour % 12;
             }
-
-            tfts->setDigit(HOURS_ONES, digitToName[hour % 10], TFTs::yes);
-            if (hour < 10 && !getLeadingZero().value) {
-                tfts->setDigit(HOURS_TENS, "space", TFTs::yes);
-            } else {
-                tfts->setDigit(HOURS_TENS, digitToName[hour / 10], TFTs::yes);
-            }
-        } 
-        // Display Date, DD.MM.YY
-        else if (getTimeOrDate().value == DATE) {
-            uint8_t day = now.tm_mday;
-            uint8_t month = now.tm_mon;
-            uint8_t year = now.tm_year;
-
-            // refresh starting on 'seconds'
-            tfts->setDigit(SECONDS_ONES, digitToName[year % 10], TFTs::yes);
-            tfts->setDigit(SECONDS_TENS, digitToName[year / 10], TFTs::yes);
-            tfts->setDigit(MINUTES_ONES, digitToName[month % 10], TFTs::yes);
-            tfts->setDigit(MINUTES_TENS, digitToName[month / 10], TFTs::yes);
-            tfts->setDigit(HOURS_ONES, digitToName[day % 10], TFTs::yes);
-            tfts->setDigit(HOURS_TENS, digitToName[day / 10], TFTs::yes);
-        } else {
-            Serial.println("Bad display state for clock");
+            showNumber(HOURS_ONES, hour, getLeadingZero());
+        } else {    // The date, DD.MM.YY
+            showNumber(SECONDS_ONES, now.tm_year);
+            showNumber(MINUTES_ONES, now.tm_mon);
+            showNumber(HOURS_ONES, now.tm_mday);
         }
         tfts->stopTint();
         tfts->release();

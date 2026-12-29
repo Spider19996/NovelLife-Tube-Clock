@@ -14,11 +14,7 @@ class Button {
 public:
 	enum Event {none, button_clicked, long_press, double_click};
 
-	Button() {
-	}
-
 	bool state();
-	bool clicked();
 	Event getEvent();
 	// A click then waits a moment, in case there's another. Otherwise two are two clicks.
 	void detectDoubleClicks(bool detect) { doubleClicks = detect; }

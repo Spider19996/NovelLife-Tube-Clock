@@ -3,27 +3,15 @@
 
 #include "GLOBAL_DEFINES.h"
 
-/*
- * A simple sub-class of the Adafruit_NeoPixel class, to configure it for
- * the EleksTube-IPS clock, and to add a little functionality.
- * 
- * The good news is, the pixel numbers in the string line up perfectly 
- * with the #defines in Hardware.h, so you can pass SECONDS_ONES directly
- * as the pixel index, no mapping required.
- * 
- * Otherwise, class Backlights behaves exactly as Adafruit_NeoPixel does.
- */
 #include <stdint.h>
 #include <ConfigItem.h>
 #include <NeoPixelBus.h>
 
 #define NUM_LEDS NUM_DIGITS
 
+// The LEDs behind the displays, numbered like the digits in GLOBAL_DEFINES.h
 class Backlights {
 public:
-  Backlights()
-    {}
-
   enum patterns { dark, test, constant, rainbow, pulse, breath, aurora, num_patterns };
 
   static ByteConfigItem& getLEDPattern() { static ByteConfigItem led_pattern("led_pattern", 3); return led_pattern; }
@@ -47,16 +35,12 @@ private:
   NeoGamma<NeoGammaTableMethod> colorGamma;
 
   // Pattern methods
-  void rainbowPattern();
-  void auroraPattern();
+  void huesPattern(uint8_t huePerLed);
   void pulsePattern();
   void breathPattern();
 
-  void fill(uint8_t hue, uint8_t val, uint8_t sat, uint8_t start, uint8_t end);
-  void show();
-  void clear();
-  void setPixelColor(uint8_t digit, uint8_t hue, uint8_t val, uint8_t sat);
-
+  void fill(uint8_t hue, uint8_t sat, uint8_t val);
+  void setPixelColor(uint8_t led, uint8_t hue, uint8_t sat, uint8_t val);
 };
 
 #endif // BACKLIGHTS_H

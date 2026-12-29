@@ -10,6 +10,9 @@ namespace SettingsBackup {
 	// Answers /settings.json
 	void begin(AsyncWebServer &server);
 
+	// Whether text only has characters that every font, form and JSON file can take
+	bool isPrintable(const String &text);
+
 	// The file sets, "faces" and "weather", whose choice a restore changed. They were only
 	// saved, so the clock unpacks them when it starts. Forgets them once asked.
 	String takeChangedFileSets();

@@ -1,6 +1,6 @@
 # MQTT and your own text
 
-Topics start with `clock/<id>`, where `<id>` is the clock's **MQTT ID** from the Info page, such as `A1B2C3elekstubeips`. It doesn't change when you change the hostname.
+Topics start with `clock/<id>`, where `<id>` is the clock's **MQTT ID** from the Info page, such as `A1B2C3novellife`. It doesn't change when you change the hostname.
 
 ## Topics
 

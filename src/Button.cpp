@@ -38,10 +38,6 @@ void Button::dispatchEvent(Event evt) {
 	}
 }
 
-bool Button::clicked() {
-	return Button::getEvent() == Event::button_clicked;
-}
-
 Button::Event Button::getEvent() {
 	// A click means that the button needs to be released within say 0.5s of being pushed,
 	// otherwise it is a press. Problem with this algorithm is that this method needs

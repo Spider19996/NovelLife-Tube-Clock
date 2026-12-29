@@ -16,33 +16,28 @@ void Backlights::begin() {
 }
 
 void Backlights::loop() {
-  //   enum patterns { dark, constant, rainbow, pulse, breath, num_patterns };
-  uint8_t current_pattern = getLEDPattern();
+  uint8_t pattern = getLEDPattern();
 
-  if (current_pattern != dark) {
-    lastPattern = current_pattern;
+  if (pattern != dark) {
+    lastPattern = pattern;
   }
 
-  if (off || current_pattern == dark) {
-    clear();
-    show();
-  }
-  else if (current_pattern == constant) {
-    fill(getLEDHue(), getLEDSaturation(), getLEDValue(), 0, pixels->PixelCount());
-    show();
-  }
-  else if (current_pattern == rainbow) {
-    rainbowPattern();
-  }
-  else if (current_pattern == pulse) {
+  if (off || pattern == dark) {
+    fill(0, 0, 0);
+  } else if (pattern == constant) {
+    fill(getLEDHue(), getLEDSaturation(), getLEDValue());
+  } else if (pattern == rainbow) {
+    huesPattern(256 / NUM_LEDS / 2);  // Half the rainbow at once
+  } else if (pattern == pulse) {
     pulsePattern();
-  }
-  else if (current_pattern == breath) {
+  } else if (pattern == breath) {
     breathPattern();
+  } else if (pattern == aurora) {
+    huesPattern(getHuePerLed());
+  } else {
+    return;
   }
-    else if (current_pattern == aurora) {
-    auroraPattern();
-  }
+  pixels->Show();
 }
 
 void Backlights::pulsePattern() {
@@ -50,9 +45,7 @@ void Backlights::pulsePattern() {
   float valAdjust = 1 + abs(sin(2 * M_PI * millis() / pulse_length_millis)) * 254;
   uint16_t val = valAdjust * getLEDValue().value / 256;
 
-  fill(getLEDHue(), getLEDSaturation(), val, 0, pixels->PixelCount());
-
-  show();
+  fill(getLEDHue(), getLEDSaturation(), val);
 }
 
 void Backlights::breathPattern() {
@@ -62,59 +55,25 @@ void Backlights::breathPattern() {
   float val = (exp(sin(2 * M_PI * millis() / pulse_length_millis)) - 0.36787944f) * 108.0f;
   val = val * getLEDValue().value / 256;
 
-  fill(getLEDHue(), getLEDSaturation(), val, 0, pixels->PixelCount());
-
-  show();
+  fill(getLEDHue(), getLEDSaturation(), val);
 }
 
-void Backlights::rainbowPattern() {
-  const uint16_t hue_per_digit = (256/NUM_DIGITS)/2;
+// Goes through all the hues, each LED huePerLed ahead of the last
+void Backlights::huesPattern(uint8_t huePerLed) {
+  uint8_t hue = millis() / ((21 - getSpeed()) * 10) % 256;
 
-  uint16_t hue = millis()/((21-getSpeed()) * 10) % 256;  
-  
-  uint16_t val = getLEDValue();
-
-  for (uint8_t digit=0; digit < pixels->PixelCount(); digit++) {
-    // Shift the hue for this LED.
-    uint16_t digitHue = (hue + digit*hue_per_digit) % 256;
- 		setPixelColor(digit, digitHue, getLEDSaturation(), val);
-  }
-  show();
-}
-
-void Backlights::auroraPattern()
-{
-  const uint16_t hue_per_led = getHuePerLed().value; //(256/NUM_LEDS)/2;
-
-  uint16_t hue = millis()/((21-getSpeed()) * 10) % 256;  
-  
-  uint16_t val = getLEDValue();
-
-  for (uint8_t digit=0; digit < pixels->PixelCount(); digit++) {
-    // Shift the hue for this LED.
-    uint16_t digitHue = (hue + digit*hue_per_led) % 256;
- 		setPixelColor(digit, digitHue, getLEDSaturation(), val);
-  }
-  show();
-}
-
-void Backlights::fill(byte hue, byte sat, byte val, byte start, byte end) {
-	RgbColor color = HsbColor((byte)(hue)/256.0, (byte)(sat)/256.0, val/256.0);
-
-  for (uint8_t digit=start; digit < end; digit++) {
-		pixels->SetPixelColor(digit, colorGamma.Correct(color));
+  for (uint8_t led = 0; led < NUM_LEDS; led++) {
+    setPixelColor(led, hue + led * huePerLed, getLEDSaturation(), getLEDValue());
   }
 }
 
-void Backlights::clear() {
-  fill(0, 0, 0, 0, pixels->PixelCount());
+void Backlights::fill(uint8_t hue, uint8_t sat, uint8_t val) {
+  for (uint8_t led = 0; led < NUM_LEDS; led++) {
+    setPixelColor(led, hue, sat, val);
+  }
 }
 
-void Backlights::show() {
-  pixels->Show();
-}
-
-void Backlights::setPixelColor(uint8_t digit, uint8_t hue, uint8_t sat, uint8_t val) {
-    RgbColor color = HsbColor((byte)(hue)/256.0, (byte)(sat)/256.0, val/256.0);
-    pixels->SetPixelColor(digit, colorGamma.Correct(color));
+void Backlights::setPixelColor(uint8_t led, uint8_t hue, uint8_t sat, uint8_t val) {
+  RgbColor color = HsbColor(hue / 256.0, sat / 256.0, val / 256.0);
+  pixels->SetPixelColor(led, colorGamma.Correct(color));
 }

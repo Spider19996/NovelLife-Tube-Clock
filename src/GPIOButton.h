@@ -12,23 +12,15 @@
 
 class GPIOButton: public Button {
 public:
-	GPIOButton(int pin, bool pulldown) : pin(pin), pulldown(pulldown) {
-		if (pulldown) {
-			pinMode(pin, INPUT_PULLDOWN);
-		} else {
-			pinMode(pin, INPUT_PULLUP);
-		}
-	}
-
-	GPIOButton(int pin) : pin(pin), pulldown(true) {
-	    pinMode(pin, INPUT);
+	// Low when it's pressed
+	GPIOButton(int pin) : pin(pin) {
+		pinMode(pin, INPUT_PULLUP);
 	}
 
 protected:
 	virtual byte getPinValue();
 
 	int pin;
-	bool pulldown;
 };
 
 #endif /* LIBRARIES_NIXIEMISC_GPIOBUTTON_H_ */
