@@ -26,7 +26,7 @@ public:
     static BooleanConfigItem& getHourFormat() { static BooleanConfigItem hour_format("hour_format", false); return hour_format; }	// 12/24 hour
     static ByteConfigItem& getFourDigitDisplay() { static ByteConfigItem four_digit_display("four_digit_display", FOUR_WITH_WEATHER); return four_digit_display; }	// 6 digits or 4 digits + weather
     static BooleanConfigItem& getLeadingZero() { static BooleanConfigItem leading_zero("leading_zero", true); return leading_zero; }	//
-    static StringConfigItem& getClockFace() { static StringConfigItem clock_face("clock_face", 25, "original"); return clock_face; }	// <clock_face>.tar.gz, max length is 31
+    static StringConfigItem& getClockFace() { static StringConfigItem clock_face("clock_face", 25, "Ice"); return clock_face; }	// <clock_face>.tar.gz, max length is 31
     static StringConfigItem& getTimeZone() { static StringConfigItem time_zone("time_zone", 63, "EST5EDT,M3.2.0,M11.1.0"); return time_zone; }	// POSIX timezone format
     static ByteConfigItem& getBrightnessConfig() { static ByteConfigItem brightness_config("brightness_config", 255); return brightness_config; }
     static StringConfigItem& getCustomData() { static StringConfigItem custom_data("custom_data", 10, ""); return custom_data; }	// Shown instead of the time, see setCustomData()
