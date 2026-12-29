@@ -478,9 +478,14 @@ void MQTTBroker::onFileMessage(const char *path, const uint8_t *payload, size_t 
 
         if (uploadFile) {
             uploadFile.close();
-            LittleFS.remove(fullName);
-            if (!LittleFS.rename(uploadTempFile, fullName)) {
-                fileError = "rename failed";
+            if (!ImageUnpacker::isTarGz(uploadTempFile)) {
+                fileError = "not a .tar.gz file";
+                LittleFS.remove(uploadTempFile);
+            } else {
+                LittleFS.remove(fullName);
+                if (!LittleFS.rename(uploadTempFile, fullName)) {
+                    fileError = "rename failed";
+                }
             }
         } else if (!LittleFS.remove(fullName)) {
             fileError = "file not found";

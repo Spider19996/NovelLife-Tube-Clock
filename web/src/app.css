@@ -17,7 +17,7 @@
 body { margin: 0; padding-bottom: calc(64px + env(safe-area-inset-bottom)); background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent); }
 h1, h2 { margin: 0; font-size: 18px; }
-h2 { padding: 13px 16px; border-bottom: 1px solid var(--line); border-top-left-radius: 11px; box-shadow: inset 3px 0 var(--accent); font-size: 16px; }
+h2 { display: flex; align-items: center; justify-content: space-between; min-height: 47px; padding: 6px 16px; border-bottom: 1px solid var(--line); border-top-left-radius: 11px; box-shadow: inset 3px 0 var(--accent); font-size: 16px; }
 
 header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 16px; background: #000; border-bottom: 1px solid var(--line); }
 h1 { display: flex; align-items: center; gap: 10px; }
@@ -54,6 +54,9 @@ input:not([type=range]):not([type=checkbox]):not([type=color]), select { flex: 0
 button, .button { cursor: pointer; text-decoration: none; }
 button:disabled { opacity: .5; }
 .main { background: var(--fill) !important; border: 0 !important; color: #fff; font-weight: 600; }
+h2 .main { min-height: 34px; padding: 5px 12px; font-size: 14px; }
+h2 small { display: inline; margin-left: 8px; color: #ffffffc8; font-weight: normal; pointer-events: none; }
+.drop { outline: 2px dashed #fff; outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 input[type=range] { flex: 0 1 220px; min-width: 120px; accent-color: #b04be8; }
 input[type=number] { flex: none !important; width: 62px !important; padding: 8px 6px !important; text-align: center; appearance: textfield; }

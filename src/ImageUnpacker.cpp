@@ -1,4 +1,6 @@
 #include <LittleFS.h>
+#include <memory>
+#include <rom/miniz.h>
 
 #include "TFTs.h"
 #include "ImageUnpacker.h"
@@ -29,6 +31,70 @@ bool ImageUnpacker::isValidName(const String &name) {
     }
 
     return true;
+}
+
+// Where the compressed data starts in a gzip file, or 0 if it isn't one
+static size_t gzipHeaderSize(const uint8_t *data, size_t size) {
+    if (size < 18 || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8) {
+        return 0;
+    }
+
+    uint8_t flags = data[3];
+    size_t pos = 10;
+    if (flags & 4) {    // Extra data
+        pos += 2 + (data[10] | data[11] << 8);
+    }
+    for (uint8_t flag : { 8, 16 }) {    // The original file's name, and a comment
+        if (flags & flag) {
+            while (pos < size && data[pos++] != 0);
+        }
+    }
+    if (flags & 2) {    // Checksum of the header
+        pos += 2;
+    }
+
+    return pos < size ? pos : 0;
+}
+
+// A tar starts with the header of its first file, which has a checksum: the sum of its bytes, with
+// the checksum itself taken as spaces
+static bool isTarHeader(const uint8_t *header) {
+    char checksum[9] = {};
+    memcpy(checksum, header + 148, 8);
+
+    unsigned long sum = 0;
+    for (int i = 0; i < 512; i++) {
+        sum += i >= 148 && i < 156 ? ' ' : header[i];
+    }
+
+    return strtoul(checksum, NULL, 8) == sum;
+}
+
+bool ImageUnpacker::isTarGz(const String &fileName) {
+    struct Buffers {
+        tinfl_decompressor inflator;
+        uint8_t in[2048];   // More than enough for the first 512 bytes of the tar
+        uint8_t out[512];
+    };
+    std::unique_ptr<Buffers> buffers(new (std::nothrow) Buffers);
+    fs::File file = LittleFS.open(fileName);
+    if (!buffers || !file) {
+        return false;
+    }
+
+    size_t size = file.read(buffers->in, sizeof(buffers->in));
+    size_t start = gzipHeaderSize(buffers->in, size);
+    if (start == 0) {
+        return false;
+    }
+
+    size_t inSize = size - start;
+    size_t outSize = sizeof(buffers->out);
+    tinfl_init(&buffers->inflator);
+    tinfl_decompress(&buffers->inflator, buffers->in + start, &inSize, buffers->out, buffers->out, &outSize,
+        TINFL_FLAG_HAS_MORE_INPUT | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+
+    return outSize == sizeof(buffers->out) && isTarHeader(buffers->out);
 }
 
 TarGzUnpacker &ImageUnpacker::getUnpacker() {

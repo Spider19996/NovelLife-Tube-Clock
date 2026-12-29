@@ -9,6 +9,9 @@ public:
     // Whether name can be used for <name>.tar.gz in one of the /ips directories
     static bool isValidName(const String &name);
 
+    // Whether the file is a tar in a gzip file, going by its content
+    static bool isTarGz(const String &fileName);
+
 protected:
     int unpackImages(const String &fileName, const String &dest);
 

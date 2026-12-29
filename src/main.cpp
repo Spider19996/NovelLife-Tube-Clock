@@ -1657,6 +1657,12 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 		DEBUG((String) "UploadEnd: " + filename);
 		// close the file handle as the upload is now done, and swap it in
 		request->_tempFile.close();
+		if (!ImageUnpacker::isTarGz(webUploadTempFile)) {
+			*result = { 415, "Keine .tar.gz-Datei" };
+			LittleFS.remove(webUploadTempFile);
+			fsChanged();
+			return;
+		}
 		String path = "/ips/" + fileSet->value + "/" + filename;
 		LittleFS.remove(path);
 		bool renamed = LittleFS.rename(webUploadTempFile, path);

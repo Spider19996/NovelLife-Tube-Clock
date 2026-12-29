@@ -350,21 +350,42 @@ function request(url, options) {
 	return fetch(url, options).then((response) => response.text()).then(toast).catch(() => toast("Fehlgeschlagen"));
 }
 
-function uploadRow() {
-	const input = make("input", {
-		type: "file", accept: ".gz", hidden: true,
-		onchange: () => {
+// Opens a file dialog, and takes files that are dropped on it
+function uploadButton() {
+	async function upload(files) {
+		for (const file of files) {	// One by one, as the clock can't take several at once
+			if (!file.name.endsWith(".tar.gz")) {
+				toast("Nur .tar.gz-Dateien");
+				continue;
+			}
 			const body = new FormData();
-			body.append("file", input.files[0]);
+			body.append("file", file);
 			toast("Wird hochgeladen ...");
-			request("/upload_face", { method: "POST", body });
+			await request("/upload_face", { method: "POST", body });
+		}
+	}
+
+	const input = make("input", {
+		type: "file", accept: ".gz",
+		onchange: () => {
+			upload([...input.files]);
 			input.value = "";
 		}
 	});
 	const space = make("small");
 	updaters.push(() => space.textContent = `${values.fs_free || "?"} frei`);
-	const element = row("Datei hochladen", [input, button("Auswählen", () => input.click(), "main")]);
-	element.firstChild.append(space);
+	const element = button("Hochladen", () => input.click(), "main");
+	element.append(space);
+
+	const mark = (on) => element.classList.toggle("drop", on);
+	element.ondragenter = () => mark(true);
+	element.ondragleave = () => mark(false);
+	element.ondrop = (event) => {
+		mark(false);
+		upload([...event.dataTransfer.files]);
+	};
+	// Or the browser opens the file instead of the page, also when it's dropped next to the button
+	["dragover", "drop"].forEach((type) => addEventListener(type, (event) => event.dataTransfer.types.includes("Files") && event.preventDefault()));
 	return element;
 }
 
@@ -415,16 +436,19 @@ function buttonRows() {
 		firstFree(gesture);
 	});
 
+	const add = button("Hinzufügen", () => show(true), "main");
+	updaters.push(() => add.hidden = adding || [...key.options].every((choice) => choice.disabled));
+
 	return [
-		...assigned,
-		row("Neue Tastenbelegung", button("Hinzufügen", () => show(true), "main"), "", () => !adding && [...key.options].some((choice) => !choice.disabled)),
+		add,
 		row("Taste", key, "Von links gezählt", isOpen),
 		row("Art", gesture, "", isOpen),
 		row("Aktion", action, "", isOpen),
 		row("", make("div", { className: "buttons" }, button("Abbrechen", () => show(false)), button("Speichern", () => {
 			adding = false;
 			set(`button_${key.value}${gesture.value}`, action.value);
-		}, "main")), "", isOpen)
+		}, "main")), "", isOpen),
+		...assigned
 	];
 }
 
@@ -709,7 +733,7 @@ const tabs = {
 		"Dateien": () => [
 			pick("file_set", "Art", { faces: "Ziffernblätter", weather: "Wettersymbole" }, "Welche Dateien unten stehen"),
 			files(),
-			uploadRow(),
+			uploadButton(),
 			row("Mehr davon", make("div", { className: "buttons" },
 				link("Ziffernblätter", "https://github.com/judge2005/EleksTubeIPS/tree/main/more_faces"),
 				link("mehr", "https://github.com/Spider19996/Tube-Clock-Faces"),
@@ -803,9 +827,13 @@ function markSection() {
 
 Object.entries(tabs).forEach(([name, [, sections]]) => {
 	$("nav").append(make("a", { href: "#" + name }, name));
-	const parts = Object.entries(sections).map(([title, rows]) => make("section", {}, make("h2", {}, title), rows().flat(2)));
+	const parts = Object.entries(sections).map(([title, rows]) => {
+		const content = rows().flat(2);
+		const isButton = (part) => part.tagName == "BUTTON";	// These go in the heading
+		return make("section", {}, make("h2", {}, title, content.filter(isButton)), content.filter((part) => !isButton(part)));
+	});
 	$("main").append(make("div", { id: "tab-" + name, className: "tab", hidden: true },
-		make("div", { className: "sub", hidden: parts.length == 1 }, parts.map((section) => make("a", { onclick: () => section.scrollIntoView({ behavior: "smooth" }) }, section.firstChild.textContent))),
+		make("div", { className: "sub", hidden: parts.length == 1 }, parts.map((section) => make("a", { onclick: () => section.scrollIntoView({ behavior: "smooth" }) }, section.querySelector("h2").firstChild.textContent))),
 		make("div", {}, parts)));
 });
 document.body.append(logDialog);
