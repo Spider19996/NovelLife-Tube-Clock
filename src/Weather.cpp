@@ -160,7 +160,7 @@ void Weather::fetched(bool success) {
 // Wi-Fi, as there may never be a forecast, such as without an API key.
 bool Weather::showStartLog(bool coversDigit) {
     static const unsigned long MAX_ON_DIGIT_MS = 60000;
-    static const uint8_t FULL_BAR_FRAMES = 3;   // Long enough to see that it got there
+    static const uint8_t FULL_BAR_FRAMES = 8;   // 1.6 s, long enough to see that it got there
 
     bool offline = wifiManager->isAP() || (!startLogOver && !WiFi.isConnected());
     if (offline) {
