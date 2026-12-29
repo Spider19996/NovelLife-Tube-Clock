@@ -20,10 +20,8 @@ public:
 
     // The groups of entities that the web UI's MQTT page switches on and off in Home Assistant
     enum EntityGroup : uint8_t {
-        // Listed with the device's controls
-        CLOCK_LIGHT, CONTENT, LEDS, MATRIX_LIGHT, PICTURES,
-        // Listed with its configuration
-        CLOCK_FORMAT, DISPLAYS, ANIMATIONS,
+        CONTROLS,       // The clock, what it shows, its pictures, the LEDs and the matrix
+        CONFIGURATION,  // How fast and how often things happen
         NUM_ENTITY_GROUPS,
         NO_ENTITY   // Part of a light, or set once in the web UI. It still has its topic.
     };

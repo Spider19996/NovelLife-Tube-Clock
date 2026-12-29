@@ -8,6 +8,8 @@ extern "C" {
 #include "esp_heap_caps.h"
 }
 
+String sizeText(size_t bytes);	// main.cpp
+
 static uint32_t sketchSize(sketchSize_t response) {
     // Verifying the image reads and hashes all of it, which takes a while,
     // and the running image can't change until the next restart
@@ -45,25 +47,15 @@ void WSInfoHandler::handle(AsyncWebSocketClient *client, char *data) {
 	root["type"] = "sv.init.info";
 
 	size_t free8bitHeap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-	size_t freeIRAMHeap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_EXEC);
-	size_t freePSRAM = psramFound() ? heap_caps_get_free_size(MALLOC_CAP_SPIRAM) : 0;
 
 	JsonObject value = root["value"].to<JsonObject>();
 
-	value["esp_free_heap"] = free8bitHeap;
-	if (freeIRAMHeap > 0) {
-		value["esp_free_iram_heap"] = freeIRAMHeap;
-	}
-	if (freePSRAM > 0) {
-		value["esp_free_psram"] = freePSRAM;
-	}
-	value["esp_free_heap_min"] = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-	value["esp_max_alloc_heap"] = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+	value["esp_free_heap"] = sizeText(free8bitHeap);
+	value["esp_free_heap_min"] = sizeText(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+	value["esp_max_alloc_heap"] = sizeText(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 	
-	value["esp_sketch_size"] = sketchSize(SKETCH_SIZE_TOTAL);
-	value["esp_sketch_space"] = sketchSize(SKETCH_SIZE_FREE);
-
-	value["esp_chip_id"] = String(ESP.getChipRevision(), HEX);
+	value["esp_sketch_size"] = sizeText(sketchSize(SKETCH_SIZE_TOTAL));
+	value["esp_sketch_space"] = sizeText(sketchSize(SKETCH_SIZE_FREE));
 
 	value["wifi_ip_address"] = WiFi.localIP().toString();
 	value["wifi_mac_address"] = WiFi.macAddress();

@@ -69,30 +69,30 @@ static const Setting settings[] = {
     { NUMBER, "led_saturation", "leds", "LED Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "led_value", "leds", "LED Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     // Used by the Rainbow, Pulse, Breath and Aurora patterns
-    { NUMBER, "breath_per_min", "leds", "LEDs Speed", "mdi:speedometer", MQTTBroker::ANIMATIONS, 1, 20 },
+    { NUMBER, "breath_per_min", "leds", "LEDs Speed", "mdi:speedometer", MQTTBroker::CONFIGURATION, 1, 20 },
     // Used by the Aurora pattern
-    { NUMBER, "hue_per_led", "leds", "LEDs Colors Per LED", "mdi:gradient-horizontal", MQTTBroker::ANIMATIONS, 1, 10 },
+    { NUMBER, "hue_per_led", "leds", "LEDs Colors Per LED", "mdi:gradient-horizontal", MQTTBroker::CONFIGURATION, 1, 10 },
 
     // Minutes, 0 is never
-    { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", MQTTBroker::DISPLAYS, 0, 120 },
+    { NUMBER, "screen_saver_delay", "matrix", "Screen Saver Delay", "mdi:timer-sand", MQTTBroker::CONFIGURATION, 0, 120 },
 
     // The matrix animation, shown by the screen saver
     { NUMBER, "matrix_hue", "matrix", "Matrix Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "matrix_saturation", "matrix", "Matrix Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "matrix_value", "matrix", "Matrix Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { SWITCH, "matrix_hue_cycling", "matrix", "Matrix Hue Cycling", 0, MQTTBroker::NO_ENTITY },
-    { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::ANIMATIONS, 1, 1200, "s" },
-    { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::ANIMATIONS, 1, 50, "fps" },
+    { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::CONFIGURATION, 1, 1200, "s" },
+    { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::CONFIGURATION, 1, 50, "fps" },
 
-    { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", MQTTBroker::CLOCK_FORMAT },
-    { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::CLOCK_FORMAT },
-    { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::CLOCK_FORMAT, 0, 0, 0, digitCounts },
+    { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", MQTTBroker::NO_ENTITY },
+    { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::NO_ENTITY },
+    { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::NO_ENTITY, 0, 0, 0, digitCounts },
     { SELECT, "face_tint", "face_color", "Clock Face Color", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, faceTints },
     { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_value", "face_color", "Clock Face Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     // Seconds on each of time, date and weather, 0 stays on one
-    { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", MQTTBroker::DISPLAYS, 0, 240, "s" },
+    { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", MQTTBroker::CONFIGURATION, 0, 240, "s" },
 
     // The color of monochrome weather icons
     { NUMBER, "weather_hue", "weather", "Weather Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
@@ -114,8 +114,8 @@ struct FileSet {
 };
 
 static const FileSet fileSets[] = {
-    { "faces", "clock_face", "Clock Face", "mdi:clock-digital", MQTTBroker::CLOCK_LIGHT },
-    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::PICTURES }
+    { "faces", "clock_face", "Clock Face", "mdi:clock-digital", MQTTBroker::CONTROLS },
+    { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::CONTROLS }
 };
 
 // Uploads are written here first so a failed upload doesn't destroy the file it was replacing
@@ -149,10 +149,9 @@ static bool readHueSaturation(const char *message, float &hue, float &saturation
 }
 
 BooleanConfigItem *MQTTBroker::getEntityGroups() {
-    // In the order of EntityGroup. Few are on by default, to keep Home Assistant's list short.
+    // In the order of EntityGroup. The configuration is off by default, to keep Home Assistant's list short.
     static BooleanConfigItem *const groups = new BooleanConfigItem[NUM_ENTITY_GROUPS] {
-        { "ha_clock", true }, { "ha_content", true }, { "ha_leds", true }, { "ha_matrix", true }, { "ha_pictures", false },
-        { "ha_clock_format", false }, { "ha_displays", false }, { "ha_animations", false }
+        { "ha_controls", true }, { "ha_configuration", false }
     };
 
     return groups;
@@ -722,7 +721,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     doc["fx_val_tpl"] = String("{{ [") + names + "][value_json.leds.led_pattern] }}";
     doc["fx_cmd_tpl"] = String("{{ {") + values + "}[value] }}";
 
-    if (!isShown(LEDS)) {
+    if (!isShown(CONTROLS)) {
         doc.clear();
     }
     publishDiscovery("light", "leds", doc);
@@ -746,7 +745,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     matrixArray.add("One Color");
     matrixArray.add("Color Cycle");
 
-    if (!isShown(MATRIX_LIGHT)) {
+    if (!isShown(CONTROLS)) {
         doc.clear();
     }
     publishDiscovery("light", "matrix", doc);
@@ -764,7 +763,7 @@ bool MQTTBroker::sendHADiscoveryMessage() {
         optArray.add(displayStates[i]);
     }
 
-    if (!isShown(CONTENT)) {
+    if (!isShown(CONTROLS)) {
         doc.clear();
     }
     publishDiscovery("select", "display", doc);
@@ -813,7 +812,7 @@ void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc)
     doc["icon"] = setting.icon;
     doc["stat_t"] = "~/persistent/state";
     doc["cmd_t"] = String("~/set/") + setting.item;
-    if (setting.entity >= CLOCK_FORMAT) {
+    if (setting.entity == CONFIGURATION) {
         doc["ent_cat"] = "config";
     }
 
@@ -888,7 +887,7 @@ void MQTTBroker::sendClockDiscovery(JsonDocument &doc) {
     // White unless it's in one color, see onMessage()
     doc["hs_val_tpl"] = "{% set c = value_json.face_color %}{% if c.face_tint == 1 %}{{c.face_hue * 360 / 255}},{{c.face_saturation * 100 / 255}}{% else %}0,0{% endif %}";
 
-    if (!isShown(CLOCK_LIGHT)) {
+    if (!isShown(CONTROLS)) {
         doc.clear();
     }
     publishDiscovery("light", "clock", doc);

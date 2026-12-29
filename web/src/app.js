@@ -739,17 +739,9 @@ const tabs = {
 			text("mqtt_port", "Port", "Meist 1883", { pattern: "\\d{1,5}", required: true, inputMode: "numeric" }),
 			text("mqtt_user", "Benutzer", "", { maxLength: 25 }),
 			text("mqtt_password", "Passwort", "", { type: "password", maxLength: 25, pattern: printable }),
-			text("connection_timeout", "Als getrennt melden nach", "30 bis 3600 Sekunden", { pattern: "[3-9]\\d|[1-9]\\d\\d|[12]\\d{3}|3[0-5]\\d\\d|3600", required: true, inputMode: "numeric" })
-		],
-		"Home Assistant": () => [
-			toggle("ha_clock", "Uhr", "An/aus, Helligkeit, Ziffernblatt, Farbe"),
-			toggle("ha_content", "Anzeigeinhalt", "Uhrzeit, Datum oder Wetter"),
-			toggle("ha_leds", "LEDs", "An/aus, Farbe, Muster"),
-			toggle("ha_matrix", "Matrix", "An/aus, Farbe"),
-			toggle("ha_pictures", "Wettersymbole", "Auswahl der Symbole"),
-			toggle("ha_clock_format", "Zeitformat", "12/24 h, Führende Null, Ziffern"),
-			toggle("ha_displays", "Bildschirmschoner", "Startzeit und automatischer Wechsel"),
-			toggle("ha_animations", "Animationen", "Tempo von LEDs und Matrix")
+			text("connection_timeout", "Als getrennt melden nach", "30 bis 3600 Sekunden", { pattern: "[3-9]\\d|[1-9]\\d\\d|[12]\\d{3}|3[0-5]\\d\\d|3600", required: true, inputMode: "numeric" }),
+			toggle("ha_controls", "Steuerung", "Uhr, Inhalt, LEDs, Matrix, Wettersymbole"),
+			toggle("ha_configuration", "Konfiguration", "Startzeit der Matrix, Wechsel, Tempo")
 		],
 		"Tasten": () => [
 			row("Im Menü", null, "Links daneben = hoch, rechts = runter, dieselbe = auswählen, halten = schließen"),
@@ -774,9 +766,9 @@ const tabs = {
 			info("Fehlgeschlagene Abgleiche", "sync_failed_cnt"),
 			info("Dateispeicher", "fs_size"),
 			info("Dateispeicher frei", "fs_free"),
-			info("Firmware (Bytes)", "esp_sketch_size"),
-			info("Firmware frei (Bytes)", "esp_sketch_space"),
-			info("RAM frei (Bytes)", "esp_free_heap"),
+			info("Firmware", "esp_sketch_size"),
+			info("Firmware frei", "esp_sketch_space"),
+			info("RAM frei", "esp_free_heap"),
 			info("RAM frei, niedrigster Wert", "esp_free_heap_min"),
 			info("RAM, größter freier Block", "esp_max_alloc_heap")
 		]
