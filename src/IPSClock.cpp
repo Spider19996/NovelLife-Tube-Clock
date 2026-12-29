@@ -245,13 +245,6 @@ void IPSClock::loop() {
                 tfts->setDigit(MINUTES_ONES, digitToName[now.tm_min % 10], TFTs::yes);
                 tfts->setDigit(MINUTES_TENS, digitToName[now.tm_min / 10], TFTs::yes);
             } else {
-                if (getFourDigitDisplay() == FOUR) {
-                    if (getHourFormat()) {  // true == show am/pm indicator
-                        tfts->setDigit(SECONDS_ONES, hour < 12 ? "am" : "pm", TFTs::yes);
-                    } else {
-                        tfts->setDigit(SECONDS_ONES, "space", TFTs::yes);
-                    }
-                }
                 tfts->setDigit(SECONDS_TENS, digitToName[now.tm_min % 10], TFTs::yes);
                 tfts->setDigit(MINUTES_ONES, digitToName[now.tm_min / 10], TFTs::yes);
                 if (now.tm_sec % 2 == 0) {

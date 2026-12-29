@@ -702,7 +702,7 @@ const tabs = {
 			slider("brightness_config", "Helligkeit", 10, 255, "Nur Displays, nicht LEDs")
 		],
 		"Uhrzeit": () => [
-			pick("four_digit_display", "Ziffern", { 0: "Sechs", 1: "Vier", 2: "Vier + Wetter" }, "Sechs = mit Sekunden"),
+			pick("four_digit_display", "Ziffern", { 0: "Sechs", 1: "Vier + Wetter" }, "Sechs = mit Sekunden"),
 			pick("hour_format", "Format", { false: "24 h", true: "12 h" }),
 			toggle("leading_zero", "Führende Null", "09:05 statt 9:05")
 		],

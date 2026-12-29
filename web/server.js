@@ -265,7 +265,7 @@ var state = {
 		'time_or_date':  1,
 		'hour_format':  false,
 		'leading_zero': false,
-		'four_digit_display': 2,
+		'four_digit_display': 1,
 		'brightness_config': 200,
 		'display_cycle': 30,
 		'time_zone': 'CET-1CEST,M3.5.0,M10.5.0/3',
