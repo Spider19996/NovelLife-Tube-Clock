@@ -324,7 +324,7 @@ void Weather::drawStartLog() {
         if (fetchFailed && !print(TFT_RED, "Wetter-Fehler!")) {
             return false;
         }
-        return print(TFT_CYAN, fetchFailed ? "Neuer Versuch..." : "Wetter laden...");
+        return print(TFT_CYAN, "Wetter laden...");
     };
 
     bool waiting = printLines();
@@ -333,7 +333,13 @@ void Weather::drawStartLog() {
         int top = sprite.height() - BAR_HEIGHT;
         uint16_t color = tfts->dimColor(TFT_GREEN);
         sprite.drawRect(0, top, sprite.width(), BAR_HEIGHT, color);
-        sprite.fillRect(2, top + 2, (sprite.width() - 4) * startProgress(nowMs), BAR_HEIGHT - 4, color);
+        float progress = startProgress(nowMs);
+        sprite.fillRect(2, top + 2, (sprite.width() - 4) * progress, BAR_HEIGHT - 4, color);
+
+        String percent = String((int)(progress * 100)) + "%";
+        sprite.setTextColor(color);
+        sprite.setCursor((sprite.width() - sprite.textWidth(percent)) / 2, top - sprite.fontHeight() - 2);
+        sprite.print(percent);
     } else if (waiting) {
         sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
         for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {
