@@ -1417,6 +1417,10 @@ void updateValue(int screen, String pair) {
 			ConnectionLog::clear();
 		}
 		broadcastValues("\"connection_log\":\"" + ConnectionLog::toString() + "\"");
+	} else if (_key == IPSClock::getWeatherBackground().name) {
+		// Not one of the stored settings, as each clock face keeps its own
+		IPSClock::getWeatherBackground() = value == "true";
+		broadcastUpdate(IPSClock::getWeatherBackground());
 	} else if (_key == "wifi_ap") {
 		setWiFiAP(value == "true" ? true : false);
 	}
@@ -1875,7 +1879,8 @@ void redrawMenu() {
 
 // The display cycle is shown on the clock page, but stored apart from the other clock settings
 String clockCallback() {
-	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON() + "," + faceColorConfig.toJSON(true);
+	return "\"display_cycle\":" + IPSClock::getDisplayCycle().toJSON()
+		+ ",\"weather_background\":" + IPSClock::getWeatherBackground().toJSON() + "," + faceColorConfig.toJSON(true);
 }
 
 // The MQTT page is sent everything but the password, and only whether there is one

@@ -25,11 +25,14 @@ static const char *customImage(char c) {
     }
 }
 
-// The color last used with each clock face, in flash of its own as there can be any number of faces
+// The color last used with each clock face, in flash of its own as there can be any number of faces. This bit
+// next to the tint is set for a face whose image isn't behind the weather.
 static const char *const faceColorsName = "face_colors";
+static const uint32_t NO_WEATHER_BACKGROUND = 0x80;
 
 static uint32_t currentFaceColor() {
     return IPSClock::getFaceTint().value | IPSClock::getFaceHue().value << 8
+        | (IPSClock::getWeatherBackground().value ? 0 : NO_WEATHER_BACKGROUND)
         | IPSClock::getFaceSaturation().value << 16 | (uint32_t)IPSClock::getFaceValue().value << 24;
 }
 
@@ -64,9 +67,8 @@ static void setFaceColorItem(ByteConfigItem &item, uint8_t value) {
     }
 }
 
-// A face without one is shown as it is
-static void loadFaceColor(const String &face) {
-    uint32_t color = currentFaceColor() & ~0xffu;
+// Leaves color as it is if the face doesn't have one
+static void readFaceColor(const String &face, uint32_t &color) {
     nvs_handle_t nvs;
     if (nvs_open(faceColorsName, NVS_READONLY, &nvs) == ESP_OK) {
         char key[9];
@@ -74,11 +76,23 @@ static void loadFaceColor(const String &face) {
         nvs_get_u32(nvs, key, &color);
         nvs_close(nvs);
     }
+}
+
+static void loadWeatherBackground(const String &face) {
+    uint32_t color = 0;
+    readFaceColor(face, color);
+    IPSClock::getWeatherBackground() = (color & NO_WEATHER_BACKGROUND) == 0;
+}
+
+// A face without one is shown as it is
+static void loadFaceColor(const String &face) {
+    uint32_t color = currentFaceColor() & ~0xffu;
+    readFaceColor(face, color);
 
     setFaceColorItem(IPSClock::getFaceHue(), color >> 8);
     setFaceColorItem(IPSClock::getFaceSaturation(), color >> 16);
     setFaceColorItem(IPSClock::getFaceValue(), color >> 24);
-    setFaceColorItem(IPSClock::getFaceTint(), color);
+    setFaceColorItem(IPSClock::getFaceTint(), color & ~NO_WEATHER_BACKGROUND);
     requestMqttPublish();
 }
 
@@ -110,6 +124,7 @@ bool IPSClock::setCustomData(const String &value) {
 void IPSClock::init() {
 	displayTimer.init(millis(), 0);
     oldClockFace = getClockFace().value;
+    loadWeatherBackground(oldClockFace);
     seenFaceColor = currentFaceColor();
 }
 
@@ -135,10 +150,15 @@ void IPSClock::checkIconPack() {
         broadcastUpdate(getClockFace());
         broadcastFSChange();
         // It's still the old face if the new one couldn't be unpacked. The color can be set while it's unpacked.
-        if (getClockFace().value != oldClockFace && !colorIsForNewFace && currentFaceColor() == color) {
-            loadFaceColor(getClockFace());
-            seenFaceColor = currentFaceColor();
-            faceColorUnsaved = false;
+        if (getClockFace().value != oldClockFace) {
+            bool colorIsForOldFace = !colorIsForNewFace && currentFaceColor() == color;
+            loadWeatherBackground(getClockFace());
+            broadcastUpdate(getWeatherBackground());
+            if (colorIsForOldFace) {
+                loadFaceColor(getClockFace());
+                seenFaceColor = currentFaceColor();
+                faceColorUnsaved = false;
+            }
         }
         oldClockFace = getClockFace();
         tfts->claim();

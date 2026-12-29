@@ -270,6 +270,7 @@ var state = {
 		'face_hue': 20,
 		'face_saturation': 255,
 		'face_value': 255,
+		'weather_background': true,
 		'set_icon_clock': 'Foo'
 	},
 	"2": {

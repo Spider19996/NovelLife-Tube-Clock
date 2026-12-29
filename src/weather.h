@@ -59,6 +59,7 @@ private:
     ImageUnpacker *imageUnpacker;
     bool _redraw = false;
     uint8_t lastDimming = 0;
+    bool lastBackground = true;
 	TimeSync *pTimeSync = 0;
 };
 #endif

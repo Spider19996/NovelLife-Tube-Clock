@@ -710,7 +710,10 @@ const tabs = {
 			pick("face_tint", "Farbe", { 0: "Original", 1: "Eine", 2: "Regenbogen", 3: "Zufällig" }, "Für Uhrzeit und Datum"),
 			color("face", "Eigene Farbe", "Gilt für alle Ziffern", () => values.face_tint == 1)
 		],
-		"Wetterfarbe": () => color("weather", "Schrift", "Auch für einfarbige Symbole")
+		"Wetter": () => [
+			color("weather", "Schrift", "Auch für einfarbige Symbole"),
+			toggle("weather_background", "Hintergrund", "Je Ziffernblatt gemerkt")
+		]
 	}],
 	"LEDs": [[2], {
 		"Beleuchtung": () => [

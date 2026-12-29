@@ -37,6 +37,8 @@ public:
     static ByteConfigItem& getFaceHue() { static ByteConfigItem face_hue("face_hue", 20); return face_hue; }
     static ByteConfigItem& getFaceSaturation() { static ByteConfigItem face_saturation("face_saturation", 255); return face_saturation; }
     static ByteConfigItem& getFaceValue() { static ByteConfigItem face_value("face_value", 255); return face_value; }
+    // Whether the face's "space" image is behind the weather. Each clock face has its own, kept with its color.
+    static BooleanConfigItem& getWeatherBackground() { static BooleanConfigItem weather_background("weather_background", true); return weather_background; }
     static bool setCustomData(const String &value);
 
     void init();

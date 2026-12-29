@@ -31,11 +31,16 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     
     char txt[10];
 
-    // Load 'space' glyph if any
-    tfts->setShowDigits(IPSClock::TIME);
-    tfts->setImageRows(TFT_HEIGHT);
-    tfts->setDigit(SECONDS_ONES, "space", false);
-    TFT_eSprite &sprite = tfts->drawImage(SECONDS_ONES);
+    TFT_eSprite &sprite = tfts->getSprite();
+    if (IPSClock::getWeatherBackground()) {
+        // Load 'space' glyph if any
+        tfts->setShowDigits(IPSClock::TIME);
+        tfts->setImageRows(TFT_HEIGHT);
+        tfts->setDigit(SECONDS_ONES, "space", false);
+        tfts->drawImage(SECONDS_ONES);
+    } else {
+        sprite.fillSprite(TFT_BLACK);
+    }
     tfts->setShowDigits(IPSClock::WEATHER);
 
     tfts->setImageRows(128);
@@ -179,15 +184,17 @@ void Weather::checkIconPack() {
 
 /*
  * Returns true, with the displays claimed, if it is time to redraw.
- * Redraws are requested when the weather, its colors, the brightness or the date change, or
+ * Redraws are requested when the weather, its colors or background, the brightness or the date change, or
  * something else was drawn over it, so the timer is just a backstop.
  */
 bool Weather::preDraw(uint8_t dimming, unsigned long redrawMs) {
     unsigned long nowMs = millis();
 
-    if (_redraw || dimming != lastDimming || displayTimer.expired(nowMs)) {
+    bool background = IPSClock::getWeatherBackground();
+    if (_redraw || dimming != lastDimming || background != lastBackground || displayTimer.expired(nowMs)) {
         _redraw = false;
         lastDimming = dimming;
+        lastBackground = background;
 
         tfts->claim();
     	tfts->setShowDigits(IPSClock::WEATHER);
