@@ -1,5 +1,7 @@
 /* Every pixel off that can be, for OLED screens */
 :root {
+	color-scheme: dark;
+	scrollbar-color: #2c3337 #000;
 	--card: #000;
 	--field: #0c0c0e;
 	--line: #29292e;
@@ -12,9 +14,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { background: #000; }
-/* The color scheme isn't on :root, so that the page has the browser's own scroll bar */
-body { margin: 0; color-scheme: dark; padding-bottom: calc(64px + env(safe-area-inset-bottom)); background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; padding-bottom: calc(64px + env(safe-area-inset-bottom)); background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent); }
 h1, h2 { margin: 0; font-size: 18px; }
 h2 { padding: 13px 16px; border-bottom: 1px solid var(--line); border-top-left-radius: 11px; box-shadow: inset 3px 0 var(--accent); font-size: 16px; }
