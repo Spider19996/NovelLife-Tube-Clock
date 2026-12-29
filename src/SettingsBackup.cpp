@@ -216,7 +216,7 @@ static void savedWiFi(String &ssid, String &password) {
 }
 
 // What WPA2 takes: 8 to 63 characters, or 64 hexadecimal digits
-static bool validWiFiPassword(const String &password) {
+bool SettingsBackup::validWiFiPassword(const String &password) {
 	if (password.length() == 64) {
 		for (int i = 0; i < 64; i++) {
 			if (!isxdigit((unsigned char)password[i])) {
@@ -226,7 +226,7 @@ static bool validWiFiPassword(const String &password) {
 		return true;
 	}
 
-	return password.length() >= 8 && password.length() <= 63 && SettingsBackup::isPrintable(password);
+	return password.length() >= 8 && password.length() <= 63 && isPrintable(password);
 }
 
 static String exportSettings() {
@@ -555,7 +555,7 @@ static void restore(const JsonDocument &file, bool apply, bool onAP, JsonDocumen
 			}
 		} else if (ssid.length() == 0 || ssid.length() > 32) {
 			addReason(refused, "wifi", "Der Name des WLANs muss 1 bis 32 Zeichen haben");
-		} else if (!validWiFiPassword(password)) {
+		} else if (!SettingsBackup::validWiFiPassword(password)) {
 			addReason(refused, "wifi", "Das Passwort muss 8 bis 63 Buchstaben, Ziffern, Leerzeichen und Satzzeichen oder 64 Hexadezimalziffern haben");
 		} else {
 			// Like a password or key, not compared with what the clock has

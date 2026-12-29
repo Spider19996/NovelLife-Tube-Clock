@@ -13,6 +13,9 @@ namespace SettingsBackup {
 	// Whether text only has characters that every font, form and JSON file can take
 	bool isPrintable(const String &text);
 
+	// Whether a network can have it. A network without one is up to the caller.
+	bool validWiFiPassword(const String &password);
+
 	// The file sets, "faces" and "weather", whose choice a restore changed. They were only
 	// saved, so the clock unpacks them when it starts. Forgets them once asked.
 	String takeChangedFileSets();

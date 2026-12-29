@@ -35,6 +35,7 @@
 #include "WiFiWatchdog.h"
 #include "ConnectionLog.h"
 #include "SettingsBackup.h"
+#include "USBSetup.h"
 #include "ButtonActions.h"
 
 //#define DEBUG(...) { Serial.println(__VA_ARGS__); }
@@ -2159,6 +2160,7 @@ void wifiManagerTaskFn(void *pArg) {
 	while(true) {
 		xSemaphoreTake(wsMutex, portMAX_DELAY);
 		wifiManager->loop();
+		USBSetup::loop();
 		xSemaphoreGive(wsMutex);
 
 		closeIdleAccessPoint();
