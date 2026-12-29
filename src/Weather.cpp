@@ -232,8 +232,9 @@ void Weather::drawStartLog() {
     sprite.setCursor(0, 0);
 
     unsigned int lines = startLogFrame / FRAMES_PER_LINE;   // To show so far
+    auto hasRoom = [&]() { return sprite.getCursorY() + sprite.fontHeight() <= sprite.height(); };
     auto print = [&](uint16_t color, const String &text) {
-        if (lines == 0) {
+        if (lines == 0 || !hasRoom()) {
             return false;
         }
         lines--;
@@ -260,14 +261,18 @@ void Weather::drawStartLog() {
 
     // Whether there's something to wait for below the last line. The font only has ASCII.
     auto printLines = [&]() {
-        if (!hasForecast) {
-            if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)
-                    || !print(TFT_RED, startReason())) {
+        // How to join the access point comes first, so nothing can push it off the display
+        if (wifiManager->isAP()) {
+            if (!print(TFT_CYAN, "Setup-WLAN:") || !print(TFT_WHITE, ssid)
+                    || !print(TFT_CYAN, "Passwort:") || !print(TFT_WHITE, apPassword.value)
+                    || !print(TFT_CYAN, "Im Browser:") || !print(TFT_WHITE, url(WiFi.softAPIP()))) {
                 return false;
             }
-            // How to join the access point needs the space
-            if (!wifiManager->isAP() && (!print(TFT_PINK, fit("Blatt: " + IPSClock::getClockFace().value))
-                    || !print(TFT_PINK, fit("Icons: " + getIconPack().value)))) {
+        } else if (!hasForecast) {
+            if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)
+                    || !print(TFT_RED, startReason())
+                    || !print(TFT_PINK, fit("Blatt: " + IPSClock::getClockFace().value))
+                    || !print(TFT_PINK, fit("Icons: " + getIconPack().value))) {
                 return false;
             }
         }
@@ -291,10 +296,7 @@ void Weather::drawStartLog() {
 
         // The weather isn't fetched while it's on
         if (wifiManager->isAP()) {
-            return (!waitingForTimeWithFlatRTCBattery() || print(TFT_RED, "RTC-Batterie leer?"))
-                && print(TFT_CYAN, "Setup-WLAN:") && print(TFT_WHITE, ssid)
-                && print(TFT_CYAN, "Passwort:") && print(TFT_WHITE, apPassword.value)
-                && print(TFT_CYAN, "Im Browser:") && print(TFT_WHITE, url(WiFi.softAPIP()));
+            return !waitingForTimeWithFlatRTCBattery() || print(TFT_RED, "RTC-Batterie leer?");
         }
         if (!WiFi.isConnected()) {
             return true;
@@ -340,7 +342,7 @@ void Weather::drawStartLog() {
         sprite.setTextColor(color);
         sprite.setCursor((sprite.width() - sprite.textWidth(percent)) / 2, top - sprite.fontHeight() - 2);
         sprite.print(percent);
-    } else if (waiting) {
+    } else if (waiting && hasRoom()) {
         sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
         for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {
             sprite.print('>');
