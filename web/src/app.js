@@ -202,10 +202,10 @@ const info = (label, name) => {
 };
 
 // The clock's own HTML, which colors a word or two
-function status(label, name, control) {
+function status(label, name) {
 	const value = make("div", { className: "text" });
 	updaters.push(() => value.innerHTML = values[name] || "");
-	return row(label, [value, control]);
+	return row(label, value);
 }
 
 // ---- Colors: hue, saturation and value in settings of their own, from 0 to 255
@@ -247,78 +247,6 @@ function color(prefix, label, help, when = () => true, hasHue = () => true) {
 		slider(prefix + "_saturation", "Sättigung", 0, 255, "Niedrig = blasser", () => when() && !hasHue()),
 		slider(prefix + "_value", "Helligkeit der Farbe", 0, 255, "", when)
 	];
-}
-
-// ---- Weather: the place
-
-// The browser asks Photon, which searches OpenStreetMap, as OpenWeatherMap mixes up villages with the towns
-// they belong to. The clock only gets and stores the coordinates.
-function placeSearch() {
-	const input = make("input", { placeholder: "Ort oder PLZ", maxLength: 60 });
-	input.onkeydown = (event) => {
-		if (event.key == "Enter") {
-			search();
-		}
-	};
-	const results = make("div", { className: "wide buttons" });
-	const here = make("small");
-	updaters.push(() => here.textContent = `Gespeichert: ${values.weather_latitude}, ${values.weather_longitude}`);
-
-	// What counts as a place, and how much nearer than a hamlet it counts for its size
-	const sizes = { city: 50, town: 10, municipality: 5, village: 2, borough: 2, suburb: 2, quarter: 1, neighbourhood: 1, hamlet: 1, postcode: 1 };
-
-	// Germany first, then near where the clock is now
-	function rank(place) {
-		const north = place.latitude - values.weather_latitude;
-		const east = (place.longitude - values.weather_longitude) * Math.cos(values.weather_latitude * Math.PI / 180);
-		return (place.countrycode == "DE" ? 0 : 1000) + Math.hypot(north, east) / sizes[place.osm_value];
-	}
-
-	// Postcode and place, and the town it belongs to, as there are many villages of the same name
-	function describe(place) {
-		const isPostcode = place.osm_value == "postcode";
-		const name = isPostcode ? place.city : place.name;
-		const postcode = isPostcode ? place.name : place.postcode;
-		const town = place.city || (postcode ? "" : place.county);
-		return [[postcode, name].filter(Boolean).join(" "), town != name && town, place.countrycode != "DE" && place.country].filter(Boolean).join(", ");
-	}
-
-	async function search() {
-		const wanted = input.value.trim().toLowerCase();
-		if (!wanted) {
-			return;
-		}
-		results.replaceChildren("Suche ...");
-		try {
-			const answer = await (await fetch("https://photon.komoot.io/api/?lang=de&limit=50&osm_tag=place&q=" + encodeURIComponent(wanted))).json();
-			let places = answer.features.map(({ properties, geometry: { coordinates: [longitude, latitude] } }) => ({ ...properties, longitude, latitude }));
-			places = places.filter((place) => sizes[place.osm_value]);
-			// Not Rotterdam for Rott, unless there's nothing else
-			const exact = places.filter((place) => (place.name || "").toLowerCase() == wanted);
-			const found = new Map();
-			(exact.length ? exact : places).sort((a, b) => rank(a) - rank(b)).forEach((place) => {
-				const name = describe(place);
-				if (!found.has(name)) {
-					found.set(name, place);
-				}
-			});
-			results.replaceChildren(...[...found].slice(0, 6).map(([name, place]) => button(name, () => {
-				set("weather_latitude", place.latitude.toFixed(4));
-				set("weather_longitude", place.longitude.toFixed(4));
-				input.value = name;
-				results.replaceChildren();
-			})));
-			if (!found.size) {
-				results.append("Nichts gefunden");
-			}
-		} catch (e) {
-			results.replaceChildren("Die Ortssuche ist nicht erreichbar");
-		}
-	}
-
-	const element = row("Ort", [input, button("Suchen", search), results]);
-	element.firstChild.append(here);
-	return element;
 }
 
 // ---- Files
@@ -396,7 +324,7 @@ const actions = {
 	"Dateien": { 8: "Menü öffnen", 9: "Nächstes Ziffernblatt", 10: "Vorheriges Ziffernblatt" },
 	"LEDs": { 15: "LEDs an/aus", 16: "Nächstes Muster", 17: "Nächste Farbe", 18: "LEDs heller", 19: "LEDs dunkler" },
 	"Uhrzeit": { 20: "Nächste Ziffernanzahl", 21: "12/24 Stunden", 22: "Führende Null an/aus" },
-	"Sonstiges": { 28: "Wetter jetzt abrufen", 11: "Bildschirmschoner starten", 26: "Nächste Matrix-Farbe", 29: "IP-Adresse zeigen" }
+	"Sonstiges": { 11: "Bildschirmschoner starten", 26: "Nächste Matrix-Farbe", 29: "IP-Adresse zeigen" }
 };
 
 const actionOptions = () => Object.entries(actions).map(([label, group]) =>
@@ -606,7 +534,7 @@ function showLog(log) {
 // was switched off and with the passwords typed in. See SettingsBackup.cpp.
 
 const restoreGroups = { hostname: "Hostname", address: "Feste IP-Adresse", login: "Passwort der Weboberfläche", wifi: "WLAN" };
-const secretNames = { web_password: "Passwort der Weboberfläche", mqtt_password: "MQTT-Passwort", weather_token: "Wetter-API-Schlüssel", wifi: "WLAN-Passwort" };
+const secretNames = { web_password: "Passwort der Weboberfläche", mqtt_password: "MQTT-Passwort", wifi: "WLAN-Passwort" };
 
 function restoreRows() {
 	const box = make("div");
@@ -691,8 +619,6 @@ function restoreRows() {
 
 const ledPattern = (...patterns) => () => patterns.includes(+values.led_pattern);
 const printable = "[ -~]*";
-const weatherButton = button("Abrufen", () => set("get_weather", ""));
-updaters.push(() => weatherButton.disabled = /status-busy/.test(values.weather_status));
 
 const tabs = {
 	"Uhr": [[1, 7], {
@@ -755,13 +681,9 @@ const tabs = {
 			timeZone(),
 			text("time_server", "Zeitserver", "Stellt die Uhr übers Internet")
 		],
-		"Wetter": () => [
-			status("Status", "weather_status", weatherButton),
-			placeSearch(),
-			text("weather_token", "API-Schlüssel", link("Kostenlos bei OpenWeatherMap", "https://openweathermap.org/"), { type: "password", pattern: "[A-Za-z0-9*]*" })
-		],
 		"MQTT": () => [
 			status("Status", "mqtt_status"),
+			status("Wetter", "weather_status"),
 			text("mqtt_host", "Broker", "IP-Adresse, leer = aus", { pattern: "((\\d{1,2}|1\\d\\d|2[0-4]\\d|25[0-5])(\\.(?!$)|$)){4}" }),
 			text("mqtt_port", "Port", "Meist 1883", { pattern: "\\d{1,5}", required: true, inputMode: "numeric" }),
 			text("mqtt_user", "Benutzer", "", { maxLength: 25 }),
@@ -775,7 +697,7 @@ const tabs = {
 			...buttonRows()
 		],
 		"Backup": () => [
-			row("Sichern", make("a", { className: "button", href: "/settings.json", download: "" }, "Herunterladen"), "Ohne Passwörter und API-Schlüssel"),
+			row("Sichern", make("a", { className: "button", href: "/settings.json", download: "" }, "Herunterladen"), "Ohne Passwörter"),
 			restoreRows()
 		],
 		"Info": () => [

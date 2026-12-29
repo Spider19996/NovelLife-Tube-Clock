@@ -1,7 +1,6 @@
 #ifndef _IPSCLOCK_WEATHER
 #define _IPSCLOCK_WEATHER
 
-#include <WiFiClientSecure.h>
 #include <ConfigItem.h>
 #include <TimeSync.h>
 
@@ -29,7 +28,6 @@ public:
     bool showStartLog(bool coversDigit);
     bool isStartLogShown() { return startLogShown; }
     void redraw() { _redraw = true; }
-    void fetched(bool success);     // A forecast, or it failed
 private:
     const int indexToScreen[NUM_DIGITS] = {
         SECONDS_ONES,
@@ -63,8 +61,6 @@ private:
     int shownDay = -1;      // Day of the month drawSingleDay() last saw
     ImageUnpacker *imageUnpacker;
     bool _redraw = false;
-    volatile bool hasForecast = false;
-    volatile bool fetchFailed = false;  // The last time
     ClockTimer::Timer startLogTimer;
     unsigned int startLogFrame = 0;
     unsigned int startLogChanged = 0;   // The frame of the last new line
@@ -77,6 +73,7 @@ private:
     unsigned int accessPointOff = 0;    // The last frame it was
     bool startLogShown = false;
     unsigned long lastOffline = 0;
+    unsigned long lastMqttOffline = 0;
     uint8_t lastDimming = 0;
     bool lastBackground = true;
 	TimeSync *pTimeSync = 0;

@@ -43,6 +43,8 @@ public:
     bool isConfigured() { return configured; }
     bool isConnected() { return client.connected(); }
     bool hasProblem() { return problem != 0; }
+    const char *getShortProblem();     // In a word or two, only ASCII
+    uint8_t getProblemCode() { return problemCode; }   // The MQTT standard's, 0 if the broker gave none
     String statusJSON();    // For the web UI's MQTT page
 
 private:
@@ -85,6 +87,11 @@ private:
     // The color and brightness of the weather's text and monochrome icons as one light
     const char* weatherHSTopic = "~/set/weather_hs";
 
+    // The weather, see docs/mqtt.md
+    const char* weatherTopic = "~/set/weather";
+    static constexpr size_t MAX_WEATHER_MESSAGE = 1024;
+    String weatherMessage;  // It can come in pieces
+
     const char* restartTopic = "~/set/restart";
     const char* faceTintTopic = "~/set/face_tint";
     const char* faceHSTopic = "~/set/face_hs";
@@ -95,6 +102,7 @@ private:
 
     bool configured = false;        // Whether there's a broker to connect to
     const char *problem = 0;        // Why it couldn't connect
+    uint8_t problemCode = 0;
     bool reconnect = false;
     uint32_t lastReconnect = 0;
     uint32_t lastHeartbeat = 0;

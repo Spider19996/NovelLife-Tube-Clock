@@ -31,7 +31,7 @@ static void formatTemp(float temp, char (&text)[10]) {
     if (isnan(temp)) {
         strcpy(text, "--");
     } else {
-        snprintf(text, sizeof(text), "%.0f", round(temp));
+        snprintf(text, sizeof(text), "%d", (int)roundf(temp));   // Never "-0"
     }
 }
 
@@ -75,7 +75,7 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     uint16_t DAY_BG_COLOR = tfts->dimColor(TFT_RED);
     // Monochrome icons are drawn in the weather color, but nothing else is
 	tfts->setMonochromeColor(rgb565);
-    tfts->setDigit(indexToScreen[display], weatherService->getIconName(index).c_str(), false);
+    tfts->setDigit(indexToScreen[display], weatherService->getIconName(index), false);
     tfts->drawImage(indexToScreen[display]);
     tfts->setMonochromeColor(-1);
 
@@ -149,15 +149,9 @@ void Weather::drawDisplay(int index, int display, bool showDay) {
     sprite.pushSprite(0, 0);
 }
 
-void Weather::fetched(bool success) {
-    hasForecast = hasForecast || success;
-    fetchFailed = !success;
-    _redraw = true;     // Even a failed update can have changed part of the forecast
-}
-
 // Until it has run through and there's a forecast to show, which can come first, and whenever the access point is
 // on, as it says how to join it. If it covers a digit rather than the weather, only for a minute once there's
-// Wi-Fi, as there may never be a forecast, such as without an API key.
+// Wi-Fi, as there may never be a forecast, such as without a broker.
 bool Weather::showStartLog(bool coversDigit) {
     static const unsigned long MAX_ON_DIGIT_MS = 60000;
     static const uint8_t FULL_BAR_FRAMES = 8;   // 1.6 s, long enough to see that it got there
@@ -169,7 +163,7 @@ bool Weather::showStartLog(bool coversDigit) {
 
     bool show = (offline || (!startLogOver && (!coversDigit || millis() - lastOffline < MAX_ON_DIGIT_MS)))
         && tfts->isEnabled() && IPSClock::getCustomData().value.length() == 0;
-    if (hasForecast && !wifiManager->isAP() && ((startLogDone && fullBarFrames >= FULL_BAR_FRAMES) || !show)) {
+    if (weatherService->hasForecast() && !wifiManager->isAP() && ((startLogDone && fullBarFrames >= FULL_BAR_FRAMES) || !show)) {
         startLogOver = true;
         show = false;
     }
@@ -265,7 +259,7 @@ void Weather::drawStartLog() {
     };
 
     // What the bar says instead of the percentage if something failed: why, and below it the code the Wi-Fi
-    // chip or OpenWeather gave for it, if any
+    // chip or the MQTT broker gave for it, if any
     const char *reason = NULL;
     String error;
     auto wifiError = [&]() {
@@ -275,11 +269,22 @@ void Weather::drawStartLog() {
         error = text;
     };
 
+    // Home Assistant's message is kept by the broker, so it comes right after connecting
+    static const unsigned long MAX_WEATHER_WAIT_MS = 15000;
+    const bool hasForecast = weatherService->hasForecast();
+    if (!mqttBroker->isConnected()) {
+        lastMqttOffline = nowMs;
+    }
+    const char *weatherProblem = !mqttBroker->isConfigured() ? "Broker fehlt!"
+        : weatherService->isUnreadable() ? "Nicht lesbar!"
+        : hasForecast || nowMs - lastMqttOffline < MAX_WEATHER_WAIT_MS ? NULL
+        : weatherService->getSent() != 0 ? "Veraltet!" : "Nichts von HA!";
+
     // The font only has ASCII
     auto printLines = [&]() {
         // The one case with a line too many for the reason to fit below, so the first one scrolls off
-        if (startLogLines > 12 && WiFi.isConnected() && !wifiManager->isAP() && !hasForecast && fetchFailed
-                && WeatherService::getWeatherToken().value.length() > 0 && mqttBroker->isConfigured()) {
+        if (startLogLines > 12 && WiFi.isConnected() && !wifiManager->isAP() && !hasForecast && weatherProblem != NULL
+                && mqttBroker->isConnected()) {
             lines--;
         } else if (!print(TFT_WHITE, "Uhr startet...")) {
             return;
@@ -326,7 +331,6 @@ void Weather::drawStartLog() {
             return;
         }
 
-        // The weather doesn't wait for it
         if (WiFi.isConnected() && mqttBroker->isConfigured()) {
             bool shown = mqttBroker->isConnected() ? print(TFT_ORANGE, "MQTT verbunden!")
                 : mqttBroker->hasProblem() ? print(TFT_RED, "MQTT-Fehler!")
@@ -334,9 +338,18 @@ void Weather::drawStartLog() {
             if (!shown) {
                 return;
             }
+            if (!mqttBroker->isConnected() && !hasForecast && !wifiManager->isAP()) {
+                if (mqttBroker->hasProblem()) {
+                    reason = mqttBroker->getShortProblem();
+                    char text[16];
+                    snprintf(text, sizeof(text), mqttBroker->getProblemCode() != 0 ? "Fehler 0x%02X" : "Fehler", mqttBroker->getProblemCode());
+                    error = text;
+                }
+                return;     // The weather comes from there
+            }
         }
 
-        // The weather isn't fetched while it's on
+        // There's no MQTT while it's on
         if (wifiManager->isAP()) {
             print(TFT_CYAN, "Setup-WLAN an!");
             return;
@@ -346,17 +359,12 @@ void Weather::drawStartLog() {
             print(TFT_CYAN, "Wetter fertig!");
             return;
         }
-        bool noKey = WeatherService::getWeatherToken().value.length() == 0;
-        if (!noKey && !print(TFT_CYAN, "Wetter laden...")) {
+        if (mqttBroker->isConfigured() && !print(TFT_CYAN, "Wetter laden...")) {
             return;
         }
-        if (noKey || fetchFailed) {
-            if (print(TFT_RED, "Wetter-Fehler!")) {
-                // Without a key it isn't even asked, but that's what OpenWeather would answer
-                int status = noKey ? 401 : weatherService->getHTTPError();
-                reason = noKey ? "API-Key fehlt!" : weatherService->getShortProblem();
-                error = status != 0 ? "Fehler " + String(status) : String("Fehler");
-            }
+        if (weatherProblem != NULL && print(TFT_RED, "Wetter-Fehler!")) {
+            reason = weatherProblem;
+            error = "Fehler";
         }
     };
 
@@ -400,7 +408,7 @@ void Weather::drawStartLog() {
         startLogDone = lines > 0;
     }
 
-    // The weather isn't fetched while the access point is on, so then it's only for errors
+    // There's no weather while the access point is on, so then it's only for errors
     bool failed = error.length() > 0;
     if (failed || !wifiManager->isAP()) {
         uint16_t color = tfts->dimColor(failed ? TFT_RED : TFT_GREEN);

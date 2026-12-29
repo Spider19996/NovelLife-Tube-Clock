@@ -1,29 +1,52 @@
-#ifndef _IPSCLOCK_WEATHER_SERVICE
-#define _IPSCLOCK_WEATHER_SERVICE
-#include <WString.h>
+#ifndef _WEATHER_SERVICE_H
+#define _WEATHER_SERVICE_H
+
+#include <Arduino.h>
 #include <time.h>
 
+// The weather that Home Assistant sends over MQTT, see docs/mqtt.md. Any task can
+// use it. Days are numbered from 5, today, down to 0.
 class WeatherService {
 public:
-    WeatherService() {}
-    virtual ~WeatherService() {}
-
     // The forecast is split into days, so it needs the date. Until NTP or the RTC sets it, the clock
     // thinks it is 1970, or 2000 if the RTC has never been set.
     static bool timeIsSet() { return time(nullptr) > 1704067200; }   // 2024-01-01
 
-    static StringConfigItem& getWeatherToken() { static StringConfigItem weather_token("weather_token", 63, ""); return weather_token; }	// openweathermap.org API token
-    static StringConfigItem& getLongitude() { static StringConfigItem longitude("weather_longitude", 10, "23.7275"); return longitude; }
-    static StringConfigItem& getLatitude() { static StringConfigItem latitude("weather_latitude", 10, "37.9838"); return latitude; }
+    bool update(const char *json);  // False if it isn't readable, and everything stays as it was
+    time_t getSent();       // When Home Assistant sent it, 0 if it hasn't yet
+    bool isUnreadable() { return unreadable; }  // The last message
+    bool isStale();         // Home Assistant sends it every hour, so something's wrong
+    bool hasForecast();     // For today at least
 
-    virtual bool            getWeatherInfo() = 0;
-    virtual const char*     getProblem() = 0;   // Why getWeatherInfo() returned false
-    virtual const char*     getShortProblem() = 0;  // The same in a word or two, only ASCII
-    virtual int             getHTTPError() = 0; // The status that came with it, 0 if it was something else
-    virtual const String&   getIconName(int day) = 0;
-    virtual float           getHigh(int day) = 0;
-    virtual float           getLow(int day) = 0;
-    virtual int             getDayOfWeek(int day) = 0;
-    virtual float           getNowTemp() = 0;
+    const char*     getIconName(int day);
+    float           getHigh(int day);
+    float           getLow(int day);
+    int             getDayOfWeek(int day);
+    float           getNowTemp();
+
+private:
+    static const uint8_t MAX_DAYS = 8;  // More than are shown, so there are enough after midnight
+
+    struct Day {
+        int32_t date;   // Days since 1970
+        const char *icon;
+        float high;
+        float low;
+    };
+
+    struct Data {
+        time_t sent = 0;
+        const char *icon = NULL;
+        float temp = NAN;
+        uint8_t numDays = 0;
+        Day days[MAX_DAYS];
+    };
+
+    Data copy();
+    static const Day *find(const Data &data, int day);
+
+    portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+    Data data;
+    volatile bool unreadable = false;
 };
 #endif

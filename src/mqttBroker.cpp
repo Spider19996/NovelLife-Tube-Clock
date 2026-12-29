@@ -25,6 +25,7 @@ extern bool matrixShowing();
 extern void broadcastUpdate(const BaseConfigItem&);
 extern void broadcastValues(const String &values);
 extern void requestMqttPublish();
+extern void onWeatherMessage(const char *message);
 extern void requestMqttDiscovery();
 extern SemaphoreHandle_t memMutex;
 
@@ -135,6 +136,15 @@ static bool readHueSaturation(const char *message, int &hue, int &saturation) {
     return end != rest;
 }
 
+const char *MQTTBroker::getShortProblem() {
+    switch (problemCode) {
+        case 1: case 2: return "Abgelehnt!";
+        case 3: return "Broker gestoert!";
+        case 4: case 5: return "Login falsch!";
+        default: return "Kein Kontakt!";
+    }
+}
+
 BooleanConfigItem *MQTTBroker::getEntityGroups() {
     // In the order of EntityGroup. The configuration is off by default, to keep Home Assistant's list short.
     static BooleanConfigItem *const groups = new BooleanConfigItem[NUM_ENTITY_GROUPS] {
@@ -160,6 +170,7 @@ void MQTTBroker::onConnect(bool sessionPresent)
 {
 	reconnect = false;
 	problem = 0;
+	problemCode = 0;
 	ConnectionLog::mqttConnected();
 	broadcastStatus();
 //	Serial.println("Connected to MQTT");
@@ -190,6 +201,7 @@ void MQTTBroker::onDisconnect(AsyncMqttClientDisconnectReason reason)
         case 3: why = "der Broker ist nicht verfügbar"; break;
         case 4: case 5: why = "falscher Benutzer oder falsches Passwort"; break;
     }
+    problemCode = static_cast<uint8_t>(reason);
     if (problem != why) {   // It tries again every 2 seconds, so only say so once
         problem = why;
         broadcastStatus();
@@ -198,6 +210,22 @@ void MQTTBroker::onDisconnect(AsyncMqttClientDisconnectReason reason)
 
 void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length)
 {
+	// Bigger than the others
+	if (strncmp(topic, home, strlen(home)) == 0 && strcmp(topic + strlen(home), weatherTopic + 1) == 0) {
+		if (index == 0) {
+			weatherMessage = "";
+			weatherMessage.reserve(min(total_length, MAX_WEATHER_MESSAGE));
+		}
+		if (total_length <= MAX_WEATHER_MESSAGE) {
+			weatherMessage.concat(payload, length);
+		}
+		if (index + length == total_length) {
+			onWeatherMessage(weatherMessage.c_str());
+			weatherMessage = String();
+		}
+		return;
+	}
+
 	char message[32];
 
 	if (total_length >= sizeof(message)) {
@@ -415,6 +443,7 @@ bool MQTTBroker::init(const String& id) {
     client.disconnect();
     configured = false;
     problem = 0;
+    problemCode = 0;
 
     IPAddress ipAddress;
     if (ipAddress.fromString(getHost().value.c_str())) {
@@ -465,7 +494,7 @@ void MQTTBroker::sendHeartbeat() {
 // Returns false if the state couldn't be published right now and should be tried again later
 bool MQTTBroker::publishState() {
     if (client.connected()) {
-        // Takes a lot of memory, so try again later if the weather is being fetched
+        // Takes a lot of memory, so try again later if images are being unpacked
         if (xSemaphoreTake(memMutex, 0) == pdTRUE)
         {
             // AsyncMqttClient aborts if it can't allocate a packet, so leave plenty of room
@@ -487,15 +516,12 @@ bool MQTTBroker::publishState() {
             serializeJson(volatileState, buffer);
             client.publish(volatileStateTopic, 1, false, buffer);
 
-            // Leave out the MQTT credentials, the weather API key and location, the web UI login and the access point password, anyone subscribed to the broker can read this
-            const char *excludes[] = { "mqtt", "weather", "web_login", "access_point", 0 };
-            const char *weatherExcludes[] = { "weather_token", "weather_latitude", "weather_longitude", 0 };
+            // Leave out the MQTT credentials, the web UI login and the access point password, anyone subscribed to the broker can read this
+            const char *excludes[] = { "mqtt", "web_login", "access_point", 0 };
             String persistentState;
             persistentState.reserve(1500);
             persistentState += "{";
             persistentState += rootConfig.toJSON(true, excludes);
-            persistentState += ",\"weather\":";
-            persistentState += rootConfig.get("weather")->toJSON(false, weatherExcludes);
             persistentState += "}";
             client.publish(persistentStateTopic, 1, false, persistentState.c_str());
 
@@ -511,8 +537,7 @@ bool MQTTBroker::publishState() {
 
 /*
  * Called by the clock task. Building and queueing all the discovery messages takes a lot of
- * memory, so this returns false without doing anything if the weather is being fetched or
- * images are being unpacked, and should be tried again later.
+ * memory, so this returns false without doing anything if images are being unpacked, and should be tried again later.
  */
 bool MQTTBroker::sendHADiscoveryMessage() {
     if (xSemaphoreTake(memMutex, 0) != pdTRUE) {
@@ -759,7 +784,7 @@ void MQTTBroker::publishDiscovery(const char *component, const char *objectId, J
 
     // QoS 0 because AsyncMqttClient only sends one QoS 1 message at a time, often waiting for its
     // next poll half a second later. All of the discovery messages would take many seconds to go,
-    // holding their memory while the weather is fetched, and if the client runs out of memory part
+    // holding their memory meanwhile, and if the client runs out of memory part
     // way through a QoS 1 message it stops sending altogether. Discovery is sent again on every
     // connect and whenever Home Assistant comes online, so nothing is lost if one goes missing.
     //

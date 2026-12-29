@@ -67,7 +67,7 @@ app.post('/upload_face', uploadHandler);
 // The Backup page's backup and restore, roughly as SettingsBackup.cpp does them. Groups here are the
 // pages, and values aren't checked. MOCK_AP=1 answers as if over the clock's access point.
 var settingsPages = { clock: '1', leds: '2', faces: '3', mqtt: '4', network: '6', weather: '7', matrix: '8', buttons: '11' };
-var settingsSecrets = ['web_password', 'mqtt_password', 'weather_token', 'ap_password'];
+var settingsSecrets = ['web_password', 'mqtt_password', 'ap_password'];
 var settingsCareful = { hostname: 'hostname', web_password: 'login' };
 
 var isSetting = function(key) {
@@ -323,10 +323,7 @@ var state = {
 		'log_connections' : false
 	},
 	"7": {
-		"weather_token":"some token",
-		"weather_status" : "<b class=status-on>Aktuell</b>, abgerufen um 14:32 Uhr",
-		"weather_latitude":"21.2",
-		"weather_longitude":"-37.1",
+		"weather_status" : "<b class=status-on>Aktuell</b>, vom 29.12. 14:32 Uhr",
 		'weather_hue': 255,
 		'weather_saturation': 200,
 		'weather_value': 210,
@@ -446,15 +443,6 @@ wss.on('connection', function(conn) {
     		if (/^(get|clear)_connection_log:/.test(pair)) {
     			connectionLog = pair.indexOf('clear') === 0 ? '' : connectionLog;
     			sendValues(conn, 'sv.update', { connection_log: connectionLog });
-    		} else if (pair.indexOf('get_weather:') === 0) {
-    			// The clock takes several seconds too
-    			state[7].weather_status = '<b class=status-busy>Wird abgerufen...</b>';
-    			sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });
-    			setTimeout(function() {
-    				state[7].weather_status = '<b class=status-on>Aktuell</b>, abgerufen um ' + new Date().toTimeString().substring(0, 5) + ' Uhr';
-    				sendValues(conn, 'sv.update', { weather_status: state[7].weather_status });
-    			}, 6000);
-    			break;
     		}
     		updateValue(conn, screen, pair);
     		break;

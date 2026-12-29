@@ -1,7 +1,7 @@
 /*
  * Backs up the settings to a JSON file and restores them from one, for the web UI's Backup page.
  *
- * GET /settings.json downloads every setting, grouped as they're stored, with the passwords and the API key
+ * GET /settings.json downloads every setting, grouped as they're stored, with the passwords
  * left empty, and the name of the Wi-Fi network but not its password. POST /settings.json checks a file and
  * says what restoring it would change. POST /settings.json?apply restores it: it saves the settings, then
  * restarts the clock, which starts with them. That way nothing acts on half of them, such as the MQTT client
@@ -29,7 +29,6 @@
 #include "ImageUnpacker.h"
 #include "mqttBroker.h"
 #include "ButtonActions.h"
-#include "WeatherService.h"
 
 extern bool isSettingsGroup(const BaseConfigItem *item);
 extern CompositeConfigItem rootConfig;
@@ -45,7 +44,7 @@ static const char *const fileType = "EleksTubeIPS settings";
 
 // Never in a backup. A restore only changes them if the file has them: empty leaves
 // them as they are.
-static const char *const secrets[] = { "web_password", "mqtt_password", "weather_token", "ap_password", 0 };
+static const char *const secrets[] = { "web_password", "mqtt_password", "ap_password", 0 };
 
 // Settings that could lock someone out of the clock, or make it clash with the clock a file came from. The
 // Backup page asks about each group, see app.js.
@@ -347,13 +346,6 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 			why = "Nicht auf dieser Uhr, bleibt wie es ist";
 			return SKIP;
 		}
-	} else if (item == &WeatherService::getLatitude() || item == &WeatherService::getLongitude()) {
-		// The weather service puts it straight into the request URL
-		int max = item == &WeatherService::getLatitude() ? 90 : 180;
-		char *end;
-		double degrees = strtod(value.c_str(), &end);
-		why = String("Muss eine Zahl sein von -") + max + " bis " + max;
-		return value.length() > 0 && *end == 0 && fabs(degrees) <= max ? RESTORE : REFUSE;	// Not for NaN either
 	}
 
 	return RESTORE;

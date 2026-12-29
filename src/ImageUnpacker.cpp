@@ -121,8 +121,8 @@ TarGzUnpacker &ImageUnpacker::getUnpacker() {
 
         // The library's 36 KB of buffers come from the display buffer, as serving web pages can leave
         // the heap without that much in one piece. Taking it from the heap also left too little for
-        // Wi-Fi. Unpacking is done by updateDisplays(), holding memMutex, so nothing draws or fetches
-        // the weather with the display buffer meanwhile.
+        // Wi-Fi. Unpacking is done by updateDisplays(), holding memMutex, so nothing draws
+        // with the display buffer meanwhile.
         static_assert(sizeof(StaticSprite::output_buffer) >= GZIP_DICT_SIZE + GZIP_BUFF_SIZE + 1, "The display buffer is too small");
         unpacker->setBuffers( StaticSprite::output_buffer );
     }

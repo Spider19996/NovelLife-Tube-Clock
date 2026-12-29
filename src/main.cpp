@@ -25,13 +25,12 @@
 #include "WSHandler.h"
 #include "WSConfigHandler.h"
 #include "WSInfoHandler.h"
-#include "OpenWeatherMapWeatherService.h"
+#include "WeatherService.h"
 #include "weather.h"
 #include "ScreenSaver.h"
 #include "mqttBroker.h"
 #include "IRAMPtrArray.h"
 #include "Uptime.h"
-#include "TLSArena.h"
 #include "WiFiWatchdog.h"
 #include "ConnectionLog.h"
 #include "SettingsBackup.h"
@@ -52,8 +51,7 @@ String wifiCallback();
 String clockFacesCallback();
 String clockCallback();
 String mqttCallback();
-String weatherCallback();
-void setWeatherStatus(bool fetching, const char *problem);
+String weatherStatusJSON();
 void broadcastUpdate(String msg);
 void broadcastUpdate(const BaseConfigItem& item);
 void broadcastToWebUI(const BaseConfigItem& item);
@@ -107,11 +105,9 @@ TaskHandle_t wifiManagerTask;
 TaskHandle_t clockTask;
 TaskHandle_t ledTask;
 TaskHandle_t commitEEPROMTask;
-TaskHandle_t weatherTask;
 
 SemaphoreHandle_t wsMutex;
 SemaphoreHandle_t memMutex;
-QueueHandle_t weatherQueue;
 QueueHandle_t wsPendingQueue;	// Web UI updates from tasks other than async_tcp, see broadcastUpdate()
 
 AsyncWiFiManagerParameter *hostnameParam;
@@ -137,12 +133,6 @@ StringConfigItem webPassword("web_password", 63, "");
 
 // Each clock makes up its own, see initFromEEPROM(). Upstream used "secretsauce" on every clock.
 StringConfigItem apPassword("ap_password", 63, "");
-
-enum WEATHER_MESSAGE {
-	WEATHER_UPDATE = 1,
-	COORDINATES_UPDATE = 2,
-	WEATHER_NOW = 3
-};
 
 // Set by any task, acted on by the clock task. Flags rather than a queue so nothing ever waits.
 volatile bool mqttPublishRequested = false;
@@ -236,10 +226,6 @@ IRAMPtrArray<BaseConfigItem*> faceSet {
 CompositeConfigItem facesConfig("faces", 0, faceSet);
 
 IRAMPtrArray<BaseConfigItem*> weatherSet {
-    // Weather service
-    &WeatherService::getWeatherToken(),
-    &WeatherService::getLatitude(),
-    &WeatherService::getLongitude(),
 	&Weather::getWeatherHue(),
 	&Weather::getWeatherSaturation(),
 	&Weather::getWeatherValue(),
@@ -468,11 +454,6 @@ void onTimeServerChanged(ConfigItem<String> &item) {
 	tcpip_callback(useTimeServer, NULL);	// The SNTP module must only be used from lwIP's thread once the network is up
 }
 
-void onWeatherConfigChanged(ConfigItem<String> &item) {
-	uint32_t value = COORDINATES_UPDATE;
-	xQueueSend(weatherQueue, &value, 0);
-}
-
 // Tells the web UI about new values, given as the inside of a JSON object
 String updateMessage(const String &values) {
 	return "{\"type\":\"sv.update\",\"value\":{" + values + "}}";
@@ -514,7 +495,7 @@ void onDisplayChanged(ConfigItem<int> &item) {
 }
 
 // Moves on to the next of time, date and weather once the display has been shown for the cycle time.
-// Weather is skipped without an API key. The display isn't saved, so the flash isn't written every
+// Weather is skipped without a forecast. The display isn't saved, so the flash isn't written every
 // few seconds, and after a restart the clock starts on the one chosen last.
 void cycleDisplays() {
 	uint8_t seconds = IPSClock::getDisplayCycle().value;
@@ -525,7 +506,7 @@ void cycleDisplays() {
 	IntConfigItem &display = IPSClock::getTimeOrDate();
 	if (display.value == IPSClock::TIME) {
 		display.value = IPSClock::DATE;
-	} else if (display.value == IPSClock::DATE && WeatherService::getWeatherToken().value.length() > 0) {
+	} else if (display.value == IPSClock::DATE && weatherService->hasForecast()) {
 		display.value = IPSClock::WEATHER;
 	} else {
 		display.value = IPSClock::TIME;	// After the weather
@@ -670,9 +651,6 @@ void doButtonAction(uint8_t action) {
 		case LEDS_ON_OFF:
 			switchSetting(Backlights::getLEDPattern(), Backlights::dark, Backlights::rainbow, Backlights::lastPattern);
 			break;
-		case FETCH_WEATHER:
-			changeSetting("get_weather", "");
-			break;
 		case SHOW_ADDRESS:
 			tfts->setStatus(wifiManager->isAP() ? WiFi.softAPIP().toString() : WiFi.localIP().toString());
 			break;
@@ -740,7 +718,7 @@ void onButtonEvent(uint8_t button, Button::Event evt) {
 	doButtonAction(action);
 }
 
-// The buttons are read even while the weather is fetched and the displays can't be drawn, see
+// The buttons are read even while the displays can't be drawn, see
 // clockTaskFn(), and what was pressed is acted on afterwards, so presses aren't lost
 struct ButtonEvent {
 	uint8_t button;
@@ -794,8 +772,7 @@ void runMatrixAnimation() {
 	weather->redraw();	// So the rain doesn't stay on the weather when it stops
 }
 
-// Set by the weather task when TLS has had the display buffer, see weatherTaskFn(), and when unpacking
-// images has, see ImageUnpacker
+// Set when unpacking images has used the display buffer, see ImageUnpacker
 volatile bool displayBufferLent = false;
 
 // Everything that draws, which uses the display buffer. Only call it holding memMutex.
@@ -964,11 +941,7 @@ void clockTaskFn(void *pArg) {
 
 	imageUnpacker = new ImageUnpacker();
 
-	weatherService = new OpenWeatherMapWeatherService();
-	WeatherService::getLatitude().setCallback(onWeatherConfigChanged);
-	WeatherService::getLongitude().setCallback(onWeatherConfigChanged);
-	WeatherService::getWeatherToken().setCallback(onWeatherConfigChanged);
-
+	weatherService = new WeatherService();
 	weather = new Weather(weatherService);
 	weather->setImageUnpacker(imageUnpacker);
 	weather->setTimeSync(timeSync);
@@ -1013,8 +986,8 @@ void clockTaskFn(void *pArg) {
 	while (true) {
 		vTaskDelay(toSleep);
 
-		// Discovery and publishing the state take a few K, so they are tried again later if the weather
-		// is being fetched. Publish at most once a second so that something that changes quickly, like
+		// Discovery and publishing the state take a few K, so they are tried again later if there
+		// isn't enough. Publish at most once a second so that something that changes quickly, like
 		// matrix hue cycling, can't run the heap out.
 		if (mqttDiscoveryRequested) {
 			mqttDiscoveryRequested = false;
@@ -1044,10 +1017,7 @@ void clockTaskFn(void *pArg) {
 		showRTCBattery();
 		readButtons();
 
-		// Memory is an issue if the displays need a .gz.tar file unpacked and the weather task
-		// retrieves the forecast at the same time. Also reading images from flash while the weather
-		// is fetched over TLS slows both down so much that the task watchdog fires. And while it's
-		// fetched, TLS has the display buffer. So the displays wait until it's done, but the buttons
+		// Restoring a backup from the web UI holds it, so the displays wait meanwhile, but the buttons
 		// and MQTT carry on.
 		if (xSemaphoreTake(memMutex, 0) == pdTRUE) {
 			updateDisplays();
@@ -1058,115 +1028,30 @@ void clockTaskFn(void *pArg) {
 	}
 }
 
-#define DEFAULT_WEATHER_SLEEP (pdMS_TO_TICKS(15 * 60 * 1000))
-
-
-// How fetching the weather is going, for the web UI's Weather page
-static volatile bool weatherFetching = false;
-static const char *volatile weatherProblem = NULL;
-static volatile time_t weatherUpdated = 0;
-
+// How old the weather is, for the web UI's Weather page
 String weatherStatusJSON() {
 	String status;
-	if (weatherFetching) {
-		status = "<b class=status-busy>Wird abgerufen...</b>";	// Also greys out the button, see app.js
-	} else if (weatherProblem != NULL) {
-		status = String("<b class=status-off>Fehlgeschlagen</b>, ") + weatherProblem;
-	} else if (weatherUpdated != 0) {
-		time_t updated = weatherUpdated;
-		struct tm local;
-		char text[8];
-		localtime_r(&updated, &local);
-		snprintf(text, sizeof(text), "%02u:%02u", (uint8_t)local.tm_hour, (uint8_t)local.tm_min);
-		status = String("<b class=status-on>Aktuell</b>, abgerufen um ") + text + " Uhr";
+	time_t sent = weatherService->getSent();
+	if (weatherService->isUnreadable()) {
+		status = "<b class=status-off>Nachricht nicht lesbar</b>";
+	} else if (sent == 0) {
+		status = "<b class=status-off>Noch nichts empfangen</b>";
 	} else {
-		status = "<b>Noch nicht abgerufen</b>";
+		struct tm local;
+		char text[20];
+		localtime_r(&sent, &local);
+		strftime(text, sizeof(text), "%d.%m. %H:%M", &local);
+		status = String(weatherService->isStale() ? "<b class=status-off>Veraltet</b>" : "<b class=status-on>Aktuell</b>") + ", vom " + text + " Uhr";
 	}
-	status.replace("'", "&#39;");
 	return "\"weather_status\":\"" + status + "\"";
 }
 
-void setWeatherStatus(bool fetching, const char *problem) {
-	weatherProblem = problem;
-	weatherFetching = fetching;
-	broadcastValues(weatherStatusJSON());
-}
-
-void weatherTaskFn(void *pArg) {
-	TickType_t toSleep = DEFAULT_WEATHER_SLEEP;
-	bool lendDisplayBuffer = true;
-	while (true) {
-		// Read from weatherQueue. Wait at most 'toSleep' ticks.
-		uint32_t value;
-		BaseType_t result = xQueueReceive(weatherQueue, &value, toSleep);
-
-		if (result == pdTRUE) {
-			setWeatherStatus(true, NULL);
-			if (value == COORDINATES_UPDATE) {	// Location coordinates changed
-				DEBUG("Weather task sleeping 30 seconds");
-				value = 0;
-				delay(30000);	// In case user is changing latitude and longitude, i.e. wait for both to possibly change
-			} else if (value == WEATHER_UPDATE) {
-				value = 0;
-				delay(5000);	// Give memory some time to free
-			}
-			DEBUG("Weather task getting right to it");
-		}
-
-		// Drain the queue of any pending messages
-		while (xQueueReceive(weatherQueue, &value, 0) == pdTRUE);
-
-		DEBUG("Trying to get weather info");
-
-		toSleep = DEFAULT_WEATHER_SLEEP;
-		if ((WiFi.status() == WL_CONNECTED) && !wifiManager->isAP()) {
-			if (WeatherService::getWeatherToken().value.length() == 0) {
-				setWeatherStatus(false, "es ist kein API-Schlüssel eingetragen");
-				continue;	// Setting a key wakes this task, see onWeatherConfigChanged()
-			}
-
-			if (!WeatherService::timeIsSet()) {
-				// NTP usually answers within a few seconds of connecting
-				setWeatherStatus(false, "die Uhr kennt das Datum noch nicht");
-				toSleep = pdMS_TO_TICKS(500);
-				continue;
-			}
-
-			setWeatherStatus(true, NULL);
-
-			// Memory is an issue if the clock task decides to unpack a .gz.tar file
-			// and this task tries to retrieve the forecast at the same time.
-			xSemaphoreTake(memMutex, portMAX_DELAY);
-			// The displays aren't drawn while this holds memMutex, so TLS can have their buffer, the
-			// biggest block of memory the clock has. Transfers to the displays aren't DMA, so they've finished.
-			if (lendDisplayBuffer) {
-				TLSArena::begin(StaticSprite::output_buffer, sizeof(StaticSprite::output_buffer));
-			}
-			bool gotWeather = weatherService->getWeatherInfo();
-			if (lendDisplayBuffer) {
-				// Never seen, but if TLS kept some of the buffer, it mustn't end up in a later loan too
-				if (!TLSArena::end()) {
-					DEBUG("TLS didn't give back all of the display buffer, so it won't be lent again");
-					lendDisplayBuffer = false;
-				}
-				displayBufferLent = true;
-			}
-			xSemaphoreGive(memMutex);
-			weather->fetched(gotWeather);
-			if (gotWeather) {
-				weatherUpdated = time(nullptr);
-			}
-			setWeatherStatus(false, gotWeather ? NULL : weatherService->getProblem());
-			if (!gotWeather) {
-				DEBUG("Failed to get weather");
-				toSleep = pdMS_TO_TICKS(180000);	// Try again in 3 minutes
-			}
-		} else {
-			setWeatherStatus(false, wifiManager->isAP() ? "das Setup-WLAN der Uhr ist an" : "die Uhr ist nicht im WLAN");
-		}
-
-//		Serial.printf("Weather task going back to sleep for %d ticks\n", toSleep);
+// From Home Assistant, see MQTTBroker::onMessage()
+void onWeatherMessage(const char *message) {
+	if (weatherService->update(message)) {
+		weather->redraw();
 	}
+	broadcastValues(weatherStatusJSON());
 }
 
 String getChipId(void)
@@ -1190,8 +1075,7 @@ void createSSID() {
 WSConfigHandler wsClockHandler(rootConfig, "clock", clockCallback);
 WSConfigHandler wsLEDHandler(rootConfig, "leds");
 WSConfigHandler wsFacesHandler(rootConfig, "faces", clockFacesCallback);
-const char *weatherExcludes[] = { "weather_token", 0 };	// See weatherCallback()
-WSConfigHandler wsWeatherHandler(rootConfig, "weather", weatherCallback, weatherExcludes);
+WSConfigHandler wsWeatherHandler(rootConfig, "weather", weatherStatusJSON);
 WSConfigHandler wsMatrixHandler(rootConfig, "matrix");
 const char *mqttExcludes[] = { "mqtt_password", 0 };	// See mqttCallback()
 WSConfigHandler wsMqttHandler(rootConfig, "mqtt", mqttCallback, mqttExcludes);
@@ -1325,12 +1209,12 @@ void setWebPassword(const String &value) {
 	}
 }
 
-// For the MQTT password and the weather API key
+// For the MQTT password
 void setSecret(StringConfigItem &item, const String &value) {
 	if (validPassword(item, value) && value != item.value) {
 		item = value;
 		item.put();
-		item.notify();	// Connects to the broker again, or fetches the weather, with it
+		item.notify();	// Connects to the broker again with it
 	}
 
 	broadcastValues(passwordJSON(item));	// Also puts back anything refused
@@ -1418,7 +1302,7 @@ void updateValue(int screen, String pair) {
 	BaseConfigItem *item = rootConfig.get(key);
 	if (item == &webPassword) {
 		setWebPassword(value);
-	} else if (item == &MQTTBroker::getPassword() || item == &WeatherService::getWeatherToken()) {
+	} else if (item == &MQTTBroker::getPassword()) {
 		setSecret(*(StringConfigItem*)item, value);
 	} else if (item == &apPassword) {
 		setAPPassword(value);
@@ -1430,10 +1314,6 @@ void updateValue(int screen, String pair) {
 		// Order of below is important to maintain external consistency
 		broadcastUpdate(*item);
 		item->notify();
-	} else if (_key == "get_weather") {
-		setWeatherStatus(true, NULL);	// Straight away, the task waits a few seconds first
-		uint32_t value = WEATHER_UPDATE;
-		xQueueSend(weatherQueue, &value, 0);
 	} else if (_key == "get_connection_log" || _key == "clear_connection_log") {
 		if (_key == "clear_connection_log") {
 			ConnectionLog::clear();
@@ -1910,11 +1790,6 @@ String mqttCallback() {
 	return passwordJSON(MQTTBroker::getPassword()) + "," + mqttBroker->statusJSON() + "," + homeAssistantConfig.toJSON(true) + "," + connectionConfig.toJSON(true);
 }
 
-// The same for the weather page's API key
-String weatherCallback() {
-	return passwordJSON(WeatherService::getWeatherToken()) + "," + weatherStatusJSON();
-}
-
 String wifiCallback() {
 	String wifiStatus = "\"wifi_ap\":";
 
@@ -2066,11 +1941,6 @@ void connectedHandler() {
 	}
 	started = true;
 	startMDNS();
-
-	if (!wifiManager->isAP()) {
-		uint32_t value = WEATHER_NOW;
-		xQueueSend(weatherQueue, &value, 0);	// May not work if AP is active
-	}
 }
 
 void apChange(AsyncWiFiManager *wifiManager) {
@@ -2078,8 +1948,6 @@ void apChange(AsyncWiFiManager *wifiManager) {
 	DEBUG(wifiManager->isAP());
 	if (!wifiManager->isAP()) {
 		tfts->setStatus("Setup-WLAN aus");
-		uint32_t value = WEATHER_UPDATE;
-		xQueueSend(weatherQueue, &value, 0);	// Not enough memory to make an HTTPS request while AP is active
 	}
 
 	// So the Network page's switch doesn't go on saying otherwise when the access point closes by itself
@@ -2157,7 +2025,7 @@ void setStaticAddress() {
 			subnet = IPAddress(255, 255, 255, 0);
 		}
 		if (!dns1.fromString(staticDNS1.value)) {
-			dns1 = gateway;	// Routers usually answer DNS queries, and the clock needs DNS for NTP and the weather
+			dns1 = gateway;	// Routers usually answer DNS queries, and the clock needs DNS for NTP
 		}
 		dns2.fromString(staticDNS2.value);
 		wifiManager->setSTAStaticIPConfig(ip, gateway, subnet, dns1, dns2);
@@ -2206,14 +2074,12 @@ void setup() {
 	*/
 	Serial.begin(115200);
 	Serial.setDebugOutput(false);
-	TLSArena::init();	// Before the weather task can use TLS
 
 	DEBUG("Setup...");
 
 	wsMutex = xSemaphoreCreateMutex();
 	memMutex = xSemaphoreCreateMutex();
 	fsSpaceMutex = xSemaphoreCreateMutex();
-    weatherQueue = xQueueCreate(5, sizeof(uint32_t));
     wsPendingQueue = xQueueCreate(8, sizeof(String*));
 
 	tfts = new TFTs();
@@ -2352,16 +2218,6 @@ void setup() {
 		tskIDLE_PRIORITY + 2, /* Priority of the task (idle) */
 		&wifiManagerTask,     /* Task handle. */
 		0
-	);
-
-    xTaskCreatePinnedToCore(
-		weatherTaskFn, /* Function to implement the task */
-		"Weather client task", /* Name of the task */
-		6144,  /* Stack size in words */
-		NULL,  /* Task input parameter */
-		tskIDLE_PRIORITY,  /* More than background tasks */
-		&weatherTask,  /* Task handle. */
-		xPortGetCoreID()
 	);
 
     DEBUG("setup() running on core ");
