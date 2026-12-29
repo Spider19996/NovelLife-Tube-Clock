@@ -20,6 +20,7 @@ const char *wifiProblem();
 bool waitingForTimeWithFlatRTCBattery();
 
 volatile unsigned long Weather::nextFetch = 0;
+volatile unsigned long Weather::fetchDelay = 0;
 
 Weather::Weather(WeatherService *weatherService) {
     this->weatherService = weatherService;
@@ -178,12 +179,44 @@ bool Weather::showStartLog(bool coversDigit) {
     return show;
 }
 
+// The chip knows it by itself, so this doesn't need the connection log
+static const char *startReason(bool &bad) {
+    esp_reset_reason_t reason = esp_reset_reason();
+    bad = true;
+    switch (reason) {
+        case ESP_RST_PANIC:
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT:
+            return "Absturz!";
+        case ESP_RST_BROWNOUT:
+            return "Strom zu schwach!";
+        default:
+            bad = false;
+            return reason == ESP_RST_POWERON ? "Strom war weg" : "Neustart";
+    }
+}
+
+// From 0 to 1, when the weather is fetched: a quarter each for Wi-Fi and the time, and the rest is the wait
+float Weather::startProgress(unsigned long nowMs) {
+    if (!WiFi.isConnected()) {
+        return 0;
+    }
+    if (!WeatherService::timeIsSet()) {
+        return 0.25;
+    }
+    long left = nextFetch - nowMs;
+    float waited = left <= 0 || fetchDelay == 0 ? 1 : 1 - (float)left / fetchDelay;
+    return 0.5 + constrain(waited, 0.0f, 1.0f) / 2;
+}
+
 // How far the clock has got with starting, line by line like on a terminal. Call it often. It stops at the
 // first thing the clock is still waiting for.
 void Weather::drawStartLog() {
     static const uint8_t FRAMES_PER_LINE = 3;
     static const uint8_t MAX_ARROWS = 12;
     static const int8_t WEAK_SIGNAL = -75;  // dBm
+    static const uint8_t BAR_HEIGHT = 8;
 
     unsigned long nowMs = millis();
     if (!startLogTimer.expired(nowMs)) {
@@ -209,16 +242,34 @@ void Weather::drawStartLog() {
         sprite.println(text);
         return true;
     };
+    // Names can be too long for a line
+    auto fit = [&](String text) {
+        while (sprite.textWidth(text) > sprite.width()) {
+            text.remove(text.length() - 1);
+        }
+        return text;
+    };
 
     // Whether there's something to wait for below the last line. The font only has ASCII.
     auto printLines = [&]() {
-        if (!hasForecast && (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION))) {
-            return false;
+        if (!hasForecast) {
+            bool bad;
+            const char *reason = startReason(bad);
+            if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)
+                    || !print(bad ? TFT_RED : TFT_WHITE, reason)) {
+                return false;
+            }
+            // How to join the access point needs the space
+            if (!wifiManager->isAP() && (!print(TFT_PINK, fit("Blatt: " + IPSClock::getClockFace().value))
+                    || !print(TFT_PINK, fit("Icons: " + getIconPack().value)))) {
+                return false;
+            }
         }
 
         if (WiFi.isConnected()) {
             int8_t signal = WiFi.RSSI();
-            if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, "http://" + WiFi.localIP().toString() + "/")
+            if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, fit(WiFi.SSID()))
+                    || !print(TFT_WHITE, "http://" + WiFi.localIP().toString() + "/")
                     || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
                 return false;
             }
@@ -246,7 +297,11 @@ void Weather::drawStartLog() {
         if (!WeatherService::timeIsSet()) {
             return print(TFT_MAGENTA, "Uhrzeit holen...");
         }
-        if (!print(TFT_MAGENTA, "Uhrzeit fertig!")) {
+        struct tm local;
+        char text[16];
+        pTimeSync->getLocalTime(&local, NULL);
+        snprintf(text, sizeof(text), "%02d:%02d %02d.%02d.%02d", local.tm_hour, local.tm_min, local.tm_mday, local.tm_mon, local.tm_year % 100);
+        if (!print(TFT_MAGENTA, "Uhrzeit fertig!") || !print(TFT_WHITE, text)) {
             return false;
         }
 
@@ -273,11 +328,19 @@ void Weather::drawStartLog() {
     };
 
     bool waiting = printLines();
-    if (waiting) {
+    int barTop = sprite.height() - BAR_HEIGHT;
+    if (waiting && sprite.getCursorY() + sprite.fontHeight() <= barTop) {
         sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
         for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {
             sprite.print('>');
         }
+    }
+
+    // The weather isn't fetched while the access point is on, or without a key
+    if (!wifiManager->isAP() && WeatherService::getWeatherToken().value.length() > 0) {
+        uint16_t color = tfts->dimColor(TFT_GREEN);
+        sprite.drawRect(0, barTop, sprite.width(), BAR_HEIGHT, color);
+        sprite.fillRect(2, barTop + 2, (sprite.width() - 4) * startProgress(nowMs), BAR_HEIGHT - 4, color);
     }
 
     tfts->chip_select.setDigit(SECONDS_ONES);

@@ -29,7 +29,7 @@ public:
     bool showStartLog(bool coversDigit);
     bool isStartLogShown() { return startLogShown; }
     void redraw() { _redraw = true; }
-    static void fetchIn(unsigned long ms) { nextFetch = millis() + ms; }    // For the start log
+    static void fetchIn(unsigned long ms) { fetchDelay = ms; nextFetch = millis() + ms; }   // For the start log
     void fetched(bool success);     // A forecast, or it failed
 private:
     const int indexToScreen[NUM_DIGITS] = {
@@ -52,6 +52,7 @@ private:
     };
 
     void drawStartLog();
+    float startProgress(unsigned long nowMs);
     void drawDisplay(int index, int display, bool showDay = true);
     bool preDraw(uint8_t dimming, unsigned long redrawMs);
     void postDraw();
@@ -65,6 +66,7 @@ private:
     ImageUnpacker *imageUnpacker;
     bool _redraw = false;
     static volatile unsigned long nextFetch;
+    static volatile unsigned long fetchDelay;   // How long that was away when it was set
     volatile bool hasForecast = false;
     volatile bool fetchFailed = false;  // The last time
     ClockTimer::Timer startLogTimer;
