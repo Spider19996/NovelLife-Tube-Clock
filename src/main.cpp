@@ -399,7 +399,6 @@ EEPROMConfig config(rootConfig);
 
 void asyncTimeSetCallback(String time) {
 	DEBUG(time);
-	tfts->setStatus("Uhrzeit empfangen");
 	rtcTimeSync->enabled(false);
 	rtcTimeSync->setDevice();
 }
@@ -2042,8 +2041,12 @@ void startMDNS() {
 }
 
 void connectedHandler() {
-	tfts->setStatus(WiFi.localIP().toString());
 	DEBUG("connectedHandler");
+	static bool started = false;
+	if (started) {	// The first time, the start log has it, see Weather::drawStartLog()
+		tfts->setStatus(WiFi.localIP().toString());
+	}
+	started = true;
 	startMDNS();
 
 	if (!wifiManager->isAP()) {
@@ -2206,7 +2209,6 @@ void setup() {
 	tfts->fillScreen(TFT_BLACK);
 	tfts->setTextColor(TFT_WHITE, TFT_BLACK);
 	tfts->setCursor(0, 0, 2);
-	tfts->setStatus("setup...");
 
 	menu = new eSPIMenu::Menu(&tfts->getSprite());
 
@@ -2282,8 +2284,6 @@ void setup() {
 		&clockTask,  /* Task handle. */
 		1
 	);
-
-	tfts->setStatus("Verbinde...");
 
 	wifiManager->setDebugOutput(false);
 	wifiManager->setHostname(hostName.value.c_str());	// name router associates DNS entry with
