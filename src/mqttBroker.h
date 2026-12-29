@@ -22,7 +22,7 @@ public:
         CONTROLS,       // The clock, what it shows, its pictures, the LEDs and the matrix
         CONFIGURATION,  // How fast and how often things happen
         NUM_ENTITY_GROUPS,
-        NO_ENTITY   // Part of a light, or set once in the web UI. It still has its topic.
+        NO_ENTITY   // Part of a light. It still has its topic.
     };
 
     static BooleanConfigItem *getEntityGroups();   // One for each of the groups
@@ -53,7 +53,6 @@ private:
     void setSetting(const char *topic, const char *value);
     void setConfigItem(BaseConfigItem &item, const char *value);
     void setConfigNumber(BaseConfigItem &item, const char *value, int min, int max);
-    void setConfigCoordinate(BaseConfigItem &item, const char *value, int min, int max);
 
     String id;
     char home[40];
@@ -69,8 +68,6 @@ private:
     const char* brightnessTopic = "~/set/brightness";
     const char* displayTopic = "~/set/display";
 
-    const char* customDataTopic = "~/set/custom";
-
     // The LEDs' pattern, color and brightness as one light
     const char* ledsStateTopic = "~/set/leds_state";
     const char* ledsHSTopic = "~/set/leds_hs";
@@ -78,6 +75,9 @@ private:
     // The matrix's color and brightness as one light, which is on while it shows
     const char* matrixStateTopic = "~/set/matrix_state";
     const char* matrixHSTopic = "~/set/matrix_hs";
+
+    // The color and brightness of the weather's text and monochrome icons as one light
+    const char* weatherHSTopic = "~/set/weather_hs";
 
     const char* restartTopic = "~/set/restart";
     const char* faceTintTopic = "~/set/face_tint";

@@ -12,6 +12,7 @@
 #include "DigitalRainAnimation.h"
 #include "mqttBroker.h"
 #include "IPSClock.h"
+#include "weather.h"
 
 extern AsyncWiFiManager *wifiManager;
 extern CompositeConfigItem rootConfig;
@@ -36,14 +37,11 @@ IRAMPtrArray<const char*> MQTTBroker::displayStates {
 // Select options, indexed by the config item's value. "" is a value that can't be selected.
 // Values match Backlights::patterns. 'Test' isn't offered by the web UI either.
 static const char *const ledPatterns[] = { "Dark", "", "Constant", "Rainbow", "Pulse", "Breath", "Aurora", 0 };
-// Values match IPSClock::Display
-static const char *const digitCounts[] = { "Six", "Four AM/PM", "Four + Weather", 0 };
 // Values match IPSClock::FaceTint
 static const char *const faceTints[] = { "Original", "One Color", "Rainbow", "Random", 0 };
-// A COORDINATE item holds degrees as text.
-enum SettingType { NUMBER, SELECT, SWITCH, COORDINATE };
+enum SettingType { NUMBER, SELECT, SWITCH };
 
-// A config item that Home Assistant shows as an entity, and that can be set with ~/set/<item name>
+// A config item that can be set with ~/set/<item name>
 struct Setting {
     SettingType type;
     const char *item;       // Also the entity's object id
@@ -81,9 +79,6 @@ static const Setting settings[] = {
     { NUMBER, "matrix_hue_cycle_time", "matrix", "Matrix Color Cycle Time", "mdi:timer-outline", MQTTBroker::CONFIGURATION, 1, 1200, "s" },
     { NUMBER, "matrix_speed", "matrix", "Matrix Speed", "mdi:speedometer", MQTTBroker::CONFIGURATION, 1, 50, "fps" },
 
-    { SWITCH, "hour_format", "clock", "Clock 12 Hour Format", "mdi:clock-time-twelve-outline", MQTTBroker::NO_ENTITY },
-    { SWITCH, "leading_zero", "clock", "Clock Leading Zero", "mdi:numeric-0-box-outline", MQTTBroker::NO_ENTITY },
-    { SELECT, "four_digit_display", "clock", "Clock Number of Digits", "mdi:numeric", MQTTBroker::NO_ENTITY, 0, 0, 0, digitCounts },
     { SELECT, "face_tint", "face_color", "Clock Face Color", 0, MQTTBroker::NO_ENTITY, 0, 0, 0, faceTints },
     { NUMBER, "face_hue", "face_color", "Clock Face Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "face_saturation", "face_color", "Clock Face Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
@@ -91,17 +86,13 @@ static const Setting settings[] = {
     // Seconds on each of time, date and weather, 0 stays on one
     { NUMBER, "display_cycle", "cycle", "Display Cycle Time", "mdi:autorenew", MQTTBroker::CONFIGURATION, 0, 240, "s" },
 
-    // The color of monochrome weather icons
+    // The color of the weather's text and monochrome icons
     { NUMBER, "weather_hue", "weather", "Weather Hue", 0, MQTTBroker::NO_ENTITY, 0, 255 },
     { NUMBER, "weather_saturation", "weather", "Weather Saturation", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-    { NUMBER, "weather_value", "weather", "Weather Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 },
-
-    // Changing these fetches the weather again. The API key has no entity because it would have to be published.
-    { COORDINATE, "weather_latitude", "weather", "Weather Latitude", 0, MQTTBroker::NO_ENTITY, -90, 90, "°" },
-    { COORDINATE, "weather_longitude", "weather", "Weather Longitude", 0, MQTTBroker::NO_ENTITY, -180, 180, "°" }
+    { NUMBER, "weather_value", "weather", "Weather Brightness", 0, MQTTBroker::NO_ENTITY, 0, 255 }
 };
 
-// The directories under /ips whose files can be managed over MQTT, and the config item that selects one of them
+// The directories under /ips whose files can be chosen over MQTT, and the config item that selects one of them
 struct FileSet {
     const char *dir;
     const char *item;
@@ -294,8 +285,13 @@ void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessagePro
             setConfigNumber(IPSClock::getBrightnessConfig(), (const char*)mqttMessageBuffer, 10, 255);
         } else if (strcmp(topic + topicIndex, displayTopic + 1) == 0) {
             setConfigNumber(IPSClock::getTimeOrDate(), (const char*)mqttMessageBuffer, IPSClock::TIME, IPSClock::WEATHER);
-        } else if (strcmp(topic + topicIndex, customDataTopic + 1) == 0) {
-            IPSClock::setCustomData((const char*)mqttMessageBuffer);	// Ignored if it is too long
+        } else if (strcmp(topic + topicIndex, weatherHSTopic + 1) == 0) {
+            float hue, sat;
+
+            if (readHueSaturation((const char*)mqttMessageBuffer, hue, sat)) {
+                setConfigNumber(Weather::getWeatherHue(), String((int)lroundf(hue * 255 / 360)).c_str(), 0, 255);
+                setConfigNumber(Weather::getWeatherSaturation(), String((int)lroundf(sat * 255 / 100)).c_str(), 0, 255);
+            }
         } else if (strcmp(topic + topicIndex, restartTopic + 1) == 0
                 || (strcmp(topic + topicIndex, faceTintTopic + 1) == 0 && strcmp((const char*)mqttMessageBuffer, restartEffect) == 0)) {
             // A retained restart message would be redelivered on every connect, causing a reboot loop
@@ -322,20 +318,6 @@ void MQTTBroker::setConfigItem(BaseConfigItem &item, const char *value) {
 // Keeps the number in range like the web UI does, the rest of the clock assumes it is
 void MQTTBroker::setConfigNumber(BaseConfigItem &item, const char *value, int min, int max) {
     setConfigItem(item, String(constrain(atoi(value), min, max)).c_str());
-}
-
-// Ignores anything that isn't a number in range. The weather service puts it straight into the request URL.
-void MQTTBroker::setConfigCoordinate(BaseConfigItem &item, const char *value, int min, int max) {
-    char *end;
-    double degrees = strtod(value, &end);
-    if (end == value || *end != 0 || !isfinite(degrees) || degrees < min || degrees > max) {
-        return;
-    }
-
-    // The entity's step, about 100 m. The longest, -180.000, fits in the 10 characters the item holds.
-    char coordinate[12];
-    snprintf(coordinate, sizeof(coordinate), "%.3f", degrees);
-    setConfigItem(item, coordinate);
 }
 
 // A whole number, without anything after it
@@ -371,11 +353,6 @@ bool MQTTBroker::checkSetting(const char *item, const String &value, String &why
                 separator = ", ";
             }
             return false;
-        } else if (setting.type == COORDINATE) {
-            char *end;
-            double degrees = strtod(value.c_str(), &end);
-            why = String("Muss eine Zahl sein von ") + setting.min + " bis " + setting.max;
-            return end != value.c_str() && *end == 0 && isfinite(degrees) && degrees >= setting.min && degrees <= setting.max;
         } else {
             why = String("Muss eine ganze Zahl sein von ") + setting.min + " bis " + setting.max;
             return toWholeNumber(value, number) && number >= setting.min && number <= setting.max;
@@ -411,8 +388,6 @@ void MQTTBroker::setSetting(const char *topic, const char *value) {
         if (strcmp(name, setting.item) == 0) {
             if (setting.type == SWITCH) {
                 setConfigItem(*item, value);    // "true", anything else is false
-            } else if (setting.type == COORDINATE) {
-                setConfigCoordinate(*item, value, setting.min, setting.max);
             } else {
                 int max = setting.max;
                 if (setting.type == SELECT) {
@@ -514,7 +489,6 @@ bool MQTTBroker::publishState() {
             JsonDocument volatileState;
             volatileState["screen_saver_on"] = screenSaver->isOn() ? "ON" : "OFF";
             volatileState["brightness"] = IPSClock::getBrightnessConfig().value;
-            volatileState["custom"] = IPSClock::getCustomData().value;
             volatileState["display"] = IPSClock::getTimeOrDate().value;
 
             volatileState["power"] = ipsClock->isPoweredOff() ? "OFF" : "ON";
@@ -525,9 +499,9 @@ bool MQTTBroker::publishState() {
             serializeJson(volatileState, buffer);
             client.publish(volatileStateTopic, 1, false, buffer);
 
-            // Leave out the MQTT credentials, the weather API key, the web UI login and the access point password, anyone subscribed to the broker can read this
+            // Leave out the MQTT credentials, the weather API key and location, the web UI login and the access point password, anyone subscribed to the broker can read this
             const char *excludes[] = { "mqtt", "weather", "web_login", "access_point", 0 };
-            const char *weatherExcludes[] = { "weather_token", 0 };
+            const char *weatherExcludes[] = { "weather_token", "weather_latitude", "weather_longitude", 0 };
             String persistentState;
             persistentState.reserve(1500);
             persistentState += "{";
@@ -623,6 +597,24 @@ bool MQTTBroker::sendHADiscoveryMessage() {
     }
     publishDiscovery("light", "matrix", doc);
 
+    // Always on, as it only has a color. Switching it off does nothing but send this state again.
+    doc["name"] = "Weather Color";
+    doc["icon"] = "mdi:palette";
+    doc["cmd_t"] = "~/set/weather_state";
+    doc["stat_t"] = persistentStateTopic;
+    doc["stat_val_tpl"] = "ON";
+    doc["bri_stat_t"] = persistentStateTopic;
+    doc["bri_cmd_t"] = "~/set/weather_value";
+    doc["bri_val_tpl"] = "{{value_json.weather.weather_value}}";
+    doc["hs_stat_t"] = persistentStateTopic;
+    doc["hs_cmd_t"] = weatherHSTopic;
+    doc["hs_val_tpl"] = "{{value_json.weather.weather_hue * 360 / 255}},{{value_json.weather.weather_saturation * 100 / 255}}";
+
+    if (!isShown(CONTROLS)) {
+        doc.clear();
+    }
+    publishDiscovery("light", "weather", doc);
+
     doc["name"] = "Display Content";
     doc["icon"] = "mdi:view-carousel-outline";
 
@@ -677,58 +669,29 @@ void MQTTBroker::removeEntity(const char *component, const char *objectId) {
     publishDiscovery(component, objectId, empty);
 }
 
+// The settings with an entity are all numbers, the others are part of a light
 void MQTTBroker::sendSettingDiscovery(const Setting &setting, JsonDocument &doc) {
-    String value = String("value_json.") + setting.group + "." + setting.item;
-    const char *component = "number";
-
-    doc["name"] = setting.name;
-    doc["icon"] = setting.icon;
-    doc["stat_t"] = "~/persistent/state";
-    doc["cmd_t"] = String("~/set/") + setting.item;
-    if (setting.entity == CONFIGURATION) {
-        doc["ent_cat"] = "config";
+    if (setting.entity == NO_ENTITY) {
+        return;
     }
 
-    if (setting.type == NUMBER || setting.type == COORDINATE) {
+    if (isShown(setting.entity)) {
+        doc["name"] = setting.name;
+        doc["icon"] = setting.icon;
+        doc["stat_t"] = "~/persistent/state";
+        doc["cmd_t"] = String("~/set/") + setting.item;
+        if (setting.entity == CONFIGURATION) {
+            doc["ent_cat"] = "config";
+        }
         doc["min"] = setting.min;
         doc["max"] = setting.max;
         if (setting.unit != 0) {
             doc["unit_of_meas"] = setting.unit;
         }
-        if (setting.type == COORDINATE) {
-            // Home Assistant ignores the whole entity if the step is smaller than 0.001
-            doc["step"] = 0.001;
-            doc["mode"] = "box";
-        }
-        doc["val_tpl"] = String("{{") + value + "}}";
-    } else if (setting.type == SWITCH) {
-        component = "switch";
-        doc["pl_on"] = "true";
-        doc["pl_off"] = "false";
-        doc["val_tpl"] = String("{{ 'true' if ") + value + " else 'false' }}";
-    } else {
-        // e.g. {{ ['Six','Four AM/PM'][value_json.clock.four_digit_display] }} and {{ {'Six':0,'Four AM/PM':1}[value] }}
-        component = "select";
-        String names;
-        String values;
-        JsonArray optArray = doc["options"].to<JsonArray>();
-        for (int i = 0; setting.options[i] != 0; i++) {
-            const char *option = setting.options[i];
-            names += String(i > 0 ? "," : "") + "'" + option + "'";
-            if (*option != 0) {
-                optArray.add(option);
-                values += String(values.length() > 0 ? "," : "") + "'" + option + "':" + i;
-            }
-        }
-        doc["val_tpl"] = String("{{ [") + names + "][" + value + "] }}";
-        doc["command_template"] = String("{{ {") + values + "}[value] }}";
+        doc["val_tpl"] = String("{{value_json.") + setting.group + "." + setting.item + "}}";
     }
 
-    if (!isShown(setting.entity)) {
-        doc.clear();    // Removes it
-    }
-
-    publishDiscovery(component, setting.item, doc);
+    publishDiscovery("number", setting.item, doc);  // An empty one removes it
 }
 
 void MQTTBroker::sendClockDiscovery(JsonDocument &doc) {

@@ -1674,7 +1674,7 @@ void handleUpload(AsyncWebServerRequest *request, String filename, size_t index,
 	}
 }
 
-// Shows text instead of the time, like ~/set/custom over MQTT, e.g. curl -d value=12:34 http://<clock>/custom.
+// Shows text instead of the time, e.g. curl -d value=12:34 http://<clock>/custom.
 // Replies with the text being shown, so a GET just reads it.
 void customHandler(AsyncWebServerRequest *request) {
 	if (request->method() == HTTP_POST && request->hasArg("value")) {
@@ -1682,7 +1682,6 @@ void customHandler(AsyncWebServerRequest *request) {
 			request->send(400, "text/plain", "The value can be at most " + String(NUM_DIGITS) + " characters\n");
 			return;
 		}
-		requestMqttPublish();
 	}
 
 	request->send(200, "text/plain", IPSClock::getCustomData().value + "\n");

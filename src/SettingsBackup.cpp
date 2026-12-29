@@ -30,6 +30,7 @@
 #include "ImageUnpacker.h"
 #include "mqttBroker.h"
 #include "ButtonActions.h"
+#include "WeatherService.h"
 
 extern IRAMPtrArray<const char*> manifest;
 extern CompositeConfigItem rootConfig;
@@ -75,6 +76,7 @@ struct Range {
 
 static const Range ranges[] = {
 	{ "time_or_date", IPSClock::TIME, IPSClock::WEATHER },
+	{ "four_digit_display", IPSClock::SIX, IPSClock::FOUR_WITH_WEATHER },
 	{ "brightness_config", 10, 255 },
 	{ "mqtt_port", 1, 65535 },
 	{ "connection_timeout", 30, 3600 }
@@ -363,8 +365,13 @@ static Verdict checkValue(BaseConfigItem *item, ItemKind kind, String &value, St
 			why = "Nicht auf dieser Uhr, bleibt wie es ist";
 			return SKIP;
 		}
-	} else if (!MQTTBroker::checkSetting(name, value, why)) {
-		return REFUSE;
+	} else if (item == &WeatherService::getLatitude() || item == &WeatherService::getLongitude()) {
+		// The weather service puts it straight into the request URL
+		int max = item == &WeatherService::getLatitude() ? 90 : 180;
+		char *end;
+		double degrees = strtod(value.c_str(), &end);
+		why = String("Muss eine Zahl sein von -") + max + " bis " + max;
+		return value.length() > 0 && *end == 0 && fabs(degrees) <= max ? RESTORE : REFUSE;	// Not for NaN either
 	}
 
 	return RESTORE;
