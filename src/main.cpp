@@ -1043,7 +1043,7 @@ void clockTaskFn(void *pArg) {
 }
 
 #define DEFAULT_WEATHER_SLEEP (pdMS_TO_TICKS(15 * 60 * 1000))
-#define FIRST_WEATHER_UPTIME (30 * 1000UL)	// ms
+#define FIRST_WEATHER_UPTIME (10 * 1000UL)	// ms. About when the start log has shown its lines.
 
 
 // How fetching the weather is going, for the web UI's Weather page
@@ -1114,7 +1114,7 @@ void weatherTaskFn(void *pArg) {
 			}
 
 			// Not on top of starting up, or of browsers reconnecting after a restart. Read once, since if it
-			// passed 30 s between two reads, the subtraction would wrap round to over an hour's sleep.
+			// passed 10 s between two reads, the subtraction would wrap round to over an hour's sleep.
 			unsigned long uptime = millis();
 			if (uptime < FIRST_WEATHER_UPTIME) {
 				toSleep = pdMS_TO_TICKS(FIRST_WEATHER_UPTIME - uptime);
@@ -1125,7 +1125,7 @@ void weatherTaskFn(void *pArg) {
 			if (!WeatherService::timeIsSet()) {
 				// NTP usually answers within a few seconds of connecting
 				setWeatherStatus(false, "die Uhr kennt das Datum noch nicht");
-				toSleep = pdMS_TO_TICKS(10000);
+				toSleep = pdMS_TO_TICKS(2000);
 				continue;
 			}
 
