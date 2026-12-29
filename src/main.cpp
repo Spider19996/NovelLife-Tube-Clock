@@ -1543,8 +1543,7 @@ void timeHandler(AsyncWebServerRequest *request) {
 }
 
 /*
- * Called when <name>.tar.gz has been uploaded to, or deleted from, /ips/<dir> by
- * either the web UI or MQTT
+ * Called when <name>.tar.gz has been uploaded to, or deleted from, /ips/<dir>
  */
 void filesChanged(const String &dir, const String &name, bool uploaded) {
 	// If the file in use was replaced, unpack the new version

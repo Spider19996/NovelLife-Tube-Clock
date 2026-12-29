@@ -2,7 +2,6 @@
 #define ELEKSTUBE_MQTT_H
 #include <ConfigItem.h>
 #include <ArduinoJson.h>
-#include <FS.h>
 #include <AsyncMqttClient.h>
 #include "IRAMPtrArray.h"
 
@@ -56,17 +55,12 @@ private:
     void setConfigNumber(BaseConfigItem &item, const char *value, int min, int max);
     void setConfigCoordinate(BaseConfigItem &item, const char *value, int min, int max);
 
-    void onFileMessage(const char *path, const uint8_t *payload, size_t length, size_t index, size_t total_length);
-    void startFileMessage(const char *path, const uint8_t *payload, size_t length, size_t total_length);
-    void publishFileStatus();
-
     String id;
     char home[40];
     char persistentStateTopic[64];
     char volatileStateTopic[64];
     char availabilityTopic[64];
     char connectedTopic[64];
-    char fileStatusTopic[64];
 
     bool deviceDescribed = false;   // Whether this round of discovery messages has described the device yet
 
@@ -89,17 +83,7 @@ private:
     const char* faceTintTopic = "~/set/face_tint";
     const char* faceHSTopic = "~/set/face_hs";
 
-    // ~/files/<upload|delete>/<faces|weather>/<name>
-    const char* filesTopic = "~/files/";
-
     static IRAMPtrArray<const char*> displayStates;
-
-    // The file upload or delete currently being received
-    String fileAction;
-    String fileDir;
-    String fileName;
-    const char *fileError = 0;
-    fs::File uploadFile;
 
     void broadcastStatus();
     void removeEntity(const char *component, const char *objectId);

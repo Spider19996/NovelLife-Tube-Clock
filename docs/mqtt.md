@@ -40,27 +40,3 @@ curl -d value=clear http://<clock>/custom
 ```
 
 `curl http://<clock>/custom` replies with the text being shown. If the web UI has a login, add it with `-u :<password>`. Over MQTT, publish the text to `clock/<id>/set/custom`, for example with Home Assistant's `mqtt.publish` action, as it has no entity.
-
-## Uploading files over MQTT
-
-| Action | Topic | Payload |
-|---|---|---|
-| Upload | `clock/<id>/files/upload/<set>/<name>` | The `.tar.gz` file |
-| Delete | `clock/<id>/files/delete/<set>/<name>` | Anything, or empty |
-
-`<set>` is `faces` or `weather`. `<name>` is the name without `.tar.gz`: up to 25 characters, without `/`, `\` or `"`. Don't publish these with the retain flag, or the clock will repeat the upload or delete every time it reconnects.
-
-The clock reports the result on `clock/<id>/files/status`:
-
-```json
-{"action":"upload","set":"faces","name":"solar","status":"ok"}
-```
-
-Instead of `ok`, `status` can be `invalid name`, `unknown set`, `unknown action`, `not a .tar.gz file`, `not enough space`, `could not create file`, `write failed`, `rename failed` or `file not found`.
-
-For example, with Mosquitto's command-line client:
-
-```
-mosquitto_pub -h <broker> -u <user> -P <password> \
-  -t clock/A1B2C3elekstubeips/files/upload/faces/solar -f solar.tar.gz
-```

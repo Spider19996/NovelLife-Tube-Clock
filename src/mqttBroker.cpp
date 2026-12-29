@@ -21,10 +21,7 @@ extern IPSClock *ipsClock;
 extern bool matrixShowing();
 extern void broadcastUpdate(const BaseConfigItem&);
 extern void broadcastUpdate(String msg);
-extern void filesChanged(const String &dir, const String &name, bool uploaded);
 extern void requestMqttPublish();
-extern void fsChanged();
-extern size_t fsFreeBytes();
 extern void requestMqttDiscovery();
 extern IRAMPtrArray<const char*> manifest;
 extern SemaphoreHandle_t memMutex;
@@ -118,9 +115,6 @@ static const FileSet fileSets[] = {
     { "weather", "weather_icons", "Weather Icons", "mdi:weather-partly-cloudy", MQTTBroker::CONTROLS }
 };
 
-// Uploads are written here first so a failed upload doesn't destroy the file it was replacing
-static const char *const uploadTempFile = "/ips/upload.tmp";
-
 // The last of the Clock light's effects, which are the face's colors otherwise. A light has no button to put it on.
 static const char *const restartEffect = "Restart";
 
@@ -184,10 +178,6 @@ void MQTTBroker::onConnect(bool sessionPresent)
     strcat(topic, "/set/#");
     client.subscribe(topic, 0);
 
-    strcpy(topic, home);
-    strcat(topic, "/files/+/+/+");
-    client.subscribe(topic, 0);
-
     // Discovery needs a lot of memory so let the clock task do it, see sendHADiscoveryMessage()
     requestMqttDiscovery();
 }
@@ -211,26 +201,11 @@ void MQTTBroker::onDisconnect(AsyncMqttClientDisconnectReason reason)
         problem = why;
         broadcastStatus();
     }
-
-    if (uploadFile) {
-        // The connection dropped part way through an upload
-        uploadFile.close();
-        LittleFS.remove(uploadTempFile);
-        fsChanged();
-    }
 }
 
 void MQTTBroker::onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t length, size_t index, size_t total_length)
 {
 	uint8_t mqttMessageBuffer[32];
-
-    // Files are streamed straight to the file system, so they can be much bigger than mqttMessageBuffer
-    size_t homeLength = strlen(home);
-    size_t filesLength = strlen(filesTopic + 1);
-    if (strncmp(topic, home, homeLength) == 0 && strncmp(topic + homeLength, filesTopic + 1, filesLength) == 0) {
-        onFileMessage(topic + homeLength + filesLength, (const uint8_t*)payload, length, index, total_length);
-        return;
-    }
 
 		// payload is bigger then max: return chunked
 	if (total_length >= sizeof(mqttMessageBuffer)) {
@@ -450,112 +425,6 @@ void MQTTBroker::setSetting(const char *topic, const char *value) {
     }
 }
 
-/*
- * Uploads or deletes a .tar.gz file in one of the file sets. path is <action>/<set>/<name>,
- * e.g. "upload/weather/yahoo" or "delete/faces/neon". Uploads arrive in chunks which are written
- * to a temporary file that replaces the real one once the whole file has been received.
- */
-void MQTTBroker::onFileMessage(const char *path, const uint8_t *payload, size_t length, size_t index, size_t total_length) {
-    if (index == 0) {
-        startFileMessage(path, payload, length, total_length);
-    }
-
-    if (uploadFile) {
-        if (uploadFile.write(payload, length) != length) {
-            fileError = "write failed";
-            uploadFile.close();
-            LittleFS.remove(uploadTempFile);
-        }
-        fsChanged();
-    }
-
-    if (index + length < total_length) {
-        return;     // Wait for the rest of the file
-    }
-
-    if (fileError == 0) {
-        String fullName = "/ips/" + fileDir + "/" + fileName + ".tar.gz";
-
-        if (uploadFile) {
-            uploadFile.close();
-            if (!ImageUnpacker::isTarGz(uploadTempFile)) {
-                fileError = "not a .tar.gz file";
-                LittleFS.remove(uploadTempFile);
-            } else {
-                LittleFS.remove(fullName);
-                if (!LittleFS.rename(uploadTempFile, fullName)) {
-                    fileError = "rename failed";
-                }
-            }
-        } else if (!LittleFS.remove(fullName)) {
-            fileError = "file not found";
-        }
-        fsChanged();
-    }
-
-    publishFileStatus();
-
-    if (fileError == 0) {
-        filesChanged(fileDir, fileName, fileAction == "upload");
-    }
-}
-
-void MQTTBroker::startFileMessage(const char *path, const uint8_t *payload, size_t length, size_t total_length) {
-    if (uploadFile) {
-        // The previous upload never finished
-        uploadFile.close();
-    }
-
-    // The subscription only matches topics with exactly three levels after ~/files/
-    String pathStr(path);
-    int dirStart = pathStr.indexOf('/') + 1;
-    int nameStart = pathStr.indexOf('/', dirStart) + 1;
-
-    fileAction = pathStr.substring(0, dirStart - 1);
-    fileDir = pathStr.substring(dirStart, nameStart - 1);
-    fileName = pathStr.substring(nameStart);
-    if (fileName.endsWith(".tar.gz")) {
-        fileName.remove(fileName.length() - 7);
-    }
-    fileError = 0;
-
-    if (findFileSet(fileDir) == 0) {
-        fileError = "unknown set";
-    } else if (!ImageUnpacker::isValidName(fileName)) {
-        fileError = "invalid name";
-    } else if (fileAction == "upload") {
-        LittleFS.remove(uploadTempFile);    // In case an earlier upload was cut short by a reset
-        fsChanged();    // Also means the space check below uses an up to date figure
-
-        // Check for the gzip magic number
-        if (total_length < 2 || payload[0] != 0x1f || (length > 1 && payload[1] != 0x8b)) {
-            fileError = "not a .tar.gz file";
-        } else if (total_length + 8192 > fsFreeBytes()) {
-            fileError = "not enough space";
-        } else {
-            uploadFile = LittleFS.open(uploadTempFile, "w");
-            if (!uploadFile) {
-                fileError = "could not create file";
-            }
-        }
-    } else if (fileAction != "delete") {
-        fileError = "unknown action";
-    }
-}
-
-void MQTTBroker::publishFileStatus() {
-    JsonDocument doc;
-
-    doc["action"] = fileAction;
-    doc["set"] = fileDir;
-    doc["name"] = fileName;
-    doc["status"] = fileError == 0 ? "ok" : fileError;
-
-    String payload;
-    serializeJson(doc, payload);
-    client.publish(fileStatusTopic, 1, false, payload.c_str());
-}
-
 // HTML, with a class for app.css to color it by
 String MQTTBroker::statusJSON() {
     String status;
@@ -591,7 +460,6 @@ bool MQTTBroker::init(const String& id) {
         sprintf(persistentStateTopic, "clock/%s/persistent/state", id.c_str());
         sprintf(availabilityTopic, "clock/%s/availability", id.c_str());
         sprintf(connectedTopic, "clock/%s/connected", id.c_str());
-        sprintf(fileStatusTopic, "clock/%s/files/status", id.c_str());
 
         client.setServer(getHost().value.c_str(), getPort());
         client.setCredentials(getUser().value.c_str(),getPassword().value.c_str());
