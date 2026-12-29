@@ -180,10 +180,8 @@ bool Weather::showStartLog(bool coversDigit) {
 }
 
 // The chip knows it by itself, so this doesn't need the connection log
-static const char *startReason(bool &bad) {
-    esp_reset_reason_t reason = esp_reset_reason();
-    bad = true;
-    switch (reason) {
+static const char *startReason() {
+    switch (esp_reset_reason()) {
         case ESP_RST_PANIC:
         case ESP_RST_INT_WDT:
         case ESP_RST_TASK_WDT:
@@ -191,9 +189,10 @@ static const char *startReason(bool &bad) {
             return "Absturz!";
         case ESP_RST_BROWNOUT:
             return "Strom zu schwach!";
+        case ESP_RST_POWERON:
+            return "Strom war weg";
         default:
-            bad = false;
-            return reason == ESP_RST_POWERON ? "Strom war weg" : "Neustart";
+            return "Neustart";
     }
 }
 
@@ -239,10 +238,13 @@ void Weather::drawStartLog() {
         }
         lines--;
         sprite.setTextColor(tfts->dimColor(color));
+        // The library rounds the width of a character up, so it would wrap some lines that just fit
+        sprite.setTextWrap(sprite.textWidth(text) > sprite.width(), true);
         sprite.println(text);
+        sprite.setTextWrap(true, true);
         return true;
     };
-    // Names can be too long for a line
+    // Cuts off what's only nice to know. What's needed whole, such as a password or an address, is wrapped.
     auto fit = [&](String text) {
         while (sprite.textWidth(text) > sprite.width()) {
             text.remove(text.length() - 1);
@@ -250,13 +252,17 @@ void Weather::drawStartLog() {
         return text;
     };
 
+    // Always on one line, if need be without what's around the address
+    auto url = [&](const IPAddress &address) {
+        String text = "http://" + address.toString() + "/";
+        return sprite.textWidth(text) > sprite.width() ? address.toString() : text;
+    };
+
     // Whether there's something to wait for below the last line. The font only has ASCII.
     auto printLines = [&]() {
         if (!hasForecast) {
-            bool bad;
-            const char *reason = startReason(bad);
             if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)
-                    || !print(bad ? TFT_RED : TFT_WHITE, reason)) {
+                    || !print(TFT_RED, startReason())) {
                 return false;
             }
             // How to join the access point needs the space
@@ -269,7 +275,7 @@ void Weather::drawStartLog() {
         if (WiFi.isConnected()) {
             int8_t signal = WiFi.RSSI();
             if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, fit(WiFi.SSID()))
-                    || !print(TFT_WHITE, "http://" + WiFi.localIP().toString() + "/")
+                    || !print(TFT_WHITE, url(WiFi.localIP()))
                     || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
                 return false;
             }
@@ -288,7 +294,7 @@ void Weather::drawStartLog() {
             return (!waitingForTimeWithFlatRTCBattery() || print(TFT_RED, "RTC-Batterie leer?"))
                 && print(TFT_CYAN, "Setup-WLAN:") && print(TFT_WHITE, ssid)
                 && print(TFT_CYAN, "Passwort:") && print(TFT_WHITE, apPassword.value)
-                && print(TFT_CYAN, "Im Browser:") && print(TFT_WHITE, "http://" + WiFi.softAPIP().toString() + "/");
+                && print(TFT_CYAN, "Im Browser:") && print(TFT_WHITE, url(WiFi.softAPIP()));
         }
         if (!WiFi.isConnected()) {
             return true;
@@ -297,11 +303,7 @@ void Weather::drawStartLog() {
         if (!WeatherService::timeIsSet()) {
             return print(TFT_MAGENTA, "Uhrzeit holen...");
         }
-        struct tm local;
-        char text[16];
-        pTimeSync->getLocalTime(&local, NULL);
-        snprintf(text, sizeof(text), "%02d:%02d %02d.%02d.%02d", local.tm_hour, local.tm_min, local.tm_mday, local.tm_mon, local.tm_year % 100);
-        if (!print(TFT_MAGENTA, "Uhrzeit fertig!") || !print(TFT_WHITE, text)) {
+        if (!print(TFT_MAGENTA, "Uhrzeit fertig!")) {
             return false;
         }
 
