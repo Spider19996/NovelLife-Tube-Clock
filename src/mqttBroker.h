@@ -40,6 +40,9 @@ public:
     bool publishState();
     bool sendHADiscoveryMessage();
     void sendFileDiscovery(const String& dir);
+    bool isConfigured() { return configured; }
+    bool isConnected() { return client.connected(); }
+    bool hasProblem() { return problem != 0; }
     String statusJSON();    // For the web UI's MQTT page
 
 private:

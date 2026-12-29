@@ -5,11 +5,15 @@
 #include "weather.h"
 #include "ColorConversion.h"
 #include "IPSClock.h"
+#include "mqttBroker.h"
 
 #include <math.h>
 
 extern void broadcastUpdate(const BaseConfigItem& item);
 extern void broadcastFSChange();
+extern MQTTBroker *mqttBroker;
+
+volatile unsigned long Weather::nextFetch = 0;
 
 Weather::Weather(WeatherService *weatherService) {
     this->weatherService = weatherService;
@@ -151,6 +155,7 @@ void Weather::fetched(bool success) {
 void Weather::drawStartLog(int display) {
     static const uint8_t FRAMES_PER_LINE = 3;
     static const uint8_t MAX_ARROWS = 12;
+    static const int8_t WEAK_SIGNAL = -75;  // dBm
 
     unsigned long nowMs = millis();
     if (!startLogTimer.expired(nowMs)) {
@@ -177,16 +182,51 @@ void Weather::drawStartLog(int display) {
         return true;
     };
 
-    // The font only has ASCII
-    bool connected = WiFi.isConnected();
-    bool hasKey = WeatherService::getWeatherToken().value.length() > 0;
-    bool waiting = print(TFT_WHITE, "Uhr startet...")
-        && print(TFT_GREENYELLOW, connected ? "WLAN verbunden!" : "WLAN verbinden...")
-        && (!connected || (print(TFT_WHITE, WiFi.localIP().toString())
-            && print(TFT_MAGENTA, WeatherService::timeIsSet() ? "Uhrzeit fertig!" : "Uhrzeit holen...")
-            && (!WeatherService::timeIsSet() || (print(TFT_CYAN, "Wetter laden...")
-                && (hasKey || !print(TFT_RED, "API-Key fehlt!"))
-                && (!fetchFailed || print(TFT_RED, "Wetter-Fehler!"))))));
+    // Whether there's something to wait for below the last line. The font only has ASCII.
+    auto printLines = [&]() {
+        if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)) {
+            return false;
+        }
+
+        if (!WiFi.isConnected()) {
+            return print(TFT_GREENYELLOW, "WLAN verbinden...");
+        }
+        int8_t signal = WiFi.RSSI();
+        if (!print(TFT_GREENYELLOW, "WLAN verbunden!") || !print(TFT_WHITE, WiFi.localIP().toString())
+                || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
+            return false;
+        }
+
+        if (!WeatherService::timeIsSet()) {
+            return print(TFT_MAGENTA, "Uhrzeit holen...");
+        }
+        if (!print(TFT_MAGENTA, "Uhrzeit fertig!")) {
+            return false;
+        }
+
+        // The weather doesn't wait for it
+        if (mqttBroker->isConfigured()) {
+            bool shown = mqttBroker->isConnected() ? print(TFT_ORANGE, "MQTT verbunden!")
+                : mqttBroker->hasProblem() ? print(TFT_RED, "MQTT-Fehler!")
+                : print(TFT_ORANGE, "MQTT verbinden...");
+            if (!shown) {
+                return false;
+            }
+        }
+
+        if (WeatherService::getWeatherToken().value.length() == 0) {
+            print(TFT_RED, "API-Key fehlt!");
+            return false;
+        }
+        if (fetchFailed && !print(TFT_RED, "Wetter-Fehler!")) {
+            return false;
+        }
+        // Nothing is drawn while it's fetched, so the last second already says so
+        long seconds = (long)(nextFetch - nowMs) / 1000;
+        return print(TFT_CYAN, seconds > 0 ? "Wetter in " + String(seconds) + " s" : String("Wetter laden..."));
+    };
+
+    bool waiting = printLines();
     if (waiting) {
         sprite.setTextColor(tfts->dimColor(TFT_YELLOW));
         for (uint8_t i = 0; i < startLogFrame % (MAX_ARROWS + 1); i++) {

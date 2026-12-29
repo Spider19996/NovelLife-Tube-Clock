@@ -1075,9 +1075,12 @@ void weatherTaskFn(void *pArg) {
 			if (value == COORDINATES_UPDATE) {	// Location coordinates changed
 				DEBUG("Weather task sleeping 30 seconds");
 				value = 0;
+				Weather::fetchIn(30000);
 				delay(30000);	// In case user is changing latitude and longitude, i.e. wait for both to possibly change
 			} else if (value == WEATHER_UPDATE) {
 				value = 0;
+				unsigned long uptime = millis();
+				Weather::fetchIn(uptime + 5000 < FIRST_WEATHER_UPTIME ? FIRST_WEATHER_UPTIME - uptime : 5000);
 				delay(5000);	// Give memory some time to free
 			}
 			DEBUG("Weather task getting right to it");
@@ -1100,6 +1103,7 @@ void weatherTaskFn(void *pArg) {
 			unsigned long uptime = millis();
 			if (uptime < FIRST_WEATHER_UPTIME) {
 				toSleep = pdMS_TO_TICKS(FIRST_WEATHER_UPTIME - uptime);
+				Weather::fetchIn(FIRST_WEATHER_UPTIME - uptime);
 				continue;
 			}
 
@@ -1138,6 +1142,7 @@ void weatherTaskFn(void *pArg) {
 			if (!gotWeather) {
 				DEBUG("Failed to get weather");
 				toSleep = pdMS_TO_TICKS(180000);	// Try again in 3 minutes
+				Weather::fetchIn(180000);
 			}
 		} else {
 			setWeatherStatus(false, wifiManager->isAP() ? "das Setup-WLAN der Uhr ist an" : "die Uhr ist nicht im WLAN");

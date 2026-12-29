@@ -26,6 +26,7 @@ public:
     void loop(uint8_t dimming);
     void drawSingleDay(uint8_t dimming, int day, int display);
     void redraw() { _redraw = true; }
+    static void fetchIn(unsigned long ms) { nextFetch = millis() + ms; }    // For the start log
     void fetched(bool success);     // A forecast, or it failed
 private:
     const int indexToScreen[NUM_DIGITS] = {
@@ -60,6 +61,7 @@ private:
     int shownDay = -1;      // Day of the month drawSingleDay() last saw
     ImageUnpacker *imageUnpacker;
     bool _redraw = false;
+    static volatile unsigned long nextFetch;
     volatile bool hasForecast = false;
     volatile bool fetchFailed = false;  // The last time
     ClockTimer::Timer startLogTimer;
