@@ -218,7 +218,7 @@ void Weather::drawStartLog() {
 
         if (WiFi.isConnected()) {
             int8_t signal = WiFi.RSSI();
-            if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, WiFi.localIP().toString())
+            if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, "http://" + WiFi.localIP().toString())
                     || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
                 return false;
             }
@@ -237,7 +237,7 @@ void Weather::drawStartLog() {
             return (!waitingForTimeWithFlatRTCBattery() || print(TFT_RED, "RTC-Batterie leer?"))
                 && print(TFT_CYAN, "Setup-WLAN:") && print(TFT_WHITE, ssid)
                 && print(TFT_CYAN, "Passwort:") && print(TFT_WHITE, apPassword.value)
-                && print(TFT_CYAN, "Im Browser:") && print(TFT_WHITE, WiFi.softAPIP().toString());
+                && print(TFT_CYAN, "Im Browser:") && print(TFT_WHITE, "http://" + WiFi.softAPIP().toString());
         }
         if (!WiFi.isConnected()) {
             return true;
