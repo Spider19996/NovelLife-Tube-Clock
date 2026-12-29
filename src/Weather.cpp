@@ -262,10 +262,10 @@ void Weather::drawStartLog() {
     // chip or the MQTT broker gave for it, if any
     const char *reason = NULL;
     String error;
-    auto wifiError = [&]() {
-        reason = wifiProblem();
+    auto fail = [&](const char *why, uint8_t code) {
+        reason = why;
         char text[16];
-        snprintf(text, sizeof(text), wifiErrorCode != 0 ? "Fehler 0x%02X" : "Fehler", wifiErrorCode);
+        snprintf(text, sizeof(text), code != 0 ? "Fehler 0x%02X" : "Fehler", code);
         error = text;
     };
 
@@ -311,7 +311,7 @@ void Weather::drawStartLog() {
                 if (!print(TFT_RED, "WLAN-Fehler!")) {
                     return;
                 }
-                wifiError();
+                fail(wifiProblem(), wifiErrorCode);
             }
         }
 
@@ -340,10 +340,7 @@ void Weather::drawStartLog() {
             }
             if (!mqttBroker->isConnected() && !hasForecast && !wifiManager->isAP()) {
                 if (mqttBroker->hasProblem()) {
-                    reason = mqttBroker->getShortProblem();
-                    char text[16];
-                    snprintf(text, sizeof(text), mqttBroker->getProblemCode() != 0 ? "Fehler 0x%02X" : "Fehler", mqttBroker->getProblemCode());
-                    error = text;
+                    fail(mqttBroker->getShortProblem(), mqttBroker->getProblemCode());
                 }
                 return;     // The weather comes from there
             }
@@ -363,8 +360,7 @@ void Weather::drawStartLog() {
             return;
         }
         if (weatherProblem != NULL && print(TFT_RED, "Wetter-Fehler!")) {
-            reason = weatherProblem;
-            error = "Fehler";
+            fail(weatherProblem, 0);
         }
     };
 
@@ -394,7 +390,7 @@ void Weather::drawStartLog() {
             printCentered(TFT_GREEN, "WLAN verbunden!", bottom);
         } else if (wifiProblem() != NULL) {
             if (sprite.getCursorY() <= barTextTop - sprite.fontHeight()) {
-                wifiError();
+                fail(wifiProblem(), wifiErrorCode);
             } else {
                 printCentered(TFT_RED, wifiProblem(), bottom);
             }
@@ -414,7 +410,7 @@ void Weather::drawStartLog() {
         uint16_t color = tfts->dimColor(failed ? TFT_RED : TFT_GREEN);
         sprite.drawRect(0, barTop, sprite.width(), BAR_HEIGHT, color);
         // It moves on a bit with each line, and rushes to the end once there's nothing left to wait for
-        const uint8_t allLines = mqttBroker->isConfigured() ? 12 : 11;
+        const uint8_t allLines = 12;
         bool finished = hasForecast && startLogDone;
         float progress = finished ? 1 : failed ? 0 : min(startLogLines - lines, (unsigned int)allLines) / (allLines + 1.0f);
         shownProgress = max(shownProgress, min(progress, shownProgress + (finished ? 0.12f : 0.04f)));

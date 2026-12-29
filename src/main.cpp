@@ -1772,7 +1772,7 @@ void initFacesMenu() {
 	tfts->fillScreen(MENU_ITEM_BACKGROUND);
 }
 
-// After TLS has had the display buffer, see updateDisplays()
+// After unpacking images has used the display buffer, see updateDisplays()
 void redrawMenu() {
 	tfts->getSprite().fillSprite(MENU_ITEM_BACKGROUND);
 	menu->show();

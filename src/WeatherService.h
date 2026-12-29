@@ -4,8 +4,8 @@
 #include <Arduino.h>
 #include <time.h>
 
-// The weather that Home Assistant sends over MQTT, see docs/mqtt.md. Any task can
-// use it. Days are numbered from 5, today, down to 0.
+// The weather that Home Assistant sends over MQTT, see docs/mqtt.md. Any task can use it. Days are numbered
+// from 5, today, down to 0.
 class WeatherService {
 public:
     // The forecast is split into days, so it needs the date. Until NTP or the RTC sets it, the clock
