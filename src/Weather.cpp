@@ -352,7 +352,8 @@ void Weather::drawStartLog() {
         }
         if (noKey || fetchFailed) {
             if (print(TFT_RED, "Wetter-Fehler!")) {
-                int status = noKey ? 0 : weatherService->getHTTPError();
+                // Without a key it isn't even asked, but that's what OpenWeather would answer
+                int status = noKey ? 401 : weatherService->getHTTPError();
                 reason = noKey ? "API-Key fehlt!" : weatherService->getShortProblem();
                 error = status != 0 ? "Fehler " + String(status) : String("Fehler");
             }
