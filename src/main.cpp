@@ -840,11 +840,16 @@ void updateDisplays() {
 		weather->checkIconPack();
 		ipsClock->checkIconPack();
 
+		bool weatherDisplay = ipsClock->getFourDigitDisplay() == IPSClock::FOUR_WITH_WEATHER && IPSClock::getTimeOrDate().value == IPSClock::TIME;
+		bool timeKnown = timeSync->initialized() || rtcTimeSync->initialized();
+		bool startLog = weather->showStartLog(!weatherDisplay && timeKnown);
+		tfts->reserveDigit(startLog ? SECONDS_ONES : -1);
+
 		if (IPSClock::getTimeOrDate().value == IPSClock::WEATHER) {
 			weather->loop(IPSClock::getBrightnessConfig());
-		} else if (timeSync->initialized() || rtcTimeSync->initialized()) {
+		} else if (timeKnown) {
 			ipsClock->loop();
-			if (ipsClock->getFourDigitDisplay() == IPSClock::FOUR_WITH_WEATHER && IPSClock::getTimeOrDate().value == IPSClock::TIME) {
+			if (weatherDisplay && !startLog) {
 				weather->drawSingleDay(IPSClock::getBrightnessConfig(), 0, 0);
 			}
 		}
@@ -878,16 +883,27 @@ void showRTCBattery() {
 	tfts->setStatus(rtcBatteryText);
 }
 
-// While the access point is on, its name, password and address are in the status line, each on a display of
-// its own, so whoever can see the clock can join it and find the setup page. If the clock tried to join a
-// network and failed, why is on the next display, and then why the time isn't showing if the RTC's battery
-// may be flat. The address is for when the setup page doesn't open by itself, as often happens on iPhones.
-// They're shown again before they expire, so the digits aren't redrawn.
+// Why the clock couldn't join its network, or NULL. The Wi-Fi manager says it in English.
+const char *wifiProblem() {
+	const char *problem = wifiManager->connectProblem();
+	if (problem == NULL) {
+		return NULL;
+	}
+	return strcmp(problem, "Network not found") == 0 ? "Netz fehlt!"
+		: strcmp(problem, "Wrong password?") == 0 ? "Passwort falsch?"
+		: "Kein Kontakt!";
+}
+
+// While the access point is on and the start log isn't on a display to say so, its name, password and address
+// are in the status line, each on a display of its own, so whoever can see the clock can join it and find the
+// setup page. If the clock tried to join a network and failed, why is on the next display, and then why the
+// time isn't showing if the RTC's battery may be flat. The address is for when the setup page doesn't open by
+// itself, as often happens on iPhones.
 void showAccessPoint() {
 	static unsigned long lastShown = 0;
 
 	// Less than the 6 s a status with a label lasts, so it's replaced before it goes
-	if (wifiManager->isAP() && millis() - lastShown >= 5000) {
+	if (wifiManager->isAP() && !weather->isStartLogShown() && millis() - lastShown >= 5000) {
 		lastShown = millis();
 
 		// The ID from createSSID() on a line of its own, so the name fits the bigger text
@@ -909,7 +925,7 @@ void showAccessPoint() {
 		};
 		uint8_t count = 3;
 
-		const char *problem = wifiManager->connectProblem();
+		const char *problem = wifiProblem();
 		String text;
 		if (problem != NULL) {
 			// Split at the first space, so the words stay whole in the bigger text
@@ -2058,9 +2074,7 @@ void connectedHandler() {
 void apChange(AsyncWiFiManager *wifiManager) {
 	DEBUG("apChange()");
 	DEBUG(wifiManager->isAP());
-	if (wifiManager->isAP()) {
-		tfts->setStatus(ssid);
-	} else {
+	if (!wifiManager->isAP()) {
 		tfts->setStatus("Setup-WLAN aus");
 		uint32_t value = WEATHER_UPDATE;
 		xQueueSend(weatherQueue, &value, 0);	// Not enough memory to make an HTTPS request while AP is active

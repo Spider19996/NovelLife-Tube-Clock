@@ -25,6 +25,9 @@ public:
 
     void loop(uint8_t dimming);
     void drawSingleDay(uint8_t dimming, int day, int display);
+    // On the display on the right, whatever the others show. False if it's no longer needed.
+    bool showStartLog(bool coversDigit);
+    bool isStartLogShown() { return startLogShown; }
     void redraw() { _redraw = true; }
     static void fetchIn(unsigned long ms) { nextFetch = millis() + ms; }    // For the start log
     void fetched(bool success);     // A forecast, or it failed
@@ -48,7 +51,7 @@ private:
         "Samstag"
     };
 
-    void drawStartLog(int display);
+    void drawStartLog();
     void drawDisplay(int index, int display, bool showDay = true);
     bool preDraw(uint8_t dimming, unsigned long redrawMs);
     void postDraw();
@@ -66,6 +69,8 @@ private:
     volatile bool fetchFailed = false;  // The last time
     ClockTimer::Timer startLogTimer;
     unsigned int startLogFrame = 0;
+    bool startLogShown = false;
+    unsigned long lastOffline = 0;
     uint8_t lastDimming = 0;
     bool lastBackground = true;
 	TimeSync *pTimeSync = 0;

@@ -43,6 +43,9 @@ public:
   // Which image a digit shows. It's only drawn if that's a different one.
   void setDigit(uint8_t digit, const char* name, bool show=true);
 
+  // Keeps setDigit() from drawing on a display that something else uses, or -1 for none
+  void reserveDigit(int digit);
+
   void invalidateAllDigits();
 
   void showDigit(uint8_t digit);
@@ -115,6 +118,7 @@ private:
   uint16_t defaultTextColor = TFT_WHITE;
   uint16_t defaultTextBackground = TFT_BLACK;
   char icons[NUM_DIGITS][16];
+  int reservedDigit = -1;
 
   bool enabled;
   fs::FS* fs;

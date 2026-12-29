@@ -1,5 +1,6 @@
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#include <AsyncWiFiManager.h>
 
 #include "TFTs.h"
 #include "weather.h"
@@ -12,6 +13,11 @@
 extern void broadcastUpdate(const BaseConfigItem& item);
 extern void broadcastFSChange();
 extern MQTTBroker *mqttBroker;
+extern AsyncWiFiManager *wifiManager;
+extern String ssid;     // The access point's
+extern StringConfigItem apPassword;
+const char *wifiProblem();
+bool waitingForTimeWithFlatRTCBattery();
 
 volatile unsigned long Weather::nextFetch = 0;
 
@@ -150,9 +156,31 @@ void Weather::fetched(bool success) {
     _redraw = true;     // Even a failed update can have changed part of the forecast
 }
 
-// How far the clock has got with starting, line by line like on a terminal, until there's a forecast to show.
-// Call it often. It stops at the first thing the clock is still waiting for.
-void Weather::drawStartLog(int display) {
+// Until there's a forecast to show, and whenever the access point is on, as it says how to join it. If it covers
+// a digit rather than the weather, only for a minute once there's Wi-Fi, as there may never be a forecast, such
+// as without an API key.
+bool Weather::showStartLog(bool coversDigit) {
+    static const unsigned long MAX_ON_DIGIT_MS = 60000;
+
+    bool offline = wifiManager->isAP() || (!hasForecast && !WiFi.isConnected());
+    if (offline) {
+        lastOffline = millis();
+    }
+
+    bool show = (offline || (!hasForecast && (!coversDigit || millis() - lastOffline < MAX_ON_DIGIT_MS)))
+        && tfts->isEnabled() && IPSClock::getCustomData().value.length() == 0;
+    if (show) {
+        drawStartLog();
+    } else if (startLogShown) {
+        _redraw = true;
+    }
+    startLogShown = show;
+    return show;
+}
+
+// How far the clock has got with starting, line by line like on a terminal. Call it often. It stops at the
+// first thing the clock is still waiting for.
+void Weather::drawStartLog() {
     static const uint8_t FRAMES_PER_LINE = 3;
     static const uint8_t MAX_ARROWS = 12;
     static const int8_t WEAK_SIGNAL = -75;  // dBm
@@ -184,17 +212,35 @@ void Weather::drawStartLog(int display) {
 
     // Whether there's something to wait for below the last line. The font only has ASCII.
     auto printLines = [&]() {
-        if (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION)) {
+        if (!hasForecast && (!print(TFT_WHITE, "Uhr startet...") || !print(TFT_GOLD, "Version " FIRMWARE_VERSION))) {
             return false;
         }
 
-        if (!WiFi.isConnected()) {
-            return print(TFT_GREENYELLOW, "WLAN verbinden...");
+        if (WiFi.isConnected()) {
+            int8_t signal = WiFi.RSSI();
+            if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, WiFi.localIP().toString())
+                    || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
+                return false;
+            }
+        } else {
+            if (!print(TFT_GREENYELLOW, "WLAN verbinden...")) {
+                return false;
+            }
+            const char *problem = wifiProblem();
+            if (problem != NULL && !print(TFT_RED, problem)) {
+                return false;
+            }
         }
-        int8_t signal = WiFi.RSSI();
-        if (!print(TFT_GREEN, "WLAN verbunden!") || !print(TFT_WHITE, WiFi.localIP().toString())
-                || !print(signal < WEAK_SIGNAL ? TFT_RED : TFT_SKYBLUE, "Signal " + String(signal) + " dBm")) {
-            return false;
+
+        // The weather isn't fetched while it's on
+        if (wifiManager->isAP()) {
+            return (!waitingForTimeWithFlatRTCBattery() || print(TFT_RED, "RTC-Batterie leer?"))
+                && print(TFT_CYAN, "Setup-WLAN:") && print(TFT_WHITE, ssid)
+                && print(TFT_CYAN, "Passwort:") && print(TFT_WHITE, apPassword.value)
+                && print(TFT_CYAN, "Im Browser:") && print(TFT_WHITE, WiFi.softAPIP().toString());
+        }
+        if (!WiFi.isConnected()) {
+            return true;
         }
 
         if (!WeatherService::timeIsSet()) {
@@ -234,7 +280,7 @@ void Weather::drawStartLog(int display) {
         }
     }
 
-    tfts->chip_select.setDigit(indexToScreen[display]);
+    tfts->chip_select.setDigit(SECONDS_ONES);
     tfts->pushAroundStatus(sprite);
     tfts->release();
 }
@@ -243,11 +289,6 @@ void Weather::drawSingleDay(uint8_t dimming, int day, int display) {
     // Nothing can be drawn while the displays are off or show custom data, so redraw once they don't
     if (!tfts->isEnabled() || IPSClock::getCustomData().value.length() > 0) {
         _redraw = true;
-        return;
-    }
-
-    if (!hasForecast) {
-        drawStartLog(display);
         return;
     }
 
@@ -329,7 +370,9 @@ void Weather::loop(uint8_t dimming) {
         tfts->enableAllDisplays();
 
         for (int i=0; i<6; i++) {
-            drawDisplay(i, i);
+            if (!startLogShown || indexToScreen[i] != SECONDS_ONES) {
+                drawDisplay(i, i);
+            }
         }
 
         postDraw();

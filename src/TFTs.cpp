@@ -466,6 +466,15 @@ void TFTs::setDimming(uint8_t dimming) {
   }
 }
 
+void TFTs::reserveDigit(int digit) {
+  if (digit != reservedDigit) {
+    if (reservedDigit >= 0) {
+      setDigit(reservedDigit, INVALID_DIGIT, false);  // So it's drawn again
+    }
+    reservedDigit = digit;
+  }
+}
+
 void TFTs::invalidateAllDigits() {
   for (uint8_t digit=0; digit < NUM_DIGITS; digit++) {
     setDigit(digit, INVALID_DIGIT, false);
@@ -523,7 +532,7 @@ void TFTs::setDigit(uint8_t digit, const char *name, bool show) {
   bool changed = strcmp(icons[digit], name) != 0;
   strcpy(icons[digit], name);
   
-  if (show && changed) {
+  if (show && changed && digit != reservedDigit) {
     showDigit(digit);
   }
 }
