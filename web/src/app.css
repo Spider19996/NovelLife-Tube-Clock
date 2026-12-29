@@ -1,6 +1,5 @@
 /* Every pixel off that can be, for OLED screens */
 :root {
-	color-scheme: dark;
 	--card: #000;
 	--field: #0c0c0e;
 	--line: #29292e;
@@ -13,8 +12,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { scrollbar-width: none; }
-body { margin: 0; padding-bottom: calc(64px + env(safe-area-inset-bottom)); background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html { background: #000; }
+/* The color scheme isn't on :root, so that the page has the browser's own scroll bar */
+body { margin: 0; color-scheme: dark; padding-bottom: calc(64px + env(safe-area-inset-bottom)); background: #000; color: var(--text); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent); }
 h1, h2 { margin: 0; font-size: 18px; }
 h2 { padding: 13px 16px; border-bottom: 1px solid var(--line); border-top-left-radius: 11px; box-shadow: inset 3px 0 var(--accent); font-size: 16px; }
@@ -22,8 +22,8 @@ h2 { padding: 13px 16px; border-bottom: 1px solid var(--line); border-top-left-r
 header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 16px; background: #000; border-bottom: 1px solid var(--line); }
 h1 { display: flex; align-items: center; gap: 10px; }
 h1 img { width: 30px; }
-#state:not(.bad) { color: var(--dim); }
-#state { font-size: 13px; }
+#state { font-size: 13px; font-weight: bold; }
+#state.status-busy { color: #facc15; }
 
 nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: #000; border-top: 1px solid var(--line); }
 nav a, .sub a { padding: 10px 14px; border-radius: 10px; color: var(--dim); text-align: center; text-decoration: none; white-space: nowrap; }
@@ -86,7 +86,7 @@ input[type=checkbox]:checked::before { left: 21px; }
 
 #toast { position: fixed; bottom: 86px; left: 50%; z-index: 3; max-width: 90vw; padding: 11px 18px; background: #26262c; border-radius: 10px; opacity: 0; pointer-events: none; transform: translateX(-50%); transition: opacity .2s; }
 #toast.on { opacity: 1; }
-dialog { width: min(480px, 92vw); max-height: 80vh; scrollbar-width: thin; scrollbar-color: #55555e transparent; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: inherit; }
+dialog { width: min(480px, 92vw); max-height: 80vh; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: inherit; }
 dialog::backdrop { background: #000a; }
 dialog p { margin: 0 0 8px; }
 

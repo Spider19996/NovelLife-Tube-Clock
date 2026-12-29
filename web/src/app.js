@@ -36,7 +36,7 @@ function update() {
 	updaters.forEach((updater) => updater());
 }
 
-function showState(text, className = "") {
+function showState(text, className) {
 	$("#state").textContent = text;
 	$("#state").className = className;
 }
@@ -47,7 +47,7 @@ let answered = true;
 setInterval(() => {
 	if (socket.readyState == 1 && !document.hidden) {
 		if (!answered) {
-			showState("Keine Antwort", "bad");
+			showState("Keine Antwort", "status-off");
 		}
 		answered = false;
 		send("8:");
@@ -62,7 +62,7 @@ function connect() {
 	};
 	socket.onmessage = (event) => {
 		answered = true;
-		showState("Verbunden");
+		showState("Verbunden", "status-on");
 		const news = JSON.parse(event.data).value;
 		if ("connection_log" in news) {
 			if (askedForLog) {	// Every browser gets it
@@ -75,7 +75,7 @@ function connect() {
 		update();
 	};
 	socket.onclose = () => {
-		showState("Verbinde ...", "bad");
+		showState("Verbinde ...", "status-busy");
 		// The password was set or changed, so this shows the login page
 		fetch("/favicon.svg", { cache: "no-store" }).then((response) => response.status == 401 && location.reload()).catch(() => {});
 		setTimeout(connect, 2000);
